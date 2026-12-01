@@ -48,7 +48,7 @@
 | 设计事实源 | `项目规划方案.md` V0.18 | 本仓库根 |
 | 工程规范 | `docs/standards/engineering.md` V3.0 | 入口 `AGENTS.md` |
 | 契约基线 | `hbs/9`（派生自 `hbs/8`，F-10）；77 批次 / 1108 例；七面 `face_digest` 三方校验 | `contract/`、`docs/adr/A-01-*.md` |
-| 版本 | 0.3.7（阶段 3 收口补丁：记忆装配到回合） | `CHANGELOG.md`、`release.json`、git tag |
+| 版本 | 0.3.8（阶段 3：召回端到端判据） | `CHANGELOG.md`、`release.json`、git tag |
 | 阶段进度 | 阶段 0、1、2 已出口并关闭；阶段 3 进行中（`T-3-001`、`T-3-002`、`T-3-004`、`T-3-005`、`T-3-006` 已收口；余 G-12b、工具与上下文接线、对账与压测报告） | `docs/ops/stage0-exit-review.md`、`stage1-exit-evidence.md`、`stage2-exit-evidence.md`、`stage3-evidence.md`、`stage3-t3-002-evidence.md`、`stage3-t3-004-evidence.md` |
 | 门禁 | G-00～G-05 与子判据 G-12a、G-12c `active`（8/15 判据），G-06～G-12（含 G-12b）`planned` | `build/gate-registry.json` |
 | CI | 七门 + `gofmt`、`go vet`、`staticcheck`、`commit-lint`、`-race` 单测与构建 | `.github/workflows/gates.yml` |

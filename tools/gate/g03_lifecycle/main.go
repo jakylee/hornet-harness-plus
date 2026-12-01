@@ -8,6 +8,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -259,6 +260,17 @@ func main() {
 			fail("回合数应随回合增长到 %d，实得 %d", i, turns)
 		}
 	}
+
+	// 6c. 记忆默认关（T-3-005 收口）：样本闭包没有 `settings.memory.default_recall`，
+	//     所以两条真回合跑完后，记忆库文件不得出现、审计里也不得有 `memory/recall`。
+	//     为什么不在单测里断言：单测只能证明 `Injecting()` 返回 false，只有真进程能证明
+	//     「装配之后仍然是关的」——端口装上了、后端目录建了，但一条召回都没发生。
+	if _, err := os.Stat(filepath.Join(serverDir, "data", "memory", "entries.ndjson")); err == nil {
+		fail("未声明召回的场景不应写入记忆库（entries.ndjson 已存在）")
+	}
+	if typ := findAuditType(filepath.Join(serverDir, "data", "audit.ndjson"), "memory/recall"); typ {
+		fail("未声明召回的场景不得落 memory/recall 事件")
+	}
 	if _, code := httpReq(http.MethodPost, "http://"+adminAddr+"/status"); code != http.StatusMethodNotAllowed {
 		fail("注入计数器后 /status 仍必须只读（实得 %d）", code)
 	}
@@ -364,6 +376,24 @@ func main() {
 
 // readCounters 读 `/status` 的 sessions / turns；第三个返回值表示两个字段是否都在
 // （缺省即装配层没注入计数器）。
+// findAuditType 报告审计链里是否出现过某类事件（顺序读、命中即返回）。
+func findAuditType(path, typ string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 4<<20)
+	needle := "\"type\":\"" + typ + "\""
+	for sc.Scan() {
+		if strings.Contains(sc.Text(), needle) {
+			return true
+		}
+	}
+	return false
+}
+
 func readCounters(adminAddr string) (int, int64, bool) {
 	body, code := httpGet("http://" + adminAddr + "/status")
 	if code != http.StatusOK {

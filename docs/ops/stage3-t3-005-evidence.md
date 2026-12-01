@@ -15,6 +15,7 @@
 | --- | --- | --- | --- |
 | R1 | 2026-12-01 | L1 | 首版：召回接线面与 fail-closed 语义取证 |
 | R2 | 2026-12-01 | L1 | 收口：审计链适配器与场景声明读取接线，`AuthOptions.Cognition` 不再为 nil |
+| R3 | 2026-12-01 | L1 | 召回端到端判据（写入 → 召回 → 真实审计链）+ G-03 增默认关断言 |
 
 ***
 
@@ -43,13 +44,23 @@
 
 单测 `memory_test.go` 覆盖六种声明形态与"缺闭包即关"。
 
-## 4 边界（仍未做，不宣称）
+## 4 端到端判据（R3）
 
-- **未做端到端召回演练**：G-03 仍只跑 echo 两轮，没有"写入 → 回合召回 → 账本出现 digest"的进程级断言，这门是下一步。
+| 判据 | 落点 | 口径 |
+| --- | --- | --- |
+| 写入 → 召回 → 审计链 | `tools/gate/g12_extension` 的 `checkRecallEndToEnd` | 后端 `memorystore`、治理端口、审计 `hubsvc.OpenAudit`（`standard` 档）全部用**真件**，无替身：写入返摘要 → `memrecall` 召回摘要必须相等 → 审计链上必须出现 `memory/recall` 且该记录 `payload_digest` 非空、链未降级 |
+| 默认关（进程级） | `tools/gate/g03_lifecycle` 6c | 样本闭包未声明召回时，两条真回合后 `<data>/memory/entries.ndjson` **不得存在**、审计里**不得**有 `memory/recall` |
+
+一处口径纠偏：审计链只存载荷摘要、不存正文，因此"账本里能找到命中摘要"这句话不成立；成立的判决是
+「召回返回的摘要 == 写入摘要」+「链上有 `memory/recall` 且载荷摘要非空」。原判据写错一次，已按事实改。
+
+## 5 边界（仍未做，不宣称）
+
+- 回合循环那一跳（`recallMemory` → `cognition.Recall`）由底座既有代码承担，本仓库未再增进程级断言：G-03 只证"关着"，正路靠上表的真件链路 + 底座自身门禁。
 - **未做记忆写入入口**：回合里只有召回，没有"lesson 出口写记忆"（依赖反思，属阶段 4）。
 - 反思（`Settle`）仍显式返回未接线。
 
-## 5 边界（历史记录）
+## 6 边界（历史记录）
 
 - **服务端尚未装配**：`app.RunServer` 的 `AuthOptions.Cognition` 仍为 nil，因此生产回合暂时不召回。接线还差两处：一是审计链适配器（治理端口要 `Record(audit.Record) error`，而 hubsvc 的审计封装是 `Append(rec, payload)`），二是场景声明读取（`settings.memory.default_recall` 的落点还没在场景包里定位）。
 - 反思（`Settle`）属阶段 4 认知层，本卡不实现。
