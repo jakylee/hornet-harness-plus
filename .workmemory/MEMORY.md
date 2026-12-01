@@ -1,0 +1,40 @@
+# HornetHarness 项目长期记忆
+
+> 本文件只存稳定结论与指针，不复制契约值、阈值或方案原文。定义见《项目规划方案》与 `docs/standards/engineering.md`。
+
+## 治理
+
+- 设计事实源：`项目规划方案.md`（当前 V0.16）。
+- 工程规范：`docs/standards/engineering.md`（V2.5）；入口 `AGENTS.md`。
+- 活文档目录：`docs/`（地图 `docs/README.md`）；一次性材料：`temp-docs/`。
+- 形态术语：Server / Client；上游代码标识保留原名（D-16），复制代码不做机械改名。
+- 仓库：https://github.com/jakylee/hornet-harness-plus（唯一远程 `origin`，默认分支 `main`）。
+- 记忆位置：`.workmemory/`；日志 append-only，长期结论进本文件。
+
+## 当前状态
+
+- 方案 V0.16（2026-12-01）：按架构与构建双视角评估修订，闭合记忆存储、Windows 交付物、单入口重写边界、`hbs/9` 冻结前置四处口径。
+- 契约基线 `hbs/9`；上游 `hbs/8` 仅作复制来源与对照（D-12、F-10）。`hbs/9` 冻结清单由阶段 0 的 A-01 一次性产出，冻结前 G-01 分两步判定。
+- 长期记忆：复用 `memory*` 治理端口与 `factsink` / `audit` / `spill`；durable 后端为新增实现（底座 `memorysession` 只有进程内后端），不引入第二套身份或召回协议（S-12、G-12c）。
+- 平台：Windows Server 优先；部署资产含 Windows 服务（SCM）与 `hornetctl` 服务管理（D-06、S-05）。
+- 复制区不含 `cmd/`：单入口 `cmd/hornetharness` 由 S-01 重写（D-16）。
+- D-01～D-16 已由 owner 裁决关闭，结论见 `decisions.md` 与规划 §19；后续决策从 D-17 起。
+- D-04 工期在阶段 0 闭包规模报告后重签，重估输入分列插件运行时、记忆（含 durable 后端）、Web 控制台三项；重估前不对外承诺。
+- 尚未进入阶段 0：A-01～A-07 未写，代码未起。
+
+## 多 Agent 协作（指针）
+
+- 协议：工程规范 §7；目录说明 `.workmemory/README.md`。
+- 任务卡 `tasks/<task-id>.md`；交接 `handoffs/<task-id>.md`；提案 `inbox/`；锁 `locks/`。
+- 共享文件（MEMORY/index/agents/decisions/open-questions）只由 steward 持锁单写。
+
+## 关键约束（指针）
+
+- 契约基线、形态固定、单一业务事实链：规划 §1.1、§3.3（`hbs/9`；金额真值单列 `cost/meter`）。
+- 准入点与终态表：规划 §6.2、§6.3。
+- 模型治理单真值：规划 §6.5。
+- 自洽 / 自修补 / 自对账边界：规划 §7。
+- 门禁 G-00～G-12：规划 §14.2（G-12 内含 G-12a/b/c 三个子判据）。
+- 复制、分叉、自研三区与改名：规划 §4.5、§4.5.1。
+- 备份对象与身份口径：规划 §10.1、§5.5、§13（备份含 `cost/meter`；Client 不持证书；版本走 `hbs/9` 的 hello `app_version`）。
+- 复制来源与许可：规划 §4.4、§4.5（`hornet-base` 与 DSH 均可复制；DSH 标注 `source: dsh` 并核对许可）。
