@@ -24,6 +24,7 @@ import (
 type pluginSet struct {
 	Host   *pluginhost.Host
 	Memory *pluginbuiltin.MemoryDurable
+	Spill  *pluginbuiltin.ContextSpill
 }
 
 // openPlugins 读构建期三件套（清单 / 签名 / 公钥），装配并装载插件。
@@ -65,10 +66,14 @@ func openPlugins(repo, dataDir string, audit *hubsvc.AuditLog, declared bool, sc
 	if err := host.Register(pluginbuiltin.MemoryDurableID, func() pluginhost.Plugin { return mem }); err != nil {
 		return nil, err
 	}
+	spill := pluginbuiltin.NewContextSpill(dataDir)
+	if err := host.Register(pluginbuiltin.ContextSpillID, func() pluginhost.Plugin { return spill }); err != nil {
+		return nil, err
+	}
 	if err := host.LoadAll(context.Background()); err != nil {
 		return nil, err
 	}
-	return &pluginSet{Host: host, Memory: mem}, nil
+	return &pluginSet{Host: host, Memory: mem, Spill: spill}, nil
 }
 
 // Close 逆序卸载并关账本。

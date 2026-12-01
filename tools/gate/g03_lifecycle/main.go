@@ -281,15 +281,20 @@ func main() {
 	if err != nil {
 		fail("插件账本不可读或链断裂: %v", err)
 	}
-	if rows < 1 {
-		fail("插件账本应有 load 行，实得 %d 行", rows)
+	if rows < 2 {
+		fail("插件账本应有 2 行 load（memory.durable、context.spill），实得 %d 行", rows)
 	}
 	lraw, err := os.ReadFile(ledgerPath)
 	if err != nil {
 		fail("读插件账本: %v", err)
 	}
-	if !strings.Contains(string(lraw), `"op":"load"`) || !strings.Contains(string(lraw), "memory.durable") {
-		fail("插件账本缺 memory.durable 的 load 行: %s", string(lraw))
+	pluginBody := string(lraw)
+	if !strings.Contains(pluginBody, "\"op\":\"load\"") || !strings.Contains(pluginBody, "memory.durable") || !strings.Contains(pluginBody, "context.spill") {
+		fail("插件账本缺 load 行（memory.durable / context.spill）: %s", pluginBody)
+	}
+	// 顺序是清单事实：order 10 的 memory.durable 必须先于 order 20 的 context.spill 装载。
+	if strings.Index(pluginBody, "memory.durable") > strings.Index(pluginBody, "context.spill") {
+		fail("装载顺序不符：memory.durable(order 10) 应先于 context.spill(order 20)")
 	}
 	if _, code := httpReq(http.MethodPost, "http://"+adminAddr+"/status"); code != http.StatusMethodNotAllowed {
 		fail("注入计数器后 /status 仍必须只读（实得 %d）", code)
