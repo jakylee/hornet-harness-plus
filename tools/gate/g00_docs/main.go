@@ -71,7 +71,9 @@ func main() {
 	problems = append(problems, checkTerms(*repo)...)
 	problems = append(problems, checkTables(*repo)...)
 	problems = append(problems, checkNoTempDocs(*repo)...)
+	problems = append(problems, checkStatus(*repo)...)
 	problems = append(problems, checkADRRegistry(*repo)...)
+	problems = append(problems, checkOpsRegistry(*repo)...)
 	problems = append(problems, checkGateRegistry(*repo)...)
 
 	refProblems, snapshot, err := checkRefs(*repo, *writeSnapshot)
@@ -94,7 +96,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "g00_docs: %d 项失败\n", len(problems))
 		os.Exit(1)
 	}
-	fmt.Println("g00_docs: PASS（版本头、禁词、表格、ADR 登记、registry、代码引用）")
+	fmt.Println("g00_docs: PASS（版本头、状态词表、禁词、表格、ADR 与 ops 登记、registry、代码引用）")
 }
 
 func mdFiles(repo string) []string {
@@ -159,6 +161,9 @@ func checkHeaders(repo string) []string {
 		}
 		if !strings.Contains(head, "范围：") {
 			problems = append(problems, rel+" 缺范围")
+		}
+		if !strings.Contains(head, "责任人：") {
+			problems = append(problems, rel+" 缺责任人")
 		}
 	}
 	return problems
@@ -280,6 +285,107 @@ func checkADRRegistry(repo string) []string {
 		raw, _ := os.ReadFile(p)
 		if !strings.HasPrefix(string(raw), "# "+key) {
 			problems = append(problems, base+" 标题未以 # "+key+" 开头")
+		}
+	}
+	return problems
+}
+
+// 状态词表按文档类别分（§2.3.1）。用并集会让「草稿」混进证据类，分路径判定才拦得住。
+var statusByCategory = []struct {
+	prefix  string // 相对仓库根的路径前缀
+	exact   string // 精确匹配优先于前缀匹配
+	allowed map[string]bool
+}{
+	// 索引属于说明类，不跟着所在目录的分类走。
+	{exact: "docs/README.md", allowed: map[string]bool{"草案": true, "生效": true, "废弃": true}},
+	{exact: "docs/adr/README.md", allowed: map[string]bool{"草案": true, "生效": true, "废弃": true}},
+	{exact: "docs/ops/README.md", allowed: map[string]bool{"草案": true, "生效": true, "废弃": true}},
+	{exact: "项目规划方案.md", allowed: map[string]bool{"草案": true, "生效": true, "废弃": true}},
+	{prefix: "contract/", allowed: map[string]bool{"frozen": true, "draft": true}},
+	{prefix: "docs/adr/", allowed: map[string]bool{"proposed": true, "accepted": true, "superseded": true}},
+	{prefix: "docs/ops/", allowed: map[string]bool{
+		"草案": true, "生效": true, "废弃": true,
+		"accepted": true, "rejected": true, "issued": true, "superseded": true,
+	}},
+	{prefix: "docs/", allowed: map[string]bool{"草案": true, "生效": true, "废弃": true}},
+}
+
+func allowedStatuses(rel string) map[string]bool {
+	slash := filepath.ToSlash(rel)
+	for _, c := range statusByCategory {
+		if c.exact != "" && slash == c.exact {
+			return c.allowed
+		}
+		if c.prefix != "" && strings.HasPrefix(slash, c.prefix) {
+			return c.allowed
+		}
+	}
+	return nil
+}
+
+func checkStatus(repo string) []string {
+	var problems []string
+	for _, p := range mdFiles(repo) {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		rel, _ := filepath.Rel(repo, p)
+		token, ok := statusToken(string(raw))
+		if !ok {
+			problems = append(problems, rel+" 缺状态行")
+			continue
+		}
+		allowed := allowedStatuses(rel)
+		if allowed == nil {
+			continue
+		}
+		if !allowed[token] {
+			problems = append(problems, fmt.Sprintf("%s 状态 %q 不在该类别词表（§2.3.1）", rel, token))
+		}
+	}
+	return problems
+}
+
+// statusToken 取「状态：」后的第一个词，遇到中文括号、英文括号、句号或分号即止。
+// 允许在括号里补判定人与日期，但不允许把判定句子放在前面。
+func statusToken(body string) (string, bool) {
+	head := body
+	if len(head) > 4000 {
+		head = head[:4000]
+	}
+	for _, line := range strings.Split(head, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "状态：") {
+			continue
+		}
+		v := strings.TrimSpace(strings.TrimPrefix(line, "状态："))
+		if i := strings.IndexAny(v, "（(。；;"); i >= 0 {
+			v = v[:i]
+		}
+		return strings.TrimSpace(v), true
+	}
+	return "", false
+}
+
+// checkOpsRegistry 校验 docs/ops/ 下每份文档都在索引里出现过。
+// ADR 早就有这条校验，ops 没有，于是 stage1-entry-review.md 漏登了整整一天。
+func checkOpsRegistry(repo string) []string {
+	raw, err := os.ReadFile(filepath.Join(repo, "docs", "ops", "README.md"))
+	if err != nil {
+		return []string{"读取 docs/ops/README.md 失败: " + err.Error()}
+	}
+	idx := string(raw)
+	files, _ := filepath.Glob(filepath.Join(repo, "docs", "ops", "*.md"))
+	sort.Strings(files)
+	var problems []string
+	for _, p := range files {
+		base := filepath.Base(p)
+		if base == "README.md" {
+			continue
+		}
+		if !strings.Contains(idx, "`"+base+"`") {
+			problems = append(problems, base+" 未在 docs/ops/README.md 登记")
 		}
 	}
 	return problems
