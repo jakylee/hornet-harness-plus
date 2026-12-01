@@ -15,10 +15,13 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -242,7 +245,204 @@ func main() {
 	case <-time.After(10 * time.Second):
 		fail("Server 未在期限内退出")
 	}
-	fmt.Printf("g02_slice: PASS（echo 回合、TLS echo 回合、审计链 %d 行、会话索引、回合账本、形态装配、启动顺序）\n", len(lines))
+
+	// 9. CLI 二进制：同一二进制以 Server / Client 启动，并完成一条 echo。
+	cliBin, err := buildCLI(repo, root)
+	if err != nil {
+		fail("构建 CLI 失败: %v", err)
+	}
+	cliOut, code, err := runCLI(cliBin, "version")
+	if err != nil || code != 0 || !strings.Contains(cliOut, "hbs/9") {
+		fail("CLI version 不符合预期: code=%d err=%v\n%s", code, err, cliOut)
+	}
+	missing := filepath.Join(root, "missing-workdir")
+	cliOut, code, err = runCLI(cliBin, "run", "--server", "--workdir", missing)
+	if err != nil || code != 3 || !strings.Contains(cliOut, "init") {
+		fail("CLI 缺工作目录未按退出码 3 拒启: code=%d err=%v\n%s", code, err, cliOut)
+	}
+
+	// 复位为明文，供 CLI Server / Client 复用。
+	scfg.Server.Admin.TLS = nil
+	scfg.Server.Admin.Listen = addr
+	if err := config.Save(serverDir, scfg); err != nil {
+		fail("复位 server 配置: %v", err)
+	}
+	ccfg.Client.HubAddr = addr
+	ccfg.Client.TLS = false
+	ccfg.Client.TLSRootCA = ""
+	if err := config.Save(clientDir, ccfg); err != nil {
+		fail("复位 client 配置: %v", err)
+	}
+
+	srvCmd := exec.Command(cliBin, "run", "--server", "--workdir", serverDir)
+	srvCmd.Dir = repo
+	var srvOut strings.Builder
+	srvCmd.Stdout = &srvOut
+	srvCmd.Stderr = &srvOut
+	if err := srvCmd.Start(); err != nil {
+		fail("CLI Server 启动失败: %v", err)
+	}
+	srvStopped := false
+	killSrv := func() {
+		if srvStopped || srvCmd.Process == nil {
+			return
+		}
+		srvStopped = true
+		_ = srvCmd.Process.Kill()
+		_, _ = srvCmd.Process.Wait()
+	}
+	defer killSrv()
+	if err := waitAddr(addr, 10*time.Second); err != nil {
+		fail("CLI Server 未监听: %v\n%s", err, srvOut.String())
+	}
+	cliOut, code, err = runCLI(cliBin, "run", "--workdir", clientDir, "--text", "cli echo")
+	if err != nil || code != 0 || !strings.Contains(cliOut, "echo:cli echo") {
+		fail("CLI echo 失败: code=%d err=%v\n%s", code, err, cliOut)
+	}
+	killSrv()
+
+	// 10. Client 无入站监听：用只接受不回包的 dummy server 把 Client 留在握手等待态，
+	// 再读它的 socket 表。代码事实（只有 nodeclient.Run 出站）不再单独作为证据。
+	dummy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		fail("建 dummy server 失败: %v", err)
+	}
+	defer dummy.Close()
+	go func() {
+		for {
+			c, err := dummy.Accept()
+			if err != nil {
+				return
+			}
+			go func(conn net.Conn) {
+				time.Sleep(5 * time.Second)
+				_ = conn.Close()
+			}(c)
+		}
+	}()
+	ccfg.Client.HubAddr = dummy.Addr().String()
+	if err := config.Save(clientDir, ccfg); err != nil {
+		fail("写 Client dummy 配置: %v", err)
+	}
+	// 自检：dummy 自己必须是可被 listeningTCP 识别的 LISTEN，否则后面的空集断言没有意义。
+	if addrs, err := listeningTCP(os.Getpid()); err != nil || len(addrs) == 0 {
+		fail("监听探测自检失败（dummy 未被识别）: err=%v addrs=%v", err, addrs)
+	}
+	probeCmd := exec.Command(cliBin, "run", "--workdir", clientDir, "--text", "probe")
+	probeCmd.Dir = repo
+	var probeOut strings.Builder
+	probeCmd.Stdout = &probeOut
+	probeCmd.Stderr = &probeOut
+	if err := probeCmd.Start(); err != nil {
+		fail("Client 探测进程启动失败: %v", err)
+	}
+	waitCh := make(chan error, 1)
+	go func() { waitCh <- probeCmd.Wait() }()
+	deadline := time.Now().Add(800 * time.Millisecond)
+	var listens []string
+	for time.Now().Before(deadline) {
+		select {
+		case err := <-waitCh:
+			fail("Client 在采样前退出: %v\n%s", err, probeOut.String())
+		case <-time.After(20 * time.Millisecond):
+			addrs, err := listeningTCP(probeCmd.Process.Pid)
+			if err != nil {
+				_ = probeCmd.Process.Kill()
+				fail("读取 Client 监听表失败: %v", err)
+			}
+			listens = append(listens, addrs...)
+		}
+		if len(listens) > 0 {
+			break
+		}
+	}
+	if probeCmd.Process != nil {
+		_ = probeCmd.Process.Kill()
+	}
+	<-waitCh
+	if len(listens) > 0 {
+		fail("Client 出现入站监听: %v", listens)
+	}
+
+	// 11. 写链失败必须先于 listener：把 audit.ndjson 做成目录，OpenAudit 必失败。
+	failDir := filepath.Join(root, "fail-server")
+	if err := config.Init(failDir, config.ModeServer, config.Default(failDir, config.ModeServer, repo, closureID)); err != nil {
+		fail("建写链失败用例目录: %v", err)
+	}
+	fcfg, err := config.Load(failDir)
+	if err != nil {
+		fail("读写链失败用例配置: %v", err)
+	}
+	failAddr, err := freeAddr()
+	if err != nil {
+		fail("挑写链失败用例端口: %v", err)
+	}
+	fcfg.Server.Admin.Listen = failAddr
+	if err := config.Save(failDir, fcfg); err != nil {
+		fail("写写链失败用例配置: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(fcfg.Server.Admin.Data, "audit.ndjson"), []byte("{not-json\n"), 0o600); err != nil {
+		fail("制造审计失败: %v", err)
+	}
+	fctx, fcancel := context.WithCancel(context.Background())
+	defer fcancel()
+	failCh := make(chan error, 1)
+	go func() { failCh <- app.RunServer(fctx, fcfg, "gate", io.Discard) }()
+	deadline = time.Now().Add(5 * time.Second)
+	var runErr error
+	done := false
+	for !done && time.Now().Before(deadline) {
+		select {
+		case runErr = <-failCh:
+			done = true
+		case <-time.After(50 * time.Millisecond):
+			if c, err := net.DialTimeout("tcp", failAddr, 50*time.Millisecond); err == nil {
+				_ = c.Close()
+				fcancel()
+				fail("写链失败时 listener 已绑定")
+			}
+		}
+	}
+	if !done {
+		fcancel()
+		fail("写链失败时 RunServer 未在 5s 内返回")
+	}
+	if runErr == nil {
+		fail("写链失败时 RunServer 返回 nil")
+	}
+	if c, err := net.DialTimeout("tcp", failAddr, 200*time.Millisecond); err == nil {
+		_ = c.Close()
+		fail("写链失败时 listener 已绑定")
+	}
+	fcancel()
+
+	fmt.Printf("g02_slice: PASS（echo 回合、TLS echo、审计链 %d 行、会话索引、回合账本、形态装配、启动顺序、CLI echo、Client 无监听、写链失败不监听）\n", len(lines))
+}
+
+func buildCLI(repo, root string) (string, error) {
+	name := "hornetharness"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	bin := filepath.Join(root, name)
+	cmd := exec.Command("go", "build", "-o", bin, "./cmd/hornetharness")
+	cmd.Dir = repo
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("%v: %s", err, out)
+	}
+	return bin, nil
+}
+
+func runCLI(bin string, args ...string) (string, int, error) {
+	cmd := exec.Command(bin, args...)
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		return string(out), 0, nil
+	}
+	if ee, ok := err.(*exec.ExitError); ok {
+		return string(out), ee.ExitCode(), nil
+	}
+	return string(out), -1, err
 }
 
 func freeAddr() (string, error) {
@@ -290,6 +490,7 @@ func countLines(path string) (int, error) {
 	}
 	return len(lines), nil
 }
+
 // waitAuditEvent 轮询审计链，直到出现指定事件或超时。
 func waitAuditEvent(path, want string, d time.Duration) error {
 	deadline := time.Now().Add(d)
@@ -306,6 +507,7 @@ func waitAuditEvent(path, want string, d time.Duration) error {
 	}
 	return fmt.Errorf("未等到 %s", want)
 }
+
 // mintCert 在 dir 下生成一对自签证书（127.0.0.1），供 TLS 段使用。
 //
 // 自签即可：这一段要证明的是「TLS 包上之后协议照旧能跑」，不是「证书链可信」。
