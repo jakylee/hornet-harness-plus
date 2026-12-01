@@ -81,5 +81,6 @@ go run ./tools/gate/g02_slice
 go run ./tools/gate/g03_lifecycle
 go run ./tools/gate/g04_turn
 go run ./tools/gate/g05_model
+go run ./tools/gate/g12_extension
 
 echo '预检通过。'

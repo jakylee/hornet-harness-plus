@@ -10,7 +10,14 @@
       "stage": 0,
       "status": "active",
       "mount": "tools/gate/g00_docs",
-      "covers": ["引用可解析", "术语禁词为零", "编号唯一且已登记", "表格列数一致", "版本头完整", "无 temp-docs 引用"]
+      "covers": [
+        "引用可解析",
+        "术语禁词为零",
+        "编号唯一且已登记",
+        "表格列数一致",
+        "版本头完整",
+        "无 temp-docs 引用"
+      ]
     },
     {
       "id": "G-01",
@@ -18,7 +25,13 @@
       "stage": 1,
       "status": "active",
       "mount": "tools/gate/g01_contract",
-      "covers": ["hbs/9 基线向量零 diff", "相对 hbs/8 差异仅 app_version 与错误帧 reason", "未登记分叉逐字一致", "已登记 fork-manifest 与 patch 可重放", "七面 face_digest 与 A/B conformance 一致"]
+      "covers": [
+        "hbs/9 基线向量零 diff",
+        "相对 hbs/8 差异仅 app_version 与错误帧 reason",
+        "未登记分叉逐字一致",
+        "已登记 fork-manifest 与 patch 可重放",
+        "七面 face_digest 与 A/B conformance 一致"
+      ]
     },
     {
       "id": "G-02",
@@ -26,7 +39,14 @@
       "stage": 1,
       "status": "active",
       "mount": "tools/gate/g02_slice",
-      "covers": ["真实 echo 回合", "TLS 仅加密（证书启用后协议语义不变）", "审计落盘", "启动顺序 F-01", "形态装配", "Client 不初始化 Server 侧组件"]
+      "covers": [
+        "真实 echo 回合",
+        "TLS 仅加密（证书启用后协议语义不变）",
+        "审计落盘",
+        "启动顺序 F-01",
+        "形态装配",
+        "Client 不初始化 Server 侧组件"
+      ]
     },
     {
       "id": "G-03",
@@ -34,7 +54,19 @@
       "stage": 2,
       "status": "active",
       "mount": "tools/gate/g03_lifecycle",
-      "covers": ["实例锁与实体校验", "退出码", "排空", "重启策略", "形态固定", "--workdir 解析与缺省", "工作目录布局与形态一致", "设备清单原子保存", "队列驱动回合循环 F-04", "hello app_version 与 min_client_version", "Windows Client 锁"]
+      "covers": [
+        "实例锁与实体校验",
+        "退出码",
+        "排空",
+        "重启策略",
+        "形态固定",
+        "--workdir 解析与缺省",
+        "工作目录布局与形态一致",
+        "设备清单原子保存",
+        "队列驱动回合循环 F-04",
+        "hello app_version 与 min_client_version",
+        "Windows Client 锁"
+      ]
     },
     {
       "id": "G-04",
@@ -42,7 +74,13 @@
       "stage": 3,
       "status": "active",
       "mount": "tools/gate/g04_turn",
-      "covers": ["准入拒绝不进提供方（终态 1）", "审批来源与参数绑定（回执验签 / 转发即失效 / 伪造被拒）", "重放不重复结算（终态 4）", "提供方失败退款且不计费（终态 6）", "任何 TypeError 不自动重放（持久队列标记）"],
+      "covers": [
+        "准入拒绝不进提供方（终态 1）",
+        "审批来源与参数绑定（回执验签 / 转发即失效 / 伪造被拒）",
+        "重放不重复结算（终态 4）",
+        "提供方失败退款且不计费（终态 6）",
+        "任何 TypeError 不自动重放（持久队列标记）"
+      ],
       "notes": "终态表 2/3/5/7/8/9 由底座实现与阶段 1/2 证据承担（2 与 7/8 属 `turn_id` 复用与取消路径，需帧级构造；3 属用户自证），本轮不在此门重复断言，见 docs/ops/stage3-evidence.md"
     },
     {
@@ -51,7 +89,11 @@
       "stage": 3,
       "status": "active",
       "mount": "tools/gate/g05_model",
-      "covers": ["调用与回退的审批 / 预占 / 结算 / 退款", "unknown 对账（不重试、不自动退款、进差异清单）", "槽位上限"]
+      "covers": [
+        "调用与回退的审批 / 预占 / 结算 / 退款",
+        "unknown 对账（不重试、不自动退款、进差异清单）",
+        "槽位上限"
+      ]
     },
     {
       "id": "G-06",
@@ -59,7 +101,16 @@
       "stage": 4,
       "status": "planned",
       "mount": "tools/gate/g06_backup",
-      "covers": ["索引 / 账本 Sync", "排空超时", "backup manifest", "外部目标", "新鲜度 SLO", "保留", "cost/meter 入库", "恢复后 RC-02 一致"]
+      "covers": [
+        "索引 / 账本 Sync",
+        "排空超时",
+        "backup manifest",
+        "外部目标",
+        "新鲜度 SLO",
+        "保留",
+        "cost/meter 入库",
+        "恢复后 RC-02 一致"
+      ]
     },
     {
       "id": "G-07",
@@ -67,7 +118,12 @@
       "stage": 4,
       "status": "planned",
       "mount": "tools/gate/g07_recovery",
-      "covers": ["Server 重启", "备份校验", "Client 重放", "单 Server 约束"]
+      "covers": [
+        "Server 重启",
+        "备份校验",
+        "Client 重放",
+        "单 Server 约束"
+      ]
     },
     {
       "id": "G-08",
@@ -75,7 +131,15 @@
       "stage": 5,
       "status": "planned",
       "mount": "tools/gate/g08_release",
-      "covers": ["信任根与钥分离", "签名", "防回滚", "试运行", "确认切换", "回滚", ".old 占用"]
+      "covers": [
+        "信任根与钥分离",
+        "签名",
+        "防回滚",
+        "试运行",
+        "确认切换",
+        "回滚",
+        ".old 占用"
+      ]
     },
     {
       "id": "G-09",
@@ -83,7 +147,10 @@
       "stage": 5,
       "status": "planned",
       "mount": "tools/gate/g09_security",
-      "covers": ["威胁模型逐项证据", "管理面暴露面"]
+      "covers": [
+        "威胁模型逐项证据",
+        "管理面暴露面"
+      ]
     },
     {
       "id": "G-10",
@@ -91,7 +158,12 @@
       "stage": 5,
       "status": "planned",
       "mount": "tools/gate/g10_resource",
-      "covers": ["实测值对 §8.2 M 列", "部署资产", "Windows Server 优先", "跨 OS 多进程"]
+      "covers": [
+        "实测值对 §8.2 M 列",
+        "部署资产",
+        "Windows Server 优先",
+        "跨 OS 多进程"
+      ]
     },
     {
       "id": "G-11",
@@ -99,7 +171,13 @@
       "stage": 4,
       "status": "planned",
       "mount": "tools/gate/g11_selfcheck",
-      "covers": ["IC-01 至 IC-07 可判定并落审计", "RC-01 至 RC-05 输出差异", "白名单修补有计划与回滚", "黑名单只隔离", "无回执 unknown 不自动退款"]
+      "covers": [
+        "IC-01 至 IC-07 可判定并落审计",
+        "RC-01 至 RC-05 输出差异",
+        "白名单修补有计划与回滚",
+        "黑名单只隔离",
+        "无回执 unknown 不自动退款"
+      ]
     },
     {
       "id": "G-12",
@@ -107,22 +185,40 @@
       "stage": 3,
       "status": "planned",
       "mount": "tools/gate/g12_extension",
-      "covers": ["G-12a 插件", "G-12b Web", "G-12c 长期记忆"],
+      "covers": [
+        "G-12a 插件",
+        "G-12b Web",
+        "G-12c 长期记忆"
+      ],
       "subjudges": [
         {
           "id": "G-12a",
           "status": "planned",
-          "covers": ["构建期固定顺序与签名", "装载 / 卸载落 pluginledger", "禁运行期动态加入"]
+          "covers": [
+            "构建期固定顺序与签名",
+            "装载 / 卸载落 pluginledger",
+            "禁运行期动态加入"
+          ]
         },
         {
           "id": "G-12b",
           "status": "planned",
-          "covers": ["loopback", "token", "Origin / CSRF", "写操作只经管理面与 Client intent"]
+          "covers": [
+            "loopback",
+            "token",
+            "Origin / CSRF",
+            "写操作只经管理面与 Client intent"
+          ]
         },
         {
           "id": "G-12c",
-          "status": "planned",
-          "covers": ["scope / 保留 / forget cascade", "durable 后端经 memory* 治理端口落事件", "无第二召回协议"]
+          "status": "active",
+          "covers": [
+            "scope / 保留 / forget cascade",
+            "durable 后端经 memory* 治理端口落事件",
+            "无第二召回协议"
+          ],
+          "notes": "T-3-004 起实施：durable 后端 internal/harness/memorystore（追加日志 + tombstone，重启重放）+ 门禁 tools/gate/g12_extension（scope/级联删除、memory/* 事件与审计降级 fail-closed、durable 重启与 TTL 过期、单一召回协议扫描）。G-12a/G-12b 仍未实施，父判据保持 planned。"
         }
       ]
     }
@@ -131,9 +227,9 @@
     "gates": 13,
     "judgements": 15,
     "subjudges": 3,
-    "active": 6,
+    "active": 7,
     "skeleton": 0,
-    "planned": 9
+    "planned": 8
   },
   "notes": [
     "status 只取 planned | skeleton | active",

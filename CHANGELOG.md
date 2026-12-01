@@ -3,6 +3,17 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.3.4] - 2026-12-01
+
+阶段 3 第三增量（`T-3-004`）：长期记忆落地到 durable 后端，子判据 G-12c 转 `active`。契约仍为 `hbs/9`。
+
+- 新增 `internal/harness/memorystore`：`<data>/memory/entries.ndjson` 追加日志，`put` / `del` 各一行、先 fsync 后改内存，重放开库恢复；删除用 tombstone（重放不复活）；坏行拒绝启动。
+- 该包只实现 `memorygovernance.Backend`（同时满足 `forgetcascade.Copy`）的 7 个方法；召回算法、跨用户判定、事件落盘全部留在 `memory*` 治理端口，**不出现第二召回协议**。
+- 新增门禁 `tools/gate/g12_extension`：断言 scope 与级联删除（缺 `reason` 的 forget 零删除）、`memory/write|recall|forget` 三类事件、审计降级时召回 fail-closed、关库重开后 durable 仍在、TTL 过期清理，并扫描 `internal/harness` 禁止第二召回入口。G-12a / G-12b 未实施，门禁显式 SKIP。
+- `build/gate-registry.json`：G-12c 转 `active` 并记 `notes`；summary `active` 7 / `planned` 8（总判据数仍 15）。
+- `tools/ci/check.sh` 增加 G-12c 一步。
+- 文档：`docs/ops/stage3-t3-004-evidence.md`。
+
 ## [0.3.3] - 2026-12-01
 
 阶段 3 第二增量（`T-3-002`）：阶段 2 两项遗留关闭。契约仍为 `hbs/9`。
