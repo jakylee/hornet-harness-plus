@@ -30,6 +30,18 @@ jobs:
       - name: G-01 contract (offline)
         run: go run ./tools/gate/g01_contract -mode=ci
 
+  # G-03 不需要上游挂载：它只用本仓库的 CLI 与临时工作目录，
+  # 因此 CI 与开发机跑同一条命令（判据不因环境而软化）。
+  g03-lifecycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: G-03 lifecycle
+        run: go run ./tools/gate/g03_lifecycle
+
   unit-tests:
     runs-on: ubuntu-latest
     steps:

@@ -36,4 +36,4 @@
 * 下一阶段：阶段 1 Walking Skeleton（单入口、F-01、F-07、echo 回合、G-01/G-02）。
 * 阶段 1 进行中：单入口 hornetharness、工作目录与实例锁、设备自检与清单、echo 回合与审计/回合账本已接线并实跑；G-02 门禁跑绿并置 `active`。
 * 阶段 1 已关闭（2026-12-01，owner 签署见 `docs/ops/stage1-exit-evidence.md` V1.1）：九条出口条件逐条通过；G-00/G-01/G-02 三门 `active`，CI 三门接入。
-* 阶段 2 进行中（2026-12-01）：F-04 结构分叉已落地——持久 outbox 供给 intent、常驻回合循环、`run --durable`、有界退避；分叉登记 `patches/F-04-durable-source/`，G-02 含「F-04 持久队列常驻」断言。余项见 `.workmemory/tasks/T-2-001.md` 第 5 条。
+* 阶段 2 交付完成（2026-12-01，证据见 `docs/ops/stage2-exit-evidence.md`，待 owner 签署）：F-04 全套、F-10 `min_client_version`、liveness/readiness 分层与只读 `status`、预建锁与回环管理面；G-03 置 `active` 并接 CI（4 active / 0 skeleton / 11 planned）。

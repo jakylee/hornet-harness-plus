@@ -32,7 +32,7 @@
       "id": "G-03",
       "name": "lifecycle",
       "stage": 2,
-      "status": "planned",
+      "status": "active",
       "mount": "tools/gate/g03_lifecycle",
       "covers": ["实例锁与实体校验", "退出码", "排空", "重启策略", "形态固定", "--workdir 解析与缺省", "工作目录布局与形态一致", "设备清单原子保存", "队列驱动回合循环 F-04", "hello app_version 与 min_client_version", "Windows Client 锁"]
     },
@@ -130,9 +130,9 @@
     "gates": 13,
     "judgements": 15,
     "subjudges": 3,
-    "active": 3,
+    "active": 4,
     "skeleton": 0,
-    "planned": 12
+    "planned": 11
   },
   "notes": [
     "status 只取 planned | skeleton | active",

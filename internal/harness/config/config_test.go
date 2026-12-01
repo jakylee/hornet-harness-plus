@@ -112,3 +112,31 @@ func TestValidateMinClientVersion(t *testing.T) {
 		}
 	}
 }
+// TestValidateAdminListenLoopback：管理面只允许回环。`0.0.0.0`、空 host 与内网地址
+// 都必须拒启——绑上去等于把 uptime、会话数与版本号对公网开放。
+func TestValidateAdminListenLoopback(t *testing.T) {
+	dir := t.TempDir()
+	if err := Init(dir, ModeServer, Default(dir, ModeServer, dir, "cl-test")); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Server.AdminListen = ""
+	if err := c.ValidateFor(ModeServer, dir); err != nil {
+		t.Fatalf("不开放管理面应通过: %v", err)
+	}
+	for _, ok := range []string{"127.0.0.1:9444", "[::1]:9444", "localhost:9444"} {
+		c.Server.AdminListen = ok
+		if err := c.ValidateFor(ModeServer, dir); err != nil {
+			t.Fatalf("回环地址 %q 被拒: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"0.0.0.0:9444", ":9444", "192.168.1.5:9444", "example.com:9444"} {
+		c.Server.AdminListen = bad
+		if err := c.ValidateFor(ModeServer, dir); !errors.Is(err, ErrConfigMismatch) {
+			t.Fatalf("非回环 %q 必须拒启，实际 %v", bad, err)
+		}
+	}
+}

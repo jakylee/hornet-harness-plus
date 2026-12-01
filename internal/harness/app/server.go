@@ -17,6 +17,7 @@ import (
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/admin"
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/hubsvc"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/health"
 )
 
 // RunServer 以 Server 形态运行，直到收到中断信号或接入循环失败。
@@ -113,8 +114,37 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 	served := make(chan error, 1)
 	go func() { served <- h.Serve() }()
 
+	// 管理面（liveness / readiness / 只读 status）在业务监听之后起：
+	// 先起业务面再报"能接活"才是真话；反过来会出现"readiness 说好了、端口还没通"。
+	var hs *health.State
+	if addr := cfg.Server.AdminListen; addr != "" {
+		hs = health.New(version, closure.ClosureID, h.Identity().Fingerprint)
+		hs.SetCounters(nil, nil)
+		adminCtx, adminCancel := context.WithCancel(context.Background())
+		defer adminCancel()
+		adminErr := make(chan error, 1)
+		go func() { adminErr <- health.Serve(adminCtx, addr, hs) }()
+		// 80ms 内起不来就说明地址被占或不可用：这属于"管理面没就位"，
+		// 直接拒启比留一个查不到健康状态的 Server 好。
+		select {
+		case err := <-adminErr:
+			if err != nil {
+				stop()
+				closeWrite()
+				return fmt.Errorf("管理面启动失败: %w", err)
+			}
+		case <-time.After(80 * time.Millisecond):
+		}
+		hs.SetReady(true)
+		fmt.Fprintf(out, "admin %s（/healthz /readyz /status）\n", addr)
+	}
+
 	select {
 	case <-ctx.Done():
+		// 先降 readiness 再停链路：外部在这一刻就停止发新活，而进程还在把手上回合做完。
+		if hs != nil {
+			hs.BeginDrain()
+		}
 		fmt.Fprintln(out, "收到退出信号，开始排空")
 	case err := <-served:
 		if err != nil {

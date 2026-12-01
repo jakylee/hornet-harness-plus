@@ -15,6 +15,7 @@ import (
 
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/admin"
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/wire"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/health"
 )
 
 const (
@@ -236,6 +237,14 @@ func (c Config) ValidateFor(mode, dir string) error {
 		}
 		if strings.TrimSpace(s.Admin.ClosureID) == "" {
 			return fmt.Errorf("%w: closure_id 必填", ErrConfigMismatch)
+		}
+		// 管理面只允许绑回环（规划 §5.6：`admin_listen` 是 loopback 的管理面）。
+		// 空表示不开放管理面；一旦写了就必须是回环地址——绑到公网等于把 uptime、
+		// 会话数与版本号直接对外，而这三个都不是公开信息。
+		if v := strings.TrimSpace(s.AdminListen); v != "" {
+			if !health.IsLoopback(v) {
+				return fmt.Errorf("%w: admin_listen 只允许回环地址（实得 %q）", ErrConfigMismatch, v)
+			}
 		}
 		// F-10（ADR-01 §2.6）：`min_client_version` 可选，一旦出现必须是严格 X.Y.Z。
 		//
