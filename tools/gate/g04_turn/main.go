@@ -134,13 +134,16 @@ func main() {
 	if err != nil {
 		fail("读预占账本失败: %v", err)
 	}
-	var settled *reservationRow
+	// 取 settled 行时用值语义：`fail` 是「打印并 os.Exit」的闭包，静态检查器不把它当
+	// 终止路径，指针写法会被 SA5011 判成可能的空指针解引用（2024.1.1 起会报）。
+	var settled reservationRow
+	found := false
 	for i := range rows {
 		if rows[i].State == "settled" {
-			settled = &rows[i]
+			settled, found = rows[i], true
 		}
 	}
-	if settled == nil {
+	if !found {
 		fail("段一没有 settled 的预占记录：%+v", rows)
 	}
 	if settled.ApprovalRef == "" || settled.RequestID == "" {

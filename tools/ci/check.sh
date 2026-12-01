@@ -17,6 +17,17 @@ if ! command -v staticcheck >/dev/null 2>&1; then
     exit 1
 fi
 
+# 版本必须与 CI 钉死的版本一致：不同版本的检查集合不同，本机换一版就等于换了判据。
+# 教训（2026-12-01）：本机 PATH 里是 2026.2.2，CI 用 2024.1.1；2024.1.1 会报 SA5011，
+# 新版本不报，"本机全绿"因此在推上去之前是假的。
+SC_WANT='2024.1.1'
+SC_HAVE="$(staticcheck -version 2>/dev/null | awk '{print $2}' | sed 's/^v//')"
+if [ "$SC_HAVE" != "$SC_WANT" ]; then
+    echo "staticcheck 版本不符：本机 ${SC_HAVE:-未知}，CI 用 $SC_WANT" >&2
+    echo "  go install honnef.co/go/tools/cmd/staticcheck@$SC_WANT" >&2
+    exit 1
+fi
+
 # staticcheck 不在复制区生效：internal/basecopy/ 的字节以源快照为准（A-06），
 # 上游本身带 U1000/ST1011 之类告警，改它会直接破坏 G-01 的逐字比对。
 COPY_FREE_PKGS='./cmd/... ./internal/harness/... ./tools/... ./patches/...'
