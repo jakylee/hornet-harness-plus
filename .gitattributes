@@ -1,10 +1,13 @@
-# 样本闭包与场景源必须逐字节稳定
+# 样本闭包、场景源与契约向量必须逐字节稳定
 #
-# closure.lock 里的块摘要与 scene_digest 是对声明字节算的，
-# 一旦按平台换行转换（本机 core.autocrlf=true 会把 LF 换成 CRLF），
-# 新克隆装载就会因为字节对不上而失败。因此这两棵子树禁止任何换行/编码转换。
-dist/** -text
-scenes/** -text
+# closure.lock 的块摘要与 scene_digest 是对声明字节算的，contract/vectors 更是基线本身；
+# 一旦按平台换行转换（本机 core.autocrlf=true 会把 LF 换成 CRLF），新克隆装载与向量比对
+# 就会因为字节对不上而失败。JSON 与锁文件因此一律禁止换行/编码转换。
+#
+# 注意：gitattributes 的 `dist/**` 实测不生效（匹配到的是 text=auto），
+# 因此这里按扩展名而不是按目录设规则。
+*.json -text
+*.lock -text
 
 # 其余文本按仓库统一规范处理
 * text=auto
