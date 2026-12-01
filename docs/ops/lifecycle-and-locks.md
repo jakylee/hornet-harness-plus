@@ -2,11 +2,12 @@
 
 版本：V1.0（2026-12-01）
 
-状态：draft。
+状态：草案。
 
 范围：Server / Client 的启停、排空、退出码、实例锁排障、管理面探活口径，以及 Server 身份与设备 bundle 的轮换步骤。
 
 依据：《项目规划方案》§5.5、§5.6、§13.4、§14.2；`docs/standards/engineering.md` §2.2。
+责任人：jakylee
 
 变更记录：
 

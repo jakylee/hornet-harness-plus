@@ -1,6 +1,6 @@
 # HornetHarness 工程规范 — 文档、编码与工作记忆
 
-版本：V2.9（2026-12-01）
+版本：V3.0（2026-12-01）
 
 状态：生效。本文件是**过程纪律**，不是设计文档，不构成设计事实源。
 
@@ -9,6 +9,7 @@
 范围：本仓库全部 Go 代码、Markdown、`contract/`、`build/`、`patches/`、`deploy/`、提交信息与评审记录。
 
 依据：《项目规划方案》§2.3、§4.5、§4.5.1、§5.3、§6.4、§12、§14（2026-12-01 快照）。
+责任人：jakylee
 
 变更记录：
 
@@ -26,6 +27,7 @@
 | R10 | 2026-12-01 | §3.1 | L1 | 与 A-06 对齐：`internal/basecopy/` 未登记文件不执行本地 gofmt，字节以源快照为准 |
 | R11 | 2026-12-01 | §5.1、§5.2 | L1 | 预检命令改为非复制区 `gofmt`（与 CI 同一条）；CI 分层补四门、`gofmt`、`go vet` 与构建，`staticcheck` 标注为待接入 |
 | R12 | 2026-12-01 | §2.1、§2.2 | L1 | 入口文档去重：状态唯一出处改为 `README.md`，`AGENTS.md` 只留指针；§2.2 目录树按实际仓库重写（补 `tools/`、`contract/`、`build/`、`dist/`、`internal/`，`deploy/` 标注未建，示例换 F-04）；登记规则扩到 ADR 与 ops 索引 |
+| R13 | 2026-12-01 | §2.3、§2.8、§3.4、§3.12、§4.1、§5、§7、§8.4、§9 | L2 | 按纪律检查报告补齐执行层：新增状态词表（§2.3.1）与责任人字段；新增允许降级清单（§3.4.1）与编码细则（§3.12）；type 词表补 `style`，提交信息由 `tools/ci/commit_lint.py` 校验；预检收成 `tools/ci/check.sh`，CI 补 `staticcheck` 与 `-race`；新增单 Agent / 协作两种运行模式（§7.0） |
 
 ***
 
@@ -91,6 +93,11 @@
 AGENTS.md                    # 入口：指针、优先级与硬约束；不放正文与状态
 项目规划方案.md               # L0，唯一设计事实源
 README.md                    # 仓库门面；「当前状态」的唯一出处
+CHANGELOG.md                 # 版本条目，与 git tag、release.json 一致
+release.json                 # 当前发布描述：版本、tag、契约代次、门禁与 CI 作业
+SECURITY.md                  # 漏洞报告渠道与处置时限
+Makefile                     # 便捷入口，只转发到 tools/ci/
+.editorconfig                # 编辑器换行与缩进约定，配合 .gitattributes 的字节锁定
 docs/
   README.md                  # 文档地图与阅读顺序
   standards/
@@ -117,6 +124,7 @@ build/                       # 门禁挂载、registry、能力矩阵、禁词�
 dist/                        # 闭包装载目录；cl-* 样本闭包随仓库入库（门禁夹具）
 tools/
   gate/                      # 门禁可执行入口（g00～g12）
+  ci/                        # 预检脚本与提交信息校验（非门禁编号）
   spike/                     # 一次性 spike 程序
 .workmemory/                 # Agent 工作记忆，见 §7
 deploy/                      # 阶段 5 交付，尚未创建
@@ -135,13 +143,32 @@ deploy/                      # 阶段 5 交付，尚未创建
 ```
 标题
 版本：Vx.y（YYYY-MM-DD）
-状态：草案 | 生效 | 废弃
+状态：<取自 §2.3.1 的词表，不写自由文本>
 范围：本文覆盖与不覆盖的内容
-依据：《项目规划方案》§x、D-xx、F-xx（可选）
+依据：《项目规划方案》§x、D-xx、F-xx
+责任人：<owner 或角色>
 变更记录：R1 …（表格或短列表）
 ```
 
-缺版本、缺状态、缺范围的文档不得进入评审。
+缺版本、缺状态、缺范围、缺责任人的文档不得进入评审。
+
+#### 2.3.1 状态词表
+
+状态是**可机械校验的枚举**，按文档类别取值；禁止写「阶段 0 已确认关闭」这类句子，判定细节写进正文或变更记录。
+
+| 文档类别 | 取值 | 说明 |
+| --- | --- | --- |
+| 说明类：L1 规范、索引（`docs/README.md`、`docs/adr/README.md`、`docs/ops/README.md`）、运维手册 | `草案`、`生效`、`废弃` | 未完成不得标 `生效`；`废弃` 保留文件并注明替代者 |
+| 决策类：ADR | `proposed`、`accepted`、`superseded` | 见 §2.5 |
+| 证据类：阶段出口证据、准入确认、评审结论 | `accepted`、`rejected` | 括号内写判定人与日期，如 `accepted（owner 2026-12-01）` |
+| 报告类：实施评判、完备性检查等分析产物 | `issued`、`superseded` | 只陈述结论，不代替签署 |
+
+规则：
+
+* 取值区分大小写，只用上表字面量；附加说明写在括号内，不得前置。
+* 同一文档类别变更（例如把运维手册改成证据）时，状态按新类别词表重取，并在变更记录写明。
+* G-00 校验状态行是否落在该类别词表内；落在之外即失败。
+* 责任人负责时效：每个阶段收口时复核自己名下的 L1–L3 文档，过期内容同批修正并在变更记录留一行；复核动作不必改版本号，改内容才改。
 
 ### 2.4 引用规范
 
@@ -169,7 +196,7 @@ deploy/                      # 阶段 5 交付，尚未创建
 6. 回滚：失败时如何退回；
 7. 关联：F 号、D 号、G 号与相关章节。
 
-状态只取 `proposed`、`accepted`、`superseded`。`superseded` 不删除，注明替代它的 ADR。
+状态只取 `proposed`、`accepted`、`superseded`（见 §2.3.1）。`superseded` 不删除，注明替代它的 ADR。
 
 每新增一份 ADR 必须在 `docs/adr/README.md` 登记：编号、标题、状态、关联 F/D/G、日期。未登记的 ADR 视为草稿，不得作为评审依据。
 
@@ -201,8 +228,9 @@ deploy/                      # 阶段 5 交付，尚未创建
 2. 术语表禁词为零（新写内容不得使用 Hub/Node 指代形态）；
 3. 编号唯一且已登记；
 4. 表格列数一致；
-5. 版本头、状态、变更记录完整；
-6. 无 `temp-docs/` 引用。
+5. 版本头、状态、范围、责任人齐全，状态落在 §2.3.1 词表内；
+6. 无 `temp-docs/` 引用；
+7. 登记覆盖：`docs/adr/A-*.md` 进 ADR 索引，`docs/ops/*.md` 进 ops 索引，其余 `docs/` 文档进 `docs/README.md`。
 
 ***
 
@@ -245,6 +273,24 @@ deploy/                      # 阶段 5 交付，尚未创建
 * 错误分类固定为：配置错误、认证 / 授权错误、可重试传输错误、不可重试业务错误、降级错误；禁止用字符串匹配判断类别。
 * 禁止跨包 `panic`；`init` 只做常量与注册表校验；库代码不得 `os.Exit`。
 * 对外错误必须能映射到规划方案 §6.4 的错误码表；禁止新增协议码，`reason` 取值必须在 ADR-01 登记。
+
+#### 3.4.1 允许降级清单
+
+只有下列五类可以丢弃错误，且必须紧贴语句写 `// best-effort: <理由>` 或让所在函数名以 `BestEffort` 结尾；清单之外的 `_ =` 一律视为缺陷，评审可直接打回。
+
+| 类别 | 允许范围 | 留痕要求 |
+| --- | --- | --- |
+| 目录 fsync | 仅 Windows 无目录 fsync 的平台差异（A-05）；Linux 仍须真做 | 函数名 `syncDirBestEffort` 或注释引用 A-05 |
+| 清理路径 | `defer` 里的 `Close` / `Remove`，失败不影响本次语义 | 注释写「清理失败不影响语义」 |
+| HTTP 响应写 | 客户端可能已断开；状态码与错误已定 | 注释写「对端可能已断开」 |
+| 收尾等待 | `Shutdown` 超时后强制关闭 | 注释写「超时后强制关闭」 |
+| 便利副本 | 权威文件已原子落盘，副本仅方便查询 | 注释写明权威文件是哪一份 |
+
+规则：
+
+* 降级只允许「丢弃错误」，不允许「改变语义」：不得因降级把失败当成功返回。
+* 新增一类降级须改本表并说明为什么不可返回；不改表就新增，等于绕过 §3.4。
+* 非清单内的错误即使发生在 defer 里也要处理：`defer func() { if err := f.Close(); err != nil { … } }()`。
 
 ### 3.5 并发
 
@@ -304,6 +350,20 @@ deploy/                      # 阶段 5 交付，尚未创建
 * 性能数字只引用规划方案 §8.2 的 P/M 列；M 列未锁定前不得对外承诺。
 * 新增缓存必须有失效策略与内存上限；禁止无界 map 缓存。
 
+### 3.12 细则
+
+以下是易被「看情况」糊弄过去的点，一律定死：
+
+| 主题 | 规则 |
+| --- | --- |
+| godoc | 导出标识符必须有注释，首句以标识符名开头；`internal/` 下导出的也要写 |
+| 错误语言 | 面向用户的消息用中文，错误码与 `reason` 用英文；同一句里不混排 |
+| `context` 值 | 只放请求域元数据（`request_id`、`session`、`turn`）；禁放配置、连接、业务对象 |
+| 时间 | 一律 UTC；持久化用 RFC3339；时长用 `time.Duration`，不存本地时间 |
+| 随机源 | 安全相关（`run_id`、nonce、密钥、令牌）必须 `crypto/rand`；`math/rand` 只允许用于测试与退避抖动 |
+| 覆盖率 | 不设全局门槛；但门禁工具与 `clientrt` / `instancelock` / `devicecheck` 的核心分支必须有用例，新增分支未覆盖须在 PR 说明理由 |
+| 基准 | 性能相关改动附 `go test -bench` 前后数据；只进报告，不进门禁 |
+
 ***
 
 ## 4 提交与评审
@@ -319,11 +379,23 @@ body：动机、关键取舍、影响面
 Refs: F-03, G-05, D-11
 ```
 
-* `type`：`feat`、`fix`、`refactor`、`test`、`docs`、`chore`、`build`、`ci`、`revert`。
+* `type`：`feat`、`fix`、`refactor`、`style`、`test`、`docs`、`chore`、`build`、`ci`、`revert`。
 * `scope`：`server`、`client`、`modelgw`、`admission`、`backup`、`restore`、`selfcheck`、`basecopy`、`docs` 等。
 * subject 用祈使句，不超过 72 字符；body 说明「为什么」而不是复述 diff。
 * 一个提交只做一件事；禁止把格式化、重命名与逻辑修改混在一起。
 * 禁止 `--no-verify`；钩子失败必须修根因。
+
+校验：CI 的 `commit-lint` 作业对推送区间内每条提交校验 `type(scope): subject` 与 `Refs:` 尾行；`Merge` 与 `Revert` 提交按原样放行。规则与实现同源：词表改动必须同步改 `tools/ci/commit_lint.sh`，否则门禁按旧词表判。
+
+### 4.1.1 提交信息示例
+
+```
+fix(health): readiness 在管理面 listen 之前置真，修 G-03 CI 红灯
+
+管理面先 listen、后置真会留下 healthz 200 / readyz 503 的窗口。
+
+Refs: G-03
+```
 
 ### 4.2 分支与标签
 
@@ -362,13 +434,22 @@ PR 描述必须包含：
 提交前必须运行（命令以 `build/gate-mount.json` 挂载为准）：
 
 ```
-gofmt -l cmd internal/harness patches tools
-go vet ./...
-staticcheck ./...
-go test -race ./...
+sh tools/ci/check.sh          # 格式、vet、staticcheck、单测、四门
+RACE=1 sh tools/ci/check.sh   # 追加 -race（需 CGO 与 gcc）
 ```
 
-`gofmt` 只查非复制区：`internal/basecopy/` 的字节以源快照为准（§3.1、A-06），格式化会破坏 G-01 逐字比对；CI 用同一条命令。`staticcheck` 当前只在本地要求，未入 CI——接入前须在 Windows 与 Linux 两侧各跑一次全绿，不许挂了却没跑过。
+等价的手工命令如下，脚本只是把它们收成一条，判据完全一致：
+
+```
+gofmt -l cmd internal/harness patches tools
+go vet ./...
+staticcheck ./cmd/... ./internal/harness/... ./tools/... ./patches/...
+go test -race ./internal/... ./cmd/... ./patches/...
+```
+
+* `gofmt` 与 `staticcheck` 都只查非复制区：`internal/basecopy/` 的字节以源快照为准（§3.1、A-06），上游自身带 `U1000` / `ST1011` 告警，动它会破坏 G-01 的逐字比对。
+* `-race` 以 CI（Linux）为准；Windows 开发机无 CGO 时用 `RACE=0`，但不得因此声称「并发已验证」。
+* `staticcheck` 版本在 CI 钉死（`2024.1.1`）；升级工具等于改判据，须单独提交并在两侧复跑。
 
 并按改动范围运行对应门禁：契约改动跑 G-01；回合 / 模型改动跑 G-04/G-05；拓展层改动跑 G-12；备份改动跑 G-06/G-07；自洽改动跑 G-11。
 
@@ -376,12 +457,13 @@ go test -race ./...
 
 | 层 | 内容 | 对应门禁 |
 | --- | --- | --- |
-| fast | `gofmt`（非复制区）、`go vet`、单元测试、构建；`staticcheck` 待接入 | G-00 |
+| fast | `gofmt`、`go vet`、`staticcheck`、`go test -race`、`go build` | G-00 |
 | contract | `hbs/9` 基线向量零 diff、F-10 差异清单、未登记分叉文件逐字一致、`fork-manifest` 完整 | G-01（CI 跑 `-mode=ci` 离线判据） |
 | integration | 真实 echo、形态装配、审计落盘、生命周期与实例锁 | G-02、G-03 |
 | turn / model | 准入、审批、预占结算、槽位 | G-04、G-05 |
 | extension | 插件、Web 控制台、长期记忆 | G-12 |
 | ops | 备份、恢复、自洽、资源、安全、发布 | G-06 至 G-11 |
+| commit | 推送区间内每条提交的 `type(scope)` 与 `Refs` | `tools/ci/commit_lint.py`（非门禁编号） |
 
 ### 5.3 禁止事项
 
@@ -417,6 +499,21 @@ go test -race ./...
 ***
 
 ## 7 Agent 工作记忆与多 Agent 协作
+
+### 7.0 运行模式
+
+本章有两套强度，按实际并发度选择，**必须在 `.workmemory/agents.md` 表头写明当前模式**。
+
+| 模式 | 适用 | 要求 |
+| --- | --- | --- |
+| 单 Agent（默认） | 一个 Agent 独占工作区（当前仓库即此模式） | 共享文件由该 Agent 直写；仍必须写当日日志、任务卡与收口结论；不做 `inbox/` 提案与 `locks/` 加锁 |
+| 协作 | 两个及以上 Agent 并发写同一工作区 | 启用 §7.3 单写者、§7.6 租约与 §7.7 锁；未持锁不得改共享文件 |
+
+规则：
+
+* 模式切换必须是一次写入 `agents.md` 的显式动作，并在当日日志留一行；不得「临时」在协作模式下免锁。
+* 无论哪种模式，**结论必须落盘**：任务卡状态、交接段、当日日志三件不缺；缺了等于下一个会话要从头考古。
+* 单 Agent 模式不是免责：共享文件仍只有一个来源，禁止「先写文件再补日志」变成常态。
 
 ### 7.1 定位与边界
 
@@ -635,9 +732,10 @@ Refs: F-xx, G-xx, D-xx
 ```
 # 标题
 版本：Vx.y（YYYY-MM-DD）
-状态：草案 | 生效 | 废弃
+状态：<§2.3.1 词表值>
 范围：
 依据：
+责任人：
 变更记录：
 ```
 
@@ -689,17 +787,19 @@ evidence: <指针，不复制正文>
 
 ### 9.1 文档
 
-* [ ] 版本、状态、范围、依据、变更记录齐全；
+* [ ] 版本、状态、范围、依据、责任人、变更记录齐全；
+* [ ] 状态取值落在 §2.3.1 词表内，没有自由文本；
 * [ ] 引用路径与行号可解析；
 * [ ] 无 Hub/Node 形态旧称（上游引用与历史记录除外）；
 * [ ] 编号唯一、未重排；
 * [ ] 表格列数一致；
-* [ ] 无 `temp-docs/` 引用。
+* [ ] 无 `temp-docs/` 引用；
+* [ ] 已登记：`A-*` 进 ADR 索引，`docs/ops/*` 进 ops 索引，其余 `docs/` 文档进 `docs/README.md`。
 
 ### 9.2 编码
 
-* [ ] `gofmt`、`go vet`、`staticcheck`、`go test -race` 通过；
-* [ ] 错误已包装且未吞掉 `Write` / `Sync` / `Ack`；
+* [ ] `gofmt`、`go vet`、`staticcheck`（非复制区）、`go test -race` 通过；
+* [ ] 错误已包装且未吞掉 `Write` / `Sync` / `Ack`；允许降级处有 `best-effort:` 标记（§3.4.1）；
 * [ ] `context` 首参、goroutine 有退出路径、channel 有界；
 * [ ] 路径 jail、权限 `0600` / `0700`、原子写顺序正确；
 * [ ] 日志脱敏，指标前缀与命名符合 §12.1；

@@ -9,6 +9,7 @@
 范围：`internal/basecopy/` 纯复制区、`patches/` 补丁区、`internal/harness/` 自研区的边界；复制记录、`fork-manifest` 结构与 G-01 判定；上游代码冻结与 re-sync；`hornet-base`（Apache-2.0）与 DSH（MIT）的许可结论；`git subtree` 备选。不覆盖具体包清单（由规模报告给出）。
 
 依据：《项目规划方案》§4.2–§4.5.1、§5.2–§5.4、§14.2；D-12、D-16；C-01–C-06、F-01–F-10；G-01。
+责任人：jakylee
 
 变更记录：
 
