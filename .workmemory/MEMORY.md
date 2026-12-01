@@ -9,6 +9,7 @@
 - 活文档目录：`docs/`（地图 `docs/README.md`）；一次性材料：`temp-docs/`。
 - 形态术语：Server / Client；上游代码标识保留原名（D-16），复制代码不做机械改名。
 - 仓库：https://github.com/jakylee/hornet-harness-plus（唯一远程 `origin`，默认分支 `main`）。
+- 推送模式：直推 `main` 为主（2026-12-01 裁决）；分支与 PR 用于架构性重写、需评审记录的设计变更与协作者贡献；禁强推，撤销用 revert。
 - 记忆位置：`.workmemory/`；日志 append-only，长期结论进本文件。
 
 ## 当前状态
