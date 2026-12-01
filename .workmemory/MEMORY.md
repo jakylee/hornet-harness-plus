@@ -21,7 +21,7 @@
 - 复制区不含 `cmd/`：单入口 `cmd/hornetharness` 由 S-01 重写（D-16）。
 - D-01～D-16 已由 owner 裁决关闭，结论见 `decisions.md` 与规划 §19；后续决策从 D-17 起。
 - D-04 工期在阶段 0 闭包规模报告后重签，重估输入分列插件运行时、记忆（含 durable 后端）、Web 控制台三项；重估前不对外承诺。
-- 阶段 0 进行中：A-01～A-07 已由 owner 签署（accepted）；`hbs/9` 已重签并冻结（77 批次 / 1108 例）；`internal/basecopy/` 最小闭包 69 包 / 146 文件 / 29,977 行，F-10 已登记，G-01 为 skeleton；Windows 锁 spike 通过；D-04 重估待完成。
+- 阶段 0 出口完成（2026-12-01，评审见 `docs/ops/stage0-exit-review.md`）：A-01～A-07 已由 owner 签署（accepted）；`hbs/9` 已重签并冻结（77 批次 / 1108 例）；`internal/basecopy/` 最小闭包 69 包 / 146 文件 / 29,977 行，F-10 已登记；Windows 锁、Unix 锁（WSL 实机）、设备清单含拒写模型、1 GB 备份四项 spike 通过；G-00 门禁 `active` 且跑绿（16 个活文档），G-01 维持 skeleton（`face_digest` 待 A/B conformance）。未决：D-04 重估待 owner 签字，签字前不对外承诺工期。
 
 ## 多 Agent 协作（指针）
 

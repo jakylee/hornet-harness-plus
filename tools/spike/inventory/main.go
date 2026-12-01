@@ -9,6 +9,7 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -22,11 +23,21 @@ type result struct {
 }
 
 func main() {
-	dir, err := os.MkdirTemp("", "hornet-inventory-*")
-	if err != nil {
-		fatal("创建临时目录失败: %v", err)
+	dirFlag := flag.String("dir", "", "工作目录；缺省使用临时目录")
+	expectFail := flag.Bool("expect-fail", false, "断言目录不可写：写入被拒即通过（服务账号 / 只读卷模型）")
+	flag.Parse()
+
+	var dir string
+	if *dirFlag == "" {
+		d, err := os.MkdirTemp("", "hornet-inventory-*")
+		if err != nil {
+			fatal("创建临时目录失败: %v", err)
+		}
+		dir = d
+		defer os.RemoveAll(d)
+	} else {
+		dir = *dirFlag
 	}
-	defer os.RemoveAll(dir)
 
 	var results []result
 
@@ -105,6 +116,21 @@ func main() {
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
+	if *expectFail {
+		// 服务账号 / 只读卷模型：写入必须被拒且清单不得被覆盖，被拒才算通过。
+		_ = enc.Encode(map[string]any{
+			"spike":       "inventory",
+			"refs":        []string{"S-06", "G-03"},
+			"expect_fail": true,
+			"passed":      failed > 0,
+			"failed":      failed,
+			"results":     results,
+		})
+		if failed == 0 {
+			os.Exit(1)
+		}
+		return
+	}
 	_ = enc.Encode(map[string]any{
 		"spike":   "inventory",
 		"refs":    []string{"S-06", "G-03"},

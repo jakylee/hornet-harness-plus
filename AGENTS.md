@@ -1,5 +1,7 @@
 # AGENTS.md — HornetHarness 入口
 
+版本：V1.1（2026-12-01）
+
 本文件只做入口，不承载规范正文。规范正文在 `docs/`，工作记忆在 `.workmemory/`。
 
 ## 阅读顺序
@@ -30,4 +32,4 @@
 * 规划方案：V0.16（2026-12-01）。
 * 工程规范：V2.7（2026-12-01）。
 * D-01～D-16 已由 owner 裁决关闭（D-06 Windows Server 优先；D-08 拓展层实现；D-16 保留上游命名）。
-* 阶段 0 进行中：A-01～A-07 已由 owner 签署（accepted）；`hbs/9` 已重签并冻结（77 批次 / 1108 例）；`internal/basecopy/` 最小闭包已落盘；门禁 registry 已建；建议实施起始 2026-12-08（非承诺，见规划 §15）。
+* 阶段 0 出口完成（2026-12-01，评审见 `docs/ops/stage0-exit-review.md`）：`hbs/9` 冻结、`internal/basecopy/` 最小闭包落盘、四项 spike 通过、G-00 `active`。

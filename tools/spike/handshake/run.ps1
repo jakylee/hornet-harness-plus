@@ -1,36 +1,42 @@
-# 阶段 0 握手基线可复现脚本
+# 阶段 0 握手可复现脚本（hbs/9）
 #
-# 目的：在复制闭包落地前，先固定上游 hornet-base 的握手与 wire 测试日志，
-# 作为 hbs/9 改造前的对照。hbs/9 的 app_version 与错误帧 reason 用例在阶段 2
-# 随复制闭包加入；本脚本不修改上游。
+# 一次运行给出三组可复现证据，日志落盘后可据此判 G-01 的握手部分：
+#   1. 上游 hornet-base 的 handshake / wire 测试（hbs/8 对照基线，不修改上游）；
+#   2. 本项目复制闭包 internal/basecopy 的同一批测试（证明复制后行为未漂移）；
+#   3. F-10 的 hbs/9 差异回归（hello app_version、错误帧 reason、min_client_version）。
 #
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File .\tools\spike\handshake\run.ps1
 #   powershell -ExecutionPolicy Bypass -File .\tools\spike\handshake\run.ps1 -BaseRepo "E:\Coder\hornet-base"
 
 param(
-    [string]$BaseRepo = "E:\Coder\hornet-base"
+    [string]$BaseRepo = "E:\Coder\hornet-base",
+    [string]$Repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 )
 
 $ErrorActionPreference = "Stop"
+$log = Join-Path $env:TEMP ("hornet-handshake-{0}.log" -f (Get-Date -Format "yyyyMMdd-HHmmss"))
 
-if (-not (Test-Path $BaseRepo)) {
-    Write-Error "hornet-base 不存在: $BaseRepo"
-    exit 2
-}
+if (-not (Test-Path $BaseRepo)) { Write-Error "hornet-base 不存在: $BaseRepo"; exit 2 }
 
-$log = Join-Path $env:TEMP ("hornet-handshake-spike-{0}.log" -f (Get-Date -Format "yyyyMMdd-HHmmss"))
+Write-Output "== 上游 hbs/8 对照 =="
 Push-Location $BaseRepo
 try {
-    Write-Output "repo: $BaseRepo"
-    Write-Output "log : $log"
-    go test ./internal/l1/handshake ./internal/l2/wire -run "Test" -v 2>&1 | Tee-Object -FilePath $log
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "握手基线测试失败，详见 $log"
-        exit $LASTEXITCODE
-    }
-    Write-Output "PASS: 握手基线测试通过"
+    go test ./internal/l1/handshake ./internal/l2/wire 2>&1 | Tee-Object -FilePath $log -Append
+    if ($LASTEXITCODE -ne 0) { Write-Error "上游对照测试失败，详见 $log"; exit $LASTEXITCODE }
 }
-finally {
-    Pop-Location
+finally { Pop-Location }
+
+Write-Output "== 复制闭包 basecopy（构建与逐字一致性由 G-01 判，闭包不含测试文件） =="
+Push-Location $Repo
+try {
+    go build ./internal/basecopy/... 2>&1 | Tee-Object -FilePath $log -Append
+    if ($LASTEXITCODE -ne 0) { Write-Error "复制闭包构建失败，详见 $log"; exit $LASTEXITCODE }
+
+    Write-Output "== F-10 hbs/9 回归 =="
+    go test -v ./patches/F-10-hbs9 2>&1 | Tee-Object -FilePath $log -Append
+    if ($LASTEXITCODE -ne 0) { Write-Error "hbs/9 回归失败，详见 $log"; exit $LASTEXITCODE }
 }
+finally { Pop-Location }
+
+Write-Output "PASS: 上游对照 + 复制闭包 + hbs/9 回归通过；日志 $log"
