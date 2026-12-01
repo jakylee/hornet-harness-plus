@@ -1,0 +1,10 @@
+# 样本闭包与场景源必须逐字节稳定
+#
+# closure.lock 里的块摘要与 scene_digest 是对声明字节算的，
+# 一旦按平台换行转换（本机 core.autocrlf=true 会把 LF 换成 CRLF），
+# 新克隆装载就会因为字节对不上而失败。因此这两棵子树禁止任何换行/编码转换。
+dist/** -text
+scenes/** -text
+
+# 其余文本按仓库统一规范处理
+* text=auto
