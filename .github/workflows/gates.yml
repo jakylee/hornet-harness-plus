@@ -15,3 +15,29 @@ jobs:
           go-version: "1.22"
       - name: G-00 docs
         run: go run ./tools/gate/g00_docs
+
+  # G-01 在 CI 里只能跑与上游无关的部分：runner 没有 hornet-base 挂载，
+  # 逐字比对与 patch 前向重放需要上游源。因此用 -mode=ci 显式跑离线判据
+  # （F 清单完整、向量零 diff、差异清单三项），并在日志里打印 SKIP 说明，
+  # 而不是让「没查」看起来像「查过」。全量判据在开发机 full 模式与 G-03 前置检查里跑。
+  g01-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: G-01 contract (offline)
+        run: go run ./tools/gate/g01_contract -mode=ci
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: go test
+        run: go test ./internal/... ./cmd/... ./patches/...
+      - name: go build
+        run: go build ./...

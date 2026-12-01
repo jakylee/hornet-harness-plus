@@ -40,3 +40,4 @@
 - 备份对象与身份口径：规划 §10.1、§5.5、§13（备份含 `cost/meter`；Client 不持证书；版本走 `hbs/9` 的 hello `app_version`）。
 - 阶段 1 第一增量（2026-12-01）：单入口 CLI（init/run/status/version，--server 与 --hub 同义）、工作目录解析与布局绑定、设备自检与清单、实例锁（句柄排他 + 实体校验）落地。任务卡 .workmemory/tasks/T-1-001.md。
 - 阶段 1 第二增量（2026-12-01）：echo 回合接线（Server 按 §6.1 装配、Client 一问一答、`enroll` 签发 bundle），实跑 `echo:hello echo` 并落审计/会话/回合账本；G-02 门禁跑绿并置 `active`。
+- 阶段 1 第三增量（2026-12-01）：F-07 落地（会话索引 Append 返回错误并由 contract.go fail-closed、账本追加 Sync、压缩走「临时文件 fsync → rename → 目录 fsync」，Windows 目录 fsync 按 A-05 降级）；登记 F-07 分叉与 patch.diff。G-01 补齐 patch 前向重放、七面 `face_digest` 三方校验（A/B 产物入库 `contract/conformance/`）与 CI 接入，置 `active`。

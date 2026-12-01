@@ -91,12 +91,18 @@
                           "contract/vectors/trace/projection.json":  "sha256:f672a317c22aa5e6516dfedb58eabb0a21c0147d80124c19f0d2625e476d9c02"
                       },
     "face_digest":  {
-
+                        "signature":  "sha256:09c9b8c10e104f8d66529a0b1b47ad755d99d36f20fb6a46fc3cfe6f026c3205",
+                        "roots":  "sha256:b1b007957faac78a960728042f9bd1630b3989e388c7650802d68ebc302d889f",
+                        "frame":  "sha256:5130c4e6700560b399459a8a2fd0efb6de47b22dca16c6311579a2cf3737e0ad",
+                        "contract":  "sha256:b5f46bb9d36566d6a14300e9009a93505f24a663342a5642a15846e32babe8c6",
+                        "heartbeat":  "sha256:e946f0070210c89f4bc1d1ac1512d11563e3f5facd88439703b4dc17e8909071",
+                        "inproc":  "sha256:de7fc6426f2fe3da97a888109599d14d60256d6477e201dd41e0cb61bad5321b",
+                        "jcs":  "sha256:8ea44bb9b8a209f2c16e691dac101a895c15c16123711c27fad440c69070b622"
                     },
     "counts":  {
                    "batches":  77,
                    "cases":  1108,
-                   "faces":  0
+                   "faces":  7
                },
     "delta":  [
                   {
@@ -135,6 +141,6 @@
                        "error code enum unchanged",
                        "features[] negotiation semantics unchanged"
                    ],
-    "note":  "hbs/9 向量已重签并冻结：77 批次 / 1108 例，vector_sha256 为全量清单。face_digest 待 A/B conformance 产物后补；G-01 的向量零 diff 判据可据此判定。",
-    "face_digest_status":  "pending_conformance"
+    "note":  "hbs/9 向量已重签并冻结：77 批次 / 1108 例，vector_sha256 为全量清单。face_digest 为 A/B 两侧 conformance 产物的七面摘要（contract/conformance/A.json 与 B.json，逐字复制自 hornet-base@cdba73d）；G-01 从 cases 独立重算并与两侧声明、与基线三方比对。",
+    "face_digest_status":  "conformance_verified_ab"
 }

@@ -1,0 +1,513 @@
+{
+  "impl": "B",
+  "repo": "",
+  "faces": [
+    {
+      "face": "roots",
+      "digest": "sha256:b1b007957faac78a960728042f9bd1630b3989e388c7650802d68ebc302d889f",
+      "cases": [
+        {
+          "id": "catalog-root-empty",
+          "pass": true
+        },
+        {
+          "id": "catalog-root-single",
+          "pass": true
+        },
+        {
+          "id": "catalog-root-double",
+          "pass": true
+        },
+        {
+          "id": "catalog-root-triple",
+          "pass": true
+        },
+        {
+          "id": "session-root-triple",
+          "pass": true
+        },
+        {
+          "id": "session-root-empty",
+          "pass": true
+        },
+        {
+          "id": "session-root-echo",
+          "pass": true
+        },
+        {
+          "id": "composition-empty",
+          "pass": true
+        },
+        {
+          "id": "composition-single-block",
+          "pass": true
+        },
+        {
+          "id": "composition-full",
+          "pass": true
+        },
+        {
+          "id": "composition-slot-budget",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "face": "heartbeat",
+      "digest": "sha256:e946f0070210c89f4bc1d1ac1512d11563e3f5facd88439703b4dc17e8909071",
+      "cases": [
+        {
+          "id": "hb-silent",
+          "pass": true
+        },
+        {
+          "id": "hb-capability-only",
+          "pass": true
+        },
+        {
+          "id": "hb-contract-drift",
+          "pass": true
+        },
+        {
+          "id": "hb-epoch-change",
+          "pass": true
+        },
+        {
+          "id": "hb-timeout-degrade",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "face": "contract",
+      "digest": "sha256:b5f46bb9d36566d6a14300e9009a93505f24a663342a5642a15846e32babe8c6",
+      "cases": [
+        {
+          "id": "fsm-main-path",
+          "pass": true
+        },
+        {
+          "id": "fsm-tool-in-pending",
+          "pass": true
+        },
+        {
+          "id": "fsm-missing-ack",
+          "pass": true
+        },
+        {
+          "id": "fsm-timeout-retry",
+          "pass": true
+        },
+        {
+          "id": "fsm-drift-reconcile",
+          "pass": true
+        },
+        {
+          "id": "fsm-validation-fail",
+          "pass": true
+        },
+        {
+          "id": "verdict-compat-clean",
+          "pass": true
+        },
+        {
+          "id": "verdict-compat-conflict",
+          "pass": true
+        },
+        {
+          "id": "verdict-compat-unknown",
+          "pass": true
+        },
+        {
+          "id": "verdict-strict-push",
+          "pass": true
+        },
+        {
+          "id": "verdict-strict-clean",
+          "pass": true
+        },
+        {
+          "id": "freeze-partial",
+          "pass": true
+        },
+        {
+          "id": "freeze-capability-drift",
+          "pass": true
+        },
+        {
+          "id": "freeze-composition-drift",
+          "pass": true
+        },
+        {
+          "id": "freeze-removed-cap",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "face": "frame",
+      "digest": "sha256:5130c4e6700560b399459a8a2fd0efb6de47b22dca16c6311579a2cf3737e0ad",
+      "cases": [
+        {
+          "id": "frame-cleartext",
+          "pass": true
+        },
+        {
+          "id": "frame-aead",
+          "pass": true
+        },
+        {
+          "id": "frame-aead-tamper",
+          "pass": true
+        },
+        {
+          "id": "frame-hmac",
+          "pass": true
+        },
+        {
+          "id": "frame-hmac-tamper",
+          "pass": true
+        },
+        {
+          "id": "frame-bad-magic",
+          "pass": true
+        },
+        {
+          "id": "frame-payload-len-mismatch",
+          "pass": true
+        },
+        {
+          "id": "frame-nonce",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "face": "inproc",
+      "digest": "sha256:de7fc6426f2fe3da97a888109599d14d60256d6477e201dd41e0cb61bad5321b",
+      "cases": [
+        {
+          "id": "inproc-base-min",
+          "pass": true
+        },
+        {
+          "id": "inproc-layered-star",
+          "pass": true
+        },
+        {
+          "id": "inproc-empty",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "face": "signature",
+      "digest": "sha256:09c9b8c10e104f8d66529a0b1b47ad755d99d36f20fb6a46fc3cfe6f026c3205",
+      "cases": [
+        {
+          "id": "neg-pair-unpinned-allowed",
+          "pass": true
+        },
+        {
+          "id": "neg-auth-unpinned-rejected",
+          "pass": true
+        },
+        {
+          "id": "neg-forged-hub-pub",
+          "pass": true
+        },
+        {
+          "id": "neg-pin-without-sas",
+          "pass": true
+        },
+        {
+          "id": "neg-pin-fingerprint-mismatch",
+          "pass": true
+        },
+        {
+          "id": "neg-block-after-consecutive-fails",
+          "pass": true
+        },
+        {
+          "id": "neg-pair-then-auth-ok",
+          "pass": true
+        },
+        {
+          "id": "neg-bad-need-value",
+          "pass": true
+        },
+        {
+          "id": "sig-challenge-sig-ok",
+          "pass": true
+        },
+        {
+          "id": "sig-challenge-sig-tampered",
+          "pass": true
+        },
+        {
+          "id": "sig-hello-security-profile-tampered",
+          "pass": true
+        },
+        {
+          "id": "sig-auth-sig-ok",
+          "pass": true
+        },
+        {
+          "id": "sig-auth-sig-wrong-pub",
+          "pass": true
+        },
+        {
+          "id": "sig-welcome-sig-ok",
+          "pass": true
+        },
+        {
+          "id": "sig-welcome-sig-tampered",
+          "pass": true
+        },
+        {
+          "id": "sig-chosen-downgrade",
+          "pass": true
+        },
+        {
+          "id": "sig-composition-root-mismatch",
+          "pass": true
+        },
+        {
+          "id": "sig-missing-hub-sig",
+          "pass": true
+        },
+        {
+          "id": "rr-rk-req-sign",
+          "pass": true
+        },
+        {
+          "id": "rr-rk-req-verify",
+          "pass": true
+        },
+        {
+          "id": "rr-rk-req-tamper-kid",
+          "pass": true
+        },
+        {
+          "id": "rr-rk-req-tamper-eph",
+          "pass": true
+        },
+        {
+          "id": "rr-rk-req-wrong-key",
+          "pass": true
+        },
+        {
+          "id": "rr-rk-req-short-sig",
+          "pass": true
+        },
+        {
+          "id": "rr-rk-resp-sign",
+          "pass": true
+        },
+        {
+          "id": "rr-rk-resp-verify",
+          "pass": true
+        },
+        {
+          "id": "rr-rk-resp-tamper-nonce",
+          "pass": true
+        },
+        {
+          "id": "rr-rs-sign",
+          "pass": true
+        },
+        {
+          "id": "rr-rs-verify",
+          "pass": true
+        },
+        {
+          "id": "rr-rs-tamper-lastseq",
+          "pass": true
+        },
+        {
+          "id": "rr-rs-tamper-nonce",
+          "pass": true
+        },
+        {
+          "id": "rr-rs-wrong-key",
+          "pass": true
+        },
+        {
+          "id": "rr-rsok-sign",
+          "pass": true
+        },
+        {
+          "id": "rr-rsok-verify",
+          "pass": true
+        },
+        {
+          "id": "rr-rsok-tamper-seq",
+          "pass": true
+        },
+        {
+          "id": "rr-dc-resume",
+          "pass": true
+        },
+        {
+          "id": "rr-dc-reconcile",
+          "pass": true
+        },
+        {
+          "id": "rr-dc-epoch",
+          "pass": true
+        },
+        {
+          "id": "rr-dc-window",
+          "pass": true
+        },
+        {
+          "id": "rr-dc-bad-sig",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "face": "jcs",
+      "digest": "sha256:8ea44bb9b8a209f2c16e691dac101a895c15c16123711c27fad440c69070b622",
+      "cases": [
+        {
+          "id": "num-01-zero",
+          "pass": true
+        },
+        {
+          "id": "num-02-minus-zero",
+          "pass": true
+        },
+        {
+          "id": "num-03-min-pos",
+          "pass": true
+        },
+        {
+          "id": "num-04-min-neg",
+          "pass": true
+        },
+        {
+          "id": "num-05-max-pos",
+          "pass": true
+        },
+        {
+          "id": "num-06-max-neg",
+          "pass": true
+        },
+        {
+          "id": "num-07-max-pos-int",
+          "pass": true
+        },
+        {
+          "id": "num-08-max-neg-int",
+          "pass": true
+        },
+        {
+          "id": "num-09-2pow68",
+          "pass": true
+        },
+        {
+          "id": "num-10-nan",
+          "pass": true
+        },
+        {
+          "id": "num-11-infinity",
+          "pass": true
+        },
+        {
+          "id": "num-12-e22-a",
+          "pass": true
+        },
+        {
+          "id": "num-13-e23",
+          "pass": true
+        },
+        {
+          "id": "num-14-e23-b",
+          "pass": true
+        },
+        {
+          "id": "num-15-e20-a",
+          "pass": true
+        },
+        {
+          "id": "num-16-e20-b",
+          "pass": true
+        },
+        {
+          "id": "num-17-e21",
+          "pass": true
+        },
+        {
+          "id": "num-18-e-7",
+          "pass": true
+        },
+        {
+          "id": "num-19-e-6",
+          "pass": true
+        },
+        {
+          "id": "num-20-third-a",
+          "pass": true
+        },
+        {
+          "id": "num-21-third-b",
+          "pass": true
+        },
+        {
+          "id": "num-22-third-c",
+          "pass": true
+        },
+        {
+          "id": "num-23-third-d",
+          "pass": true
+        },
+        {
+          "id": "num-24-third-e",
+          "pass": true
+        },
+        {
+          "id": "num-25-neg-e-6",
+          "pass": true
+        },
+        {
+          "id": "num-26-round-to-even",
+          "pass": true
+        },
+        {
+          "id": "doc-rfc-3-2-2-example",
+          "pass": true
+        },
+        {
+          "id": "doc-rfc-3-2-3-key-order",
+          "pass": true
+        },
+        {
+          "id": "doc-escapes-control-and-solidus",
+          "pass": true
+        },
+        {
+          "id": "doc-astral-key-before-bmp",
+          "pass": true
+        },
+        {
+          "id": "doc-duplicate-key-last-wins",
+          "pass": true
+        },
+        {
+          "id": "doc-lone-high-surrogate",
+          "pass": true
+        },
+        {
+          "id": "doc-lone-low-surrogate",
+          "pass": true
+        },
+        {
+          "id": "doc-number-out-of-range",
+          "pass": true
+        }
+      ]
+    }
+  ],
+  "all_pass": true
+}

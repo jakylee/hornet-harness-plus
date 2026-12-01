@@ -32,6 +32,9 @@ func RunClient(cfg config.Config, text string, out io.Writer) error {
 		Profile:  "standard",
 		Timeout:  30 * time.Second,
 		TurnText: text,
+		// TLS 只加密：身份仍由 bundle 的 hub_pub/hub_fp 固定，故不在此处做证书链校验。
+		TLS:         c.TLS,
+		TLSRootCA:   c.TLSRootCA,
 	})
 	if err != nil {
 		return fmt.Errorf("回合失败: %w", err)

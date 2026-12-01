@@ -35,4 +35,4 @@
 * 阶段 0 出口完成（2026-12-01，评审见 `docs/ops/stage0-exit-review.md`）：`hbs/9` 冻结、`internal/basecopy/` 最小闭包落盘、Windows/Unix 锁与备份 spike 通过、G-00 `active`、D-04 已按插件 3–4 / 记忆 6–8 / Web 2–3 重估并签署。
 * 下一阶段：阶段 1 Walking Skeleton（单入口、F-01、F-07、echo 回合、G-01/G-02）。
 * 阶段 1 进行中：单入口 hornetharness、工作目录与实例锁、设备自检与清单、echo 回合与审计/回合账本已接线并实跑；G-02 门禁跑绿并置 `active`。
-* 阶段 1 剩余：F-07 Sync 与 outbox 队列、G-01 两条判据（fork-manifest 前向重放、CI 接入）、`face_digest` 实测。
+* 阶段 1 出口证据已出（`docs/ops/stage1-exit-evidence.md`，待 owner 签署）：九条出口条件逐条通过；G-00/G-01/G-02 三门 `active`，CI 三门接入；F-04（持久 outbox 与队列驱动回合循环）属阶段 2。

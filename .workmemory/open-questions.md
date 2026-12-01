@@ -20,10 +20,10 @@
 | --- | --- | --- |
 | A-01～A-07 | accepted | owner 于 2026-12-01 签署；ADR 索引已同步 |
 | `hbs/9` 变更清单 | frozen | 三项差异与冻结程序已签；77 批次 / 1108 例重签，全量 `vector_sha256` 入库 |
-| `hbs/9` 冻结 | frozen | `face_digest` 待 A/B conformance 产物后补，不影响向量零 diff |
+| `hbs/9` 冻结 | frozen | `face_digest` 已补齐七面并三方校验（2026-12-01）；产物 `contract/conformance/A.json`、`B.json` |
 | D-04 重估 | signed | 插件 3–4、记忆（含 durable）6–8、Web 2–3；阶段 3 合计 19–25；总计 50–70 工程日 |
 | A-06 subtree 裁决 | signed | 默认复制闭包，不启用 `git subtree` |
-| G-00 docs | active | `tools/gate/g00_docs` 本地通过，`.github/workflows/g00-docs.yml` 已接入 |
+| G-00 docs | active | `tools/gate/g00_docs` 本地通过，`.github/workflows/gates.yml` 已接入 |
 | G-01 contract | skeleton | 检查器通过；patch 前向重放与 CI 属阶段 1 |
 | Unix 锁 | passed | WSL `Ubuntu-22.04` 实机四项断言通过 |
 | Windows 服务清单 | done | `docs/ops/windows-service.md` 已落稿，实现属阶段 5 |

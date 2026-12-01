@@ -51,6 +51,11 @@ type Client struct {
 	HubFP      string `json:"hub_fp"`
 	OutboxDir  string `json:"outbox_dir"`
 	BundlePath string `json:"bundle_path,omitempty"`
+	// TLS 为真时用原生 TLS 连接 Hub（规划 §15 阶段 1「Client 出站连接与 TLS（仅加密）」）。
+	// TLS 只负责线缆加密：服务器身份仍由 bundle 里的 hub_fp / hub_pub 与握手签名固定，
+	// 因此默认不校验证书链，需要时用 TLSRootCA 打开。
+	TLS       bool   `json:"tls,omitempty"`
+	TLSRootCA string `json:"tls_root_ca,omitempty"`
 }
 
 // Config 是工作目录下的单一配置文件，不含形态字段。

@@ -4,7 +4,7 @@
 
 状态：accepted
 
-签署：owner，2026-12-01。`hbs/9` 已按 77 批次 / 1108 例重签并冻结；`face_digest` 待 A/B conformance 产物后补。
+签署：owner，2026-12-01。`hbs/9` 已按 77 批次 / 1108 例重签并冻结；`face_digest` 于 2026-12-01 补齐（七面 A/B conformance，产物入库 `contract/conformance/`）。
 
 范围：F-01 启动顺序、F-02 唯一准入检查点、回合终态表、错误码与 `reason` 闭集、F-10 的 `hbs/9` 首次冻结口径与向量重签步骤。不覆盖模型治理内部状态机（A-02）、队列实现（A-03）、实例锁实现（A-04）与备份格式（A-05）。
 

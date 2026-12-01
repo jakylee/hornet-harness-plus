@@ -16,9 +16,9 @@
       "id": "G-01",
       "name": "contract",
       "stage": 1,
-      "status": "skeleton",
+      "status": "active",
       "mount": "tools/gate/g01_contract",
-      "covers": ["hbs/9 基线向量零 diff", "相对 hbs/8 差异仅 app_version 与错误帧 reason", "未登记分叉逐字一致", "已登记 fork-manifest 与 patch 可重放"]
+      "covers": ["hbs/9 基线向量零 diff", "相对 hbs/8 差异仅 app_version 与错误帧 reason", "未登记分叉逐字一致", "已登记 fork-manifest 与 patch 可重放", "七面 face_digest 与 A/B conformance 一致"]
     },
     {
       "id": "G-02",
@@ -26,7 +26,7 @@
       "stage": 1,
       "status": "active",
       "mount": "tools/gate/g02_slice",
-      "covers": ["真实 echo 回合", "审计落盘", "启动顺序 F-01", "形态装配", "Client 不初始化 Server 侧组件"]
+      "covers": ["真实 echo 回合", "TLS 仅加密（证书启用后协议语义不变）", "审计落盘", "启动顺序 F-01", "形态装配", "Client 不初始化 Server 侧组件"]
     },
     {
       "id": "G-03",
@@ -130,8 +130,8 @@
     "gates": 13,
     "judgements": 15,
     "subjudges": 3,
-    "active": 2,
-    "skeleton": 1,
+    "active": 3,
+    "skeleton": 0,
     "planned": 12
   },
   "notes": [

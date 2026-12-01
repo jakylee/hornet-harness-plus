@@ -7,9 +7,15 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
+	"math/big"
 	"net"
 	"os"
 	"path/filepath"
@@ -159,7 +165,53 @@ func main() {
 		}
 	}
 
-	// 6. 形态装配：同一目录不能按另一形态启动；Client 侧不得出现 Server 侧组件。
+	// 6. TLS 仅加密：换证书重起 Server，Client 走 TLS 再跑一条 echo。
+	//
+	// 判据是「加密后协议语义不变」，不是「证书被信任」——服务器身份仍由 bundle 里的
+	// hub_fp / hub_pub 与握手签名固定（规划 §6.7 第 9 条），TLS 只负责线缆加密。
+	cancel()
+	select {
+	case err := <-srvErr:
+		if err != nil {
+			fail("Server 退出报错: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		fail("Server 未在期限内退出（TLS 段无法复用端口）")
+	}
+	certFile, keyFile, err := mintCert(filepath.Join(root, "tls"))
+	if err != nil {
+		fail("生成自签证书失败: %v", err)
+	}
+	addrTLS, err := freeAddr()
+	if err != nil {
+		fail("挑空闲端口失败: %v", err)
+	}
+	scfg.Server.Admin.TLS = &admin.TLSConfig{CertFile: certFile, KeyFile: keyFile}
+	scfg.Server.Admin.Listen = addrTLS
+	if err := config.Save(serverDir, scfg); err != nil {
+		fail("写 server TLS 配置: %v", err)
+	}
+	ccfg.Client.HubAddr = addrTLS
+	ccfg.Client.TLS = true
+	ccfg.Client.TLSRootCA = certFile
+	if err := config.Save(clientDir, ccfg); err != nil {
+		fail("写 client TLS 配置: %v", err)
+	}
+	ctx, cancel = context.WithCancel(context.Background())
+	srvErr = make(chan error, 1)
+	go func() { srvErr <- app.RunServer(ctx, scfg, "gate", os.Stdout) }()
+	if err := waitAddr(addrTLS, 10*time.Second); err != nil {
+		fail("TLS Server 未在期限内监听 %s: %v", addrTLS, err)
+	}
+	var tlsOut strings.Builder
+	if err := app.RunClient(ccfg, "tls echo", &tlsOut); err != nil {
+		fail("TLS echo 回合失败: %v", err)
+	}
+	if !strings.Contains(tlsOut.String(), "echo:tls echo") {
+		fail("TLS 段回应内容不对：\n%s", tlsOut.String())
+	}
+
+	// 7. 形态装配：同一目录不能按另一形态启动；Client 侧不得出现 Server 侧组件。
 	if err := config.CheckReady(serverDir, config.ModeClient); !errors.Is(err, config.ErrModeMismatch) {
 		fail("Server 目录以 Client 形态启动未被拒（实际 %v）", err)
 	}
@@ -169,7 +221,7 @@ func main() {
 		}
 	}
 
-	// 7. 启动顺序的反向判据：自检失败必须发生在写链之前。
+	// 8. 启动顺序的反向判据：自检失败必须发生在写链之前。
 	probe := filepath.Join(root, "probe")
 	if err := os.MkdirAll(probe, 0o700); err != nil {
 		fail("建探针目录失败: %v", err)
@@ -190,7 +242,7 @@ func main() {
 	case <-time.After(10 * time.Second):
 		fail("Server 未在期限内退出")
 	}
-	fmt.Printf("g02_slice: PASS（echo 回合、审计链 %d 行、会话索引、回合账本、形态装配、启动顺序）\n", len(lines))
+	fmt.Printf("g02_slice: PASS（echo 回合、TLS echo 回合、审计链 %d 行、会话索引、回合账本、形态装配、启动顺序）\n", len(lines))
 }
 
 func freeAddr() (string, error) {
@@ -253,4 +305,41 @@ func waitAuditEvent(path, want string, d time.Duration) error {
 		time.Sleep(50 * time.Millisecond)
 	}
 	return fmt.Errorf("未等到 %s", want)
+}
+// mintCert 在 dir 下生成一对自签证书（127.0.0.1），供 TLS 段使用。
+//
+// 自签即可：这一段要证明的是「TLS 包上之后协议照旧能跑」，不是「证书链可信」。
+// 身份固定仍在握手层（hub_fp），所以证书是不是 CA 签的与本判据无关。
+func mintCert(dir string) (certFile, keyFile string, err error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", "", err
+	}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		return "", "", err
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(time.Now().UnixNano()),
+		Subject:      pkix.Name{CommonName: "hornetharness-gate"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		return "", "", err
+	}
+	certFile = filepath.Join(dir, "server.crt")
+	keyFile = filepath.Join(dir, "server.key")
+	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	if err := os.WriteFile(certFile, certPEM, 0o600); err != nil {
+		return "", "", err
+	}
+	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+	if err := os.WriteFile(keyFile, keyPEM, 0o600); err != nil {
+		return "", "", err
+	}
+	return certFile, keyFile, nil
 }

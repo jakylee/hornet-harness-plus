@@ -60,9 +60,11 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 	}
 
 	closure := h.Closure()
+	// transport 是审计与准入对「这条连接怎么来的」的标记：配了证书就是 TLS（wss），
+	// 回环明文按本地信任面记 unix，其余按公网明文记 wss 由 AllowLow 决定是否放行。
 	transport := "wss"
-	if ac.LoopbackListen() {
-		// 回环没有「对外」含义，按本地信任面处理（规划 §6.4 的「且对外监听」）。
+	hasTLS := ac.TLS != nil && ac.TLS.CertFile != "" && ac.TLS.KeyFile != ""
+	if !hasTLS && ac.LoopbackListen() {
 		transport = "unix"
 	}
 	auth, err := hubsvc.NewAuthenticator(hubsvc.AuthOptions{

@@ -21,4 +21,4 @@
 
 未变：域分离标签字节、`resume` / `resume/ok` 字段集、签名标签、KDF 标签、错误码枚举、`features[]` 协商语义。
 
-状态：frozen（owner 签署 2026-12-01）。`contract/freeze-baseline.json` 已记录 77 批次 / 1108 例的全量 `vector_sha256`；`face_digest` 待 A/B conformance 产物后补，不影响向量零 diff 判定。
+状态：frozen（owner 签署 2026-12-01）。`contract/freeze-baseline.json` 已记录 77 批次 / 1108 例的全量 `vector_sha256`；`face_digest` 已于 2026-12-01 补齐为七面 A/B conformance 摘要（产物 `contract/conformance/A.json`、`B.json` 逐字复制自 `hornet-base@cdba73d`，G-01 从 cases 独立重算并三方比对）。
