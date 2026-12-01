@@ -21,12 +21,29 @@
 /artifacts/
 /out/
 *.exe
+*.exe~
+*.dll
+*.so
+*.dylib
 *.test
 *.out
 *.prof
 coverage.*
+coverage.html
+coverage.txt
+coverage.xml
+*.coverprofile
+profile.cov
 *.tar.gz
 *.zip
+
+# Go 工作区与依赖
+go.work
+go.work.sum
+vendor/
+
+# 环境与密钥
+.env
 
 # 编辑器与系统文件
 .DS_Store
