@@ -106,6 +106,17 @@ func RunServerWith(ctx context.Context, cfg config.Config, version string, out i
 	}
 
 	closure := h.Closure()
+
+	// T-3-005：记忆后端与治理端口也在监听之前装配；场景未声明召回时端口只读不注入。
+	mem, merr := openMemory(ac.Data, audit, memoryDeclared(ac.Repo, closure.ClosureID), sceneRef(ac.Repo, closure.ClosureID))
+	if merr != nil {
+		closeWrite()
+		if gov != nil {
+			gov.Close()
+		}
+		return fmt.Errorf("记忆后端不可用: %w", merr)
+	}
+	defer mem.Close()
 	// transport 是审计与准入对「这条连接怎么来的」的标记：配了证书就是 TLS（wss），
 	// 回环明文按本地信任面记 unix，其余按公网明文记 wss 由 AllowLow 决定是否放行。
 	transport := "wss"
@@ -135,7 +146,8 @@ func RunServerWith(ctx context.Context, cfg config.Config, version string, out i
 		MeterPath:        filepath.Join(ac.Data, "meters.ndjson"),
 		DataDir:          ac.Data,
 		// F-02：治理链装配出真实提供方时用它执行回合；nil 即回退 echo。
-		Provider: gov.TurnProvider(),
+		Provider:  gov.TurnProvider(),
+		Cognition: mem.Cognition(),
 	})
 	if err != nil {
 		closeWrite()

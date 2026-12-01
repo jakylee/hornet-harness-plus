@@ -14,6 +14,7 @@
 | # | 日期 | 类型 | 摘要 |
 | --- | --- | --- | --- |
 | R1 | 2026-12-01 | L1 | 首版：召回接线面与 fail-closed 语义取证 |
+| R2 | 2026-12-01 | L1 | 收口：审计链适配器与场景声明读取接线，`AuthOptions.Cognition` 不再为 nil |
 
 ***
 
@@ -31,7 +32,24 @@
 | fail-closed | 审计不可写时同时返回错误与空命中 | `TestRecallFailsClosedOnAuditError` |
 | 反思不伪装 | `Settle` 返回 `ErrReflectNotConnected`，由回合循环记 `session/degraded` | `TestSettleIsExplicitlyNotConnected` |
 
-## 3 边界（未完成，不宣称）
+## 3 收口：服务端装配（R2）
+
+| 项 | 落点 | 判据 |
+| --- | --- | --- |
+| 审计链适配器 | `internal/harness/app/memory.go` 的 `memoryLink` | 把 `Record(audit.Record) error` 翻成 `AuditLog.Append(rec, nil)`；审计不可写时端口 fail-closed |
+| 场景声明读取 | `memoryDeclared(repo, closureID)` | 读闭包 `settings_flat["settings.memory.default_recall"]`；缺闭包 / 坏 JSON / 类型不对一律按未声明（默认关） |
+| 后端与端口 | `openMemory(...)` | `<data>/memory/entries.ndjson` + `memorygovernance.Port`（`WriterRole=hub`，`Inject=DurableRecall=声明值`） |
+| 接线点 | `RunServer` 的 `AuthOptions.Cognition` | 由 `Memory.Cognition()` 提供，不再是 nil |
+
+单测 `memory_test.go` 覆盖六种声明形态与"缺闭包即关"。
+
+## 4 边界（仍未做，不宣称）
+
+- **未做端到端召回演练**：G-03 仍只跑 echo 两轮，没有"写入 → 回合召回 → 账本出现 digest"的进程级断言，这门是下一步。
+- **未做记忆写入入口**：回合里只有召回，没有"lesson 出口写记忆"（依赖反思，属阶段 4）。
+- 反思（`Settle`）仍显式返回未接线。
+
+## 5 边界（历史记录）
 
 - **服务端尚未装配**：`app.RunServer` 的 `AuthOptions.Cognition` 仍为 nil，因此生产回合暂时不召回。接线还差两处：一是审计链适配器（治理端口要 `Record(audit.Record) error`，而 hubsvc 的审计封装是 `Append(rec, payload)`），二是场景声明读取（`settings.memory.default_recall` 的落点还没在场景包里定位）。
 - 反思（`Settle`）属阶段 4 认知层，本卡不实现。

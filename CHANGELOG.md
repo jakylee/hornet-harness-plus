@@ -3,6 +3,17 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.3.7] - 2026-12-01
+
+阶段 3 收口补丁（`T-3-005` R2 + 插件作业 gofmt 修正）：记忆真正接进回合。契约仍为 `hbs/9`。
+
+- `internal/harness/app/memory.go`：审计链适配器（`Record` → `AuditLog.Append(rec, nil)`）、`openMemory` 装配 `<data>/memory/entries.ndjson` 与治理端口、`memoryDeclared` 读闭包 `settings_flat["settings.memory.default_recall"]`。
+- `RunServer` 的 `AuthOptions.Cognition` 不再为 nil：场景声明召回时经治理端口召回，未声明时端口不注入也不落事件。
+- `memoryDeclared` 的默认值是**关**：缺闭包、坏 JSON、类型不对都按未声明处理。
+- 修正上一条提交（`ebf302e`）的 `gofmt` 红：`internal/harness/pluginhost` 未格式化，CI 的 `gofmt (non-copy)` 作业因此失败。
+- 单测 `memory_test.go` 六种声明形态。
+- **仍未做**：端到端召回演练（G-03 增段）、记忆写入入口、反思（阶段 4）。
+
 ## [0.3.6] - 2026-12-01
 
 阶段 3 第五增量（`T-3-006`）：插件运行时，参照 dsh 的扩展立场。契约仍为 `hbs/9`。

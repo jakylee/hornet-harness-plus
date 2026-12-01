@@ -76,8 +76,8 @@ type Entry struct {
 
 // Manifest 是构建期清单。
 type Manifest struct {
-	Schema string  `json:"schema"`
-	KeyID  string  `json:"key_id"`
+	Schema  string  `json:"schema"`
+	KeyID   string  `json:"key_id"`
 	Plugins []Entry `json:"plugins"`
 }
 
@@ -109,14 +109,14 @@ type Options struct {
 
 // Host 是插件宿主。
 type Host struct {
-	mu      sync.Mutex
-	entries []Entry
-	order   []string
+	mu        sync.Mutex
+	entries   []Entry
+	order     []string
 	factories map[string]func() Plugin
-	loaded  map[string]Plugin
-	sealed  bool
-	ledger  *ledger
-	now     func() time.Time
+	loaded    map[string]Plugin
+	sealed    bool
+	ledger    *ledger
+	now       func() time.Time
 }
 
 // New 校验清单签名并返回宿主；未 Seal 前可以 Register。
