@@ -1,0 +1,48 @@
+{
+  "schema": "hornet-fork-manifest/1",
+  "fork": "F-04",
+  "source": {
+    "repo": "hornet-base",
+    "head": "cdba73dca5fbff16c9d2415a48546fb34f3073f5",
+    "snapshot": "2026-11-30",
+    "license": "Apache-2.0"
+  },
+  "import_rewrite": {
+    "from": "github.com/jakylee/hornet-base/internal/",
+    "to": "github.com/jakylee/hornet-harness-plus/internal/basecopy/"
+  },
+  "files": [
+    {
+      "target": "internal/basecopy/l2/nodeclient/auth.go",
+      "source": "internal/l2/nodeclient/auth.go",
+      "change": "Options 增 Source/Stop/RunID/RetryDelay；Result 增 AckFailures；源模式下不装配 texts；runTurn 传入源与停信号；runID 可由 RunID 指定（跨进程稳定）",
+      "regression": "patches/F-04-durable-source/regression_test.go"
+    },
+    {
+      "target": "internal/basecopy/l2/nodeclient/turn.go",
+      "source": "internal/l2/nodeclient/turn.go",
+      "change": "turnOpts 增 source/hold/stop；sendNext 改由源取 intent_id 与正文并自留 sentTexts；终止判据改 exhausted()；四处出队收口到 ackTurn（顺带回调源）；常驻模式按 sourcePoll 轮询队列并区分轮询超时与心跳失联",
+      "regression": "patches/F-04-durable-source/regression_test.go"
+    },
+    {
+      "target": "internal/basecopy/l2/nodeclient/reconnect.go",
+      "source": "internal/l2/nodeclient/reconnect.go",
+      "change": "源模式不建内存 pendingGate、尝试次数不设实际上限；ErrSourceStopped 按正常收口返回；退避可经 RetryDelay 注入；mergeInto 累加 AckFailures",
+      "regression": "patches/F-04-durable-source/regression_test.go"
+    },
+    {
+      "target": "internal/basecopy/l2/nodeclient/errs.go",
+      "source": "internal/l2/nodeclient/errs.go",
+      "change": "增 ErrSourceStopped 哨兵（按信号停下不是断线）",
+      "regression": "patches/F-04-durable-source/regression_test.go"
+    }
+  ],
+  "added": [
+    {
+      "target": "internal/basecopy/l2/nodeclient/source.go",
+      "note": "新增文件（上游没有对应源）：Source 接口与 Item 结构；登记在 build/fork-manifest.json 的 F-04 files 里，因无上游源不参与 patch 重放"
+    }
+  ],
+  "replay": "patches/F-04-durable-source/patch.diff",
+  "notes": "F-04 是结构性分叉：待发从「一次性 texts 切片」改为「持久队列供给」，一次进程生命周期只调一次 Run。不改任何帧形状与协议语义；未接源（Source=nil）时回合循环与上游逐字一致，门禁与既有单测的字节面不变。"
+}

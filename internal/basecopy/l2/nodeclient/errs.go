@@ -23,4 +23,9 @@ var (
 	ErrDispatchRejected = errors.New("nodeclient: 派发被拒")
 	// ErrProtocol 表示帧或契约不合规（对端与本端对协议的理解不一致）。
 	ErrProtocol = errors.New("nodeclient: 协议不符")
+	// ErrSourceStopped 是常驻循环的**正常**收口（F-04）：`Options.Stop` 关闭时返回它。
+	//
+	// 它是正常返回而不是失败：调用方据 `errors.Is` 判"按信号停下"，退出码为 0；
+	// 若把它混进可重试集合，一次 Ctrl-C 会变成"断线了，重连"。
+	ErrSourceStopped = errors.New("nodeclient: 待发源已停止")
 )

@@ -27,6 +27,7 @@ import (
 
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/admin"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/app"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/clientrt"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/devicecheck"
 )
@@ -166,6 +167,57 @@ func main() {
 		if err != nil || n == 0 {
 			fail("%s 未落盘或为空: %v", name, err)
 		}
+	}
+
+	// 5b. F-04：持久队列形态常驻收发。
+	//
+	// 判据是三条可观测事实，而不是"函数没报错"：
+	//   - 入队的那条 intent 被真发出去并由 Server 回了 result（队列从 1 排到 0）；
+	//   - 排空后正文与条目都已删盘（不是只在内存里删）；
+	//   - 收工时 `run_id` 与入队时同一个（跨重启稳定，重发才能命中幂等账本）。
+	outboxDir := filepath.Join(clientDir, "outbox")
+	q, err := clientrt.Open(outboxDir, clientrt.DefaultCapacity)
+	if err != nil {
+		fail("打开 outbox: %v", err)
+	}
+	runIDBefore := q.RunID()
+	// 先入队再开跑：这样"排空"是可观测的下降（1 → 0），而不是"一开始就是 0"的假通过。
+	first, err := q.Append("durable echo")
+	if err != nil {
+		fail("入队 durable echo: %v", err)
+	}
+	if got, err := clientrt.Peek(outboxDir); err != nil || got.Pending != 1 {
+		fail("入队后快照应有一条待发（pending=%d）: %v", got.Pending, err)
+	}
+	stopDurable := make(chan struct{})
+	durErr := make(chan error, 1)
+	go func() { durErr <- app.RunClientDurable(stopDurable, ccfg, q, "", io.Discard) }()
+	if err := waitOutboxDrained(outboxDir, 15*time.Second); err != nil {
+		close(stopDurable)
+		<-durErr
+		fail("常驻客户端未在期限内排空队列: %v", err)
+	}
+	close(stopDurable)
+	select {
+	case err := <-durErr:
+		if err != nil {
+			fail("常驻客户端收工报错: %v", err)
+		}
+	case <-time.After(15 * time.Second):
+		fail("常驻客户端未在 15s 内按停止信号收工")
+	}
+	if _, err := q.Body(first.IntentID); err == nil {
+		fail("确认后正文仍可取到：%s（盘上没删干净）", first.IntentID)
+	}
+	if q.Len() != 0 {
+		fail("收工后队列仍有 %d 条（应已全部确认）", q.Len())
+	}
+	if q.RunID() != runIDBefore {
+		fail("跨运行换掉了 run_id：%s → %s（重发将变成新回合）", runIDBefore, q.RunID())
+	}
+	snap, err := clientrt.Peek(outboxDir)
+	if err != nil || snap.Pending != 0 || snap.BodyMissing != 0 {
+		fail("收工后 outbox 快照应为空（pending=%d body_missing=%d）: %v", snap.Pending, snap.BodyMissing, err)
 	}
 
 	// 6. TLS 仅加密：换证书重起 Server，Client 走 TLS 再跑一条 echo。
@@ -416,7 +468,7 @@ func main() {
 	}
 	fcancel()
 
-	fmt.Printf("g02_slice: PASS（echo 回合、TLS echo、审计链 %d 行、会话索引、回合账本、形态装配、启动顺序、CLI echo、Client 无监听、写链失败不监听）\n", len(lines))
+	fmt.Printf("g02_slice: PASS（echo 回合、TLS echo、审计链 %d 行、会话索引、回合账本、形态装配、启动顺序、CLI echo、Client 无监听、写链失败不监听、F-04 持久队列常驻）\n", len(lines))
 }
 
 func buildCLI(repo, root string) (string, error) {
@@ -544,4 +596,18 @@ func mintCert(dir string) (certFile, keyFile string, err error) {
 		return "", "", err
 	}
 	return certFile, keyFile, nil
+}
+
+// waitOutboxDrained 等队列真正排空：只看"函数返回"会把"还没发出去"当成"发完了"。
+func waitOutboxDrained(dir string, d time.Duration) error {
+	deadline := time.Now().Add(d)
+	for time.Now().Before(deadline) {
+		snap, err := clientrt.Peek(dir)
+		if err == nil && snap.Pending == 0 && snap.BodyMissing == 0 {
+			return nil
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	snap, err := clientrt.Peek(dir)
+	return fmt.Errorf("期限内仍有积压 pending=%d body_missing=%d: %v", snap.Pending, snap.BodyMissing, err)
 }

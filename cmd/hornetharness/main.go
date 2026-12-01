@@ -87,6 +87,8 @@ type flags struct {
 	repo    string
 	closure string
 	text    string
+	// durable 让 Client 以持久队列常驻（F-04）：入队 → 常驻收发 → 按信号收工。
+	durable bool
 }
 
 func parse(args []string) (*flags, error) {
@@ -99,6 +101,7 @@ func parse(args []string) (*flags, error) {
 	fs.StringVar(&f.repo, "repo", "", "仓库根（Server 装载闭包用）")
 	fs.StringVar(&f.closure, "closure", "", "闭包 id（Server init 必填）")
 	fs.StringVar(&f.text, "text", "", "Client 形态：echo 回合正文")
+	fs.BoolVar(&f.durable, "durable", false, "Client 形态：以持久队列常驻（F-04），Ctrl-C 收工")
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
@@ -195,6 +198,19 @@ func runRun(args []string) int {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		if err := app.RunServer(ctx, cfg, version, os.Stdout); err != nil {
+			return fail(exitRefused, err)
+		}
+		return exitOK
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	// F-04：持久队列形态。队列目录固定在工作目录下的 outbox（与 status 读同一份）。
+	if f.durable {
+		q, err := clientrt.Open(filepath.Join(dir, "outbox"), clientrt.DefaultCapacity)
+		if err != nil {
+			return fail(exitRefused, fmt.Errorf("打开 outbox 失败: %w", err))
+		}
+		if err := app.RunClientDurable(ctx.Done(), cfg, q, f.text, os.Stdout); err != nil {
 			return fail(exitRefused, err)
 		}
 		return exitOK

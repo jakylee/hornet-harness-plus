@@ -24,6 +24,7 @@
 - 阶段 0 已出口（2026-12-01，评审见 `docs/ops/stage0-exit-review.md`）：A-01～A-07 accepted；`hbs/9` 冻结（77 批次 / 1108 例）；`internal/basecopy/` 69 包 / 146 文件 / 29,977 行，F-10 已登记；Windows 锁、Unix 锁（WSL 实机）、设备清单原子保存、1 GB 备份 spike 通过；G-00 `active` 且跑绿，G-01 `skeleton`（patch 前向重放与 `face_digest` 待阶段 1/conformance）。下一步：阶段 1 Walking Skeleton。
 - 阶段 1 已关闭（owner 签署 2026-12-01，`docs/ops/stage1-exit-evidence.md` V1.3）：九条出口条件全部通过（含 CLI 二进制 echo、Client 无监听运行期断言、写链失败不监听）；G-00/G-01/G-02 `active`；CI 三门接入。
 - 阶段 2 第一增量（2026-12-01）：`internal/harness/clientrt` 耐久 outbox 落地（`run.json` 的 `run_id`/`next_seq`、`entries/` 摘要与状态、`bodies/` 正文；写入 fsync+rename；正文先写、条目后写；恢复期标 `body_missing` 不可重放；满队列拒新不淘汰；`Ack` 先删盘后删内存）。`status` 改为只读快照。任务卡 `.workmemory/tasks/T-2-001.md`。
+- 阶段 2 第二增量（2026-12-01）：F-04 结构分叉落地。新增 `nodeclient.Source`（Next/Acked）与 `Options.Source/Stop/RunID/RetryDelay`；`sendNext` 由源供给 intent_id 与正文并自留 `sentTexts`，四处出队收口到 `ackTurn`；常驻模式按 `sourcePoll` 轮询队列且区分轮询超时与心跳失联；`ErrSourceStopped` 走正常返回；重连尝试不设实际上限、退避由 `clientrt.Backoff`（500ms→30s，向下抖动）注入。`clientrt.RunNode` 为唯一入口（一次进程只调一次 `Run`），CLI 增 `run --durable`。分叉登记 `patches/F-04-durable-source/`，G-01 full 重放 PASS；G-02 增「F-04 持久队列常驻」断言并跑绿。
 
 ## 多 Agent 协作（指针）
 

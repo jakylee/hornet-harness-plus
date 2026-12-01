@@ -32,6 +32,12 @@ func IntentID(deviceID, runID string, idx int) string {
 
 const DefaultReconnectDelay = 500 * time.Millisecond
 
+// reconnectUnbounded 是源模式下的尝试上限：取一个大到不会在进程生命周期内耗尽的数。
+//
+// 不写成死循环（`for {}`）是为了保住"循环一定有个上界"这条可读性约定——真要退出时，
+// 出口是 `ErrSourceStopped` 或不可重试错误，而不是靠数满次数。
+const reconnectUnbounded = 1 << 30
+
 // authenticateFn 是 `Run` 调用 `Authenticate` 的间接层。
 //
 // 存在的唯一理由是让"每次尝试拿到的是不是同一个 `runID`"可被单测断言（`F2`/`D-221`）：
@@ -49,6 +55,13 @@ func Run(o Options) (*Result, error) {
 	if o.ReconnectDelay <= 0 {
 		o.ReconnectDelay = DefaultReconnectDelay
 	}
+	// F-04（§6.7 第 1 条）：源模式是"一次进程生命周期只调一次 `Run`"。
+	// 断线不是终点而是常态（网络会抖、Server 会重启），所以这里不设固定尝试次数，
+	// 由 `Stop`（优雅停止）、不可重试错误、以及队列本身决定何时收工。
+	unbounded := o.Source != nil
+	if unbounded {
+		attempts = reconnectUnbounded
+	}
 
 	var agg *Result
 	startAt := 0
@@ -58,7 +71,9 @@ func Run(o Options) (*Result, error) {
 	// C1（D-190）：待发队列在多次尝试之间**共享同一个实例**——断线后同号重发
 	// （`intent_id` 由 `runID`+索引派生、跨尝试稳定），Hub 侧 24h 幂等吞掉重复。
 	// 只有调用方显式关掉（`o.pending == nil`）才不登记。
-	if o.pending == nil {
+	//
+	// F-04：源模式下待发在磁盘上，内存队列要是也建一份，出队就有两个事实源。
+	if o.pending == nil && o.Source == nil {
 		o.pending = newPendingGate()
 	}
 	// F2（`D-221`）：代际在**循环之前**定一次，随 `a := o` 下传。
@@ -94,12 +109,21 @@ func Run(o Options) (*Result, error) {
 		if err == nil {
 			return agg, nil
 		}
+		// F-04：按信号停下是**正常**收口（退出码 0），不是失败也不是重连理由。
+		if errors.Is(err, ErrSourceStopped) {
+			return agg, nil
+		}
 		lastErr = err
 		if !retryable(err) {
 			return agg, err
 		}
 		if i+1 < attempts {
-			time.Sleep(o.ReconnectDelay)
+			// F-04：退避策略可以由调用方接管（有界指数 + 抖动）；缺省仍是上游的固定间隔。
+			if o.RetryDelay != nil {
+				time.Sleep(o.RetryDelay(i))
+			} else {
+				time.Sleep(o.ReconnectDelay)
+			}
 		}
 	}
 	return agg, lastErr
@@ -123,6 +147,8 @@ func mergeInto(dst, src *Result) {
 	// C7/N17：丢帧数是"这段连接上少看了几帧"的事实，跨尝试单调累加——
 	// 不累加就会让重连后的丢弃数被抹成 0，正是 T4 要防的那种"重连把事实抹掉"。
 	dst.ChunkDrops += src.ChunkDrops
+	// F-04：出队失败数是"盘上留着已完成条目"的事实，跨尝试单调累加。
+	dst.AckFailures += src.AckFailures
 	// `A11`（`D-212`）：幂等标记条数同样跨尝试累加——它是"有几次回合只剩标记、正文取不回"
 	// 的事实，按尝试覆盖会让"先见过标记、后重连"的那些消失。
 	dst.ReplayMarkers += src.ReplayMarkers

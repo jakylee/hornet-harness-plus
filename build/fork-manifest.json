@@ -29,6 +29,17 @@
         "internal/basecopy/l2/hubsvc/ledger.go",
         "internal/basecopy/l2/hubsvc/contract.go"
       ]
+    },
+    {
+      "fork": "F-04",
+      "manifest": "patches/F-04-durable-source/fork-manifest.json",
+      "files": [
+        "internal/basecopy/l2/nodeclient/auth.go",
+        "internal/basecopy/l2/nodeclient/turn.go",
+        "internal/basecopy/l2/nodeclient/reconnect.go",
+        "internal/basecopy/l2/nodeclient/errs.go",
+        "internal/basecopy/l2/nodeclient/source.go"
+      ]
     }
   ],
   "rules": {

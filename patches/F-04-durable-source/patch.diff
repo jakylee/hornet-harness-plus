@@ -1,0 +1,442 @@
+diff --git a/internal/basecopy/l2/nodeclient/auth.go b/internal/basecopy/l2/nodeclient/auth.go
+index 918c69e..3d3f347 100644
+--- a/internal/basecopy/l2/nodeclient/auth.go
++++ b/internal/basecopy/l2/nodeclient/auth.go
+@@ -136,6 +136,19 @@ type Options struct {
+ 	TLSServerName string
+ 	// ReconnectDelay 是两次尝试之间的等待；为 0 时取 500ms。
+ 	ReconnectDelay time.Duration
++	// RetryDelay 非空时顶替 ReconnectDelay（F-04）：退避策略归调用方所有，
++	// 有界指数 + 抖动那条口径在 clientrt 里只写一遍，不在这里复制第二份。
++	RetryDelay func(attempt int) time.Duration
++	// Source 非空时，待发 intent 由这个持久队列供给（F-04），`Turns`/`TurnText` 被忽略。
++	//
++	// 一次进程生命周期只调一次 `Run`：`Source` 供给 + `Stop` 在场时回合循环常驻，
++	// 队列暂时空不会收工（心跳照回）；`Stop` 缺省则退化成"发完就回"的一次性排空。
++	Source Source
++	// Stop 关闭时结束常驻循环并以 `ErrSourceStopped` 收口（优雅停止）。
++	Stop <-chan struct{}
++	// RunID 是调用方指定的运行代际（F-04：取自 `run.json`，跨进程稳定）。
++	// 为空时由 `Run` 现场生成，行为与上游一致。
++	RunID string
+ 	// startAt 是本次尝试从第几条 intent 起发（由 Run 设置，调用方不填）。
+ 	//
+ 	// N13：这里曾叫 `resume`，与 §6.5 的续连帧 `resume` 撞名。两者在同一条重连路径上
+@@ -284,6 +297,11 @@ type Result struct {
+ 	// 消费方跟不上时会丢；丢多少必须说得清，否则"少看了一段"没有账可查。
+ 	// 丢的是**最旧**的未消费帧——末帧带全文，丢旧帧不会让调用方永远看不到完整正文。
+ 	ChunkDrops int
++	// AckFailures 是"结论已到手、但持久队列删不掉"的次数（F-04）。
++	//
++	// 它必须被记账而不是被吞掉：删除失败意味着这条 intent 下次还会重发（Hub 幂等吞掉
++	// 重复），但盘上留下一条已完成条目本身就是需要人看的事实。
++	AckFailures int
+ 	// ReplayMarkers 是收到的**幂等标记**条数（`A11`/`D-212`）：Hub 对已结算的 intent 只回
+ 	// `result{text: "replay:<intent_id>"}`，正文不重放。
+ 	//
+@@ -511,11 +529,18 @@ func Authenticate(o Options) (*Result, error) {
+ 	if o.runID == "" {
+ 		// F2（`D-221`）兜底：正常路径由 `Run` 在循环前定好代际（一次运行一次）；
+ 		// 只有直连调用 `Authenticate` 的方（单测、一次性诊断）才会走到这里。
+-		id, err := randomHex(4)
+-		if err != nil {
+-			return nil, err
++		//
++		// F-04：调用方指定了 `RunID`（取自持久队列 `run.json`）时以它为准——重启后的
++		// 重发只有落在同一个 `run_id` 上才命中 Hub 的幂等账本，否则每条都会被当成新回合。
++		if o.RunID != "" {
++			o.runID = o.RunID
++		} else {
++			id, err := randomHex(4)
++			if err != nil {
++				return nil, err
++			}
++			o.runID = id
+ 		}
+-		o.runID = id
+ 	}
+ 	id, err := o.Bundle.Identity()
+ 	if err != nil {
+@@ -715,10 +740,16 @@ func Authenticate(o Options) (*Result, error) {
+ 	_ = conn.SetDeadline(time.Time{})
+ 
+ 	texts := make([]string, 0, len(o.Turns)+1)
+-	if o.TurnText != "" {
+-		texts = append(texts, o.TurnText)
++	// F-04：源模式没有"待发正文"这个概念——正文在持久队列里，由 `Source.Next` 逐条交给
++	// 回合循环。这里留空切片而不是留 nil，是为了让下游 `len(texts)` 的判据稳定为 0。
++	if o.Source != nil {
++		texts = nil
++	} else {
++		if o.TurnText != "" {
++			texts = append(texts, o.TurnText)
++		}
++		texts = append(texts, o.Turns...)
+ 	}
+-	texts = append(texts, o.Turns...)
+ 	// P15.1 续跑：重连后从 `startAt` 起发，已完成的回合不再重发（重发也只得到 replay 标记）。
+ 	if o.startAt >= len(texts) {
+ 		texts = nil
+@@ -726,7 +757,7 @@ func Authenticate(o Options) (*Result, error) {
+ 		texts = texts[o.startAt:]
+ 	}
+ 
+-	if len(texts) > 0 || o.HeartbeatWindow > 0 {
++	if len(texts) > 0 || o.Source != nil || o.HeartbeatWindow > 0 {
+ 		// B11①：只有"本端请求 + 双方协商成功"两条同时在场才发 `credit.final_only`。
+ 		finalOnly := o.FinalOnly
+ 		if finalOnly {
+@@ -755,6 +786,7 @@ func Authenticate(o Options) (*Result, error) {
+ 			classes:             o.CompletionClasses, mediaPlay: o.MediaPlayMs,
+ 			capsDigest: o.CapsDigestOverride,
+ 			startAt:    o.startAt, runID: o.runID, gate: o.pending, onChunk: o.OnChunk,
++			source:     o.Source, hold: o.Source != nil && o.Stop != nil, stop: o.Stop,
+ 			transcript: tr, hubPub: hubPub, rekeyAfter: o.RekeyAfterFrames,
+ 			creditWindow: o.CreditWindow, finalOnly: finalOnly, cancelAfter: o.CancelAfterChunks,
+ 			chain: seedChain,
+diff --git a/internal/basecopy/l2/nodeclient/errs.go b/internal/basecopy/l2/nodeclient/errs.go
+index adcd55a..5a141f0 100644
+--- a/internal/basecopy/l2/nodeclient/errs.go
++++ b/internal/basecopy/l2/nodeclient/errs.go
+@@ -23,4 +23,9 @@ var (
+ 	ErrDispatchRejected = errors.New("nodeclient: 派发被拒")
+ 	// ErrProtocol 表示帧或契约不合规（对端与本端对协议的理解不一致）。
+ 	ErrProtocol = errors.New("nodeclient: 协议不符")
++	// ErrSourceStopped 是常驻循环的**正常**收口（F-04）：`Options.Stop` 关闭时返回它。
++	//
++	// 它是正常返回而不是失败：调用方据 `errors.Is` 判"按信号停下"，退出码为 0；
++	// 若把它混进可重试集合，一次 Ctrl-C 会变成"断线了，重连"。
++	ErrSourceStopped = errors.New("nodeclient: 待发源已停止")
+ )
+diff --git a/internal/basecopy/l2/nodeclient/reconnect.go b/internal/basecopy/l2/nodeclient/reconnect.go
+index c9b11ef..3142de2 100644
+--- a/internal/basecopy/l2/nodeclient/reconnect.go
++++ b/internal/basecopy/l2/nodeclient/reconnect.go
+@@ -32,6 +32,12 @@ func IntentID(deviceID, runID string, idx int) string {
+ 
+ const DefaultReconnectDelay = 500 * time.Millisecond
+ 
++// reconnectUnbounded 是源模式下的尝试上限：取一个大到不会在进程生命周期内耗尽的数。
++//
++// 不写成死循环（`for {}`）是为了保住"循环一定有个上界"这条可读性约定——真要退出时，
++// 出口是 `ErrSourceStopped` 或不可重试错误，而不是靠数满次数。
++const reconnectUnbounded = 1 << 30
++
+ // authenticateFn 是 `Run` 调用 `Authenticate` 的间接层。
+ //
+ // 存在的唯一理由是让"每次尝试拿到的是不是同一个 `runID`"可被单测断言（`F2`/`D-221`）：
+@@ -49,6 +55,13 @@ func Run(o Options) (*Result, error) {
+ 	if o.ReconnectDelay <= 0 {
+ 		o.ReconnectDelay = DefaultReconnectDelay
+ 	}
++	// F-04（§6.7 第 1 条）：源模式是"一次进程生命周期只调一次 `Run`"。
++	// 断线不是终点而是常态（网络会抖、Server 会重启），所以这里不设固定尝试次数，
++	// 由 `Stop`（优雅停止）、不可重试错误、以及队列本身决定何时收工。
++	unbounded := o.Source != nil
++	if unbounded {
++		attempts = reconnectUnbounded
++	}
+ 
+ 	var agg *Result
+ 	startAt := 0
+@@ -58,7 +71,9 @@ func Run(o Options) (*Result, error) {
+ 	// C1（D-190）：待发队列在多次尝试之间**共享同一个实例**——断线后同号重发
+ 	// （`intent_id` 由 `runID`+索引派生、跨尝试稳定），Hub 侧 24h 幂等吞掉重复。
+ 	// 只有调用方显式关掉（`o.pending == nil`）才不登记。
+-	if o.pending == nil {
++	//
++	// F-04：源模式下待发在磁盘上，内存队列要是也建一份，出队就有两个事实源。
++	if o.pending == nil && o.Source == nil {
+ 		o.pending = newPendingGate()
+ 	}
+ 	// F2（`D-221`）：代际在**循环之前**定一次，随 `a := o` 下传。
+@@ -94,12 +109,21 @@ func Run(o Options) (*Result, error) {
+ 		if err == nil {
+ 			return agg, nil
+ 		}
++		// F-04：按信号停下是**正常**收口（退出码 0），不是失败也不是重连理由。
++		if errors.Is(err, ErrSourceStopped) {
++			return agg, nil
++		}
+ 		lastErr = err
+ 		if !retryable(err) {
+ 			return agg, err
+ 		}
+ 		if i+1 < attempts {
+-			time.Sleep(o.ReconnectDelay)
++			// F-04：退避策略可以由调用方接管（有界指数 + 抖动）；缺省仍是上游的固定间隔。
++			if o.RetryDelay != nil {
++				time.Sleep(o.RetryDelay(i))
++			} else {
++				time.Sleep(o.ReconnectDelay)
++			}
+ 		}
+ 	}
+ 	return agg, lastErr
+@@ -123,6 +147,8 @@ func mergeInto(dst, src *Result) {
+ 	// C7/N17：丢帧数是"这段连接上少看了几帧"的事实，跨尝试单调累加——
+ 	// 不累加就会让重连后的丢弃数被抹成 0，正是 T4 要防的那种"重连把事实抹掉"。
+ 	dst.ChunkDrops += src.ChunkDrops
++	// F-04：出队失败数是"盘上留着已完成条目"的事实，跨尝试单调累加。
++	dst.AckFailures += src.AckFailures
+ 	// `A11`（`D-212`）：幂等标记条数同样跨尝试累加——它是"有几次回合只剩标记、正文取不回"
+ 	// 的事实，按尝试覆盖会让"先见过标记、后重连"的那些消失。
+ 	dst.ReplayMarkers += src.ReplayMarkers
+diff --git a/internal/basecopy/l2/nodeclient/turn.go b/internal/basecopy/l2/nodeclient/turn.go
+index f7841d5..325ecc0 100644
+--- a/internal/basecopy/l2/nodeclient/turn.go
++++ b/internal/basecopy/l2/nodeclient/turn.go
+@@ -91,8 +91,14 @@ type turnOpts struct {
+ 	// onChunk 是增量出口（C2/D-191）；nil 表示只结算全文。`sink()` 把它们包成统一出口。
+ 	onChunk func(Chunk)
+ 	// gate 是本会话的待发队列（C1/D-190）：写 `intent` 之前登记、拿到结论后出队。
+-	// nil 表示不登记（单测与最小调用路径）。
++	// nil 表示不登记（单测与最小调用路径，以及 F-04 的持久源模式）。
+ 	gate *pendingGate
++	// source 非空时由它供给待发（F-04）：`texts` 退化为空切片，`gate` 不再登记。
++	source Source
++	// hold 为真时本连接常驻：队列暂时空不收工，继续读（心跳照回），等新条目进来。
++	hold bool
++	// stop 关闭时常驻循环以 `ErrSourceStopped` 收口；nil 表示不会主动停。
++	stop <-chan struct{}
+ 	// runID 是本次运行的代际（进 intent_id，隔开不同次运行）。
+ 	runID string
+ 	// mediaPlay 是一次媒体播放的时长（T16）；为 0 取 `MediaPlayDefault`。
+@@ -127,6 +133,9 @@ func (o turnOpts) sink() chunkSink { return chunkSink{o.onChunk} }
+ const (
+ 	observedIdleTTL   = 60 * time.Second
+ 	observedBucketCap = 32
++	// sourcePoll 是常驻模式下队列空的轮询间隔（F-04）：它同时是这段时间的读截止，
++	// 所以取 100ms——既让新条目秒级内被发出，又不至于把一条空闲连接刷成忙等。
++	sourcePoll = 100 * time.Millisecond
+ )
+ 
+ // observedBucket 是旁观回合的一个拼接桶：拼装器 + 最后收到分片的时刻。
+@@ -214,6 +223,11 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 	}
+ 	deadline := time.Now().Add(o.window)
+ 	next := 0
++	// sentTexts 是本次连接已发出的正文（按发出顺序），供派发与账本按 `next-1` 取原文。
++	// 上游直接读 `o.texts`；F-04 的源模式没有这个切片，必须自己留一份。
++	sentTexts := make([]string, 0, len(o.texts)+1)
++	// sourceDrained 表示"上一次取源时队列是空的"：源是消费性的，不能靠再取一次判空。
++	sourceDrained := false
+ 	pending := ""
+ 	var sentAt time.Time
+ 	// T12：本回合"不认识/不在期待集合内"的帧计数；每回合重新计。
+@@ -349,33 +363,53 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 	}
+ 
+ 	sendNext := func() error {
+-		if next >= len(o.texts) {
+-			return nil
++		// F-04：取一条待发。持久源在场时由它供给（正文与条目同事务落盘、`intent_id` 由
++		// `(run_id, seq)` 派生，跨进程重启稳定）；否则退回上游的 `texts` 切片路径。
++		var intentID, text string
++		if o.source != nil {
++			it, ok := o.source.Next()
++			if !ok {
++				sourceDrained = true
++				return nil
++			}
++			sourceDrained = false
++			intentID, text = it.IntentID, it.Text
++		} else {
++			if next >= len(o.texts) {
++				return nil
++			}
++			idx := next
++			intentID = IntentID(res.DeviceID, o.runID, o.startAt+idx)
++			text = o.texts[idx]
+ 		}
+-		idx := next
+ 		next++
+-		intentID := IntentID(res.DeviceID, o.runID, o.startAt+idx)
++		sentTexts = append(sentTexts, text)
+ 		// C1（D-190）：写帧**之前**登记待发。队列满即拒新 intent（§13.2：满就拒、
+ 		// 不淘汰旧条目），错误原样交回调用方提示用户；登记失败就不写这一帧，
+ 		// 否则会出现"帧已出去、队列里没有"的账实不符。
+-		if err := o.gate.Enqueue(intentID, res.DeviceID, o.texts[idx], time.Now().Unix()); err != nil {
+-			return err
++		//
++		// F-04：持久源模式下这条登记已经落盘（`Next` 取的就是磁盘上的条目），
++		// 再往内存队列记一份只会多出一份永远不落盘的副本。
++		if o.source == nil && o.gate != nil {
++			if err := o.gate.Enqueue(intentID, res.DeviceID, text, time.Now().Unix()); err != nil {
++				return err
++			}
+ 		}
+ 		wmu.Lock()
+ 		*seq++
+ 		sinceRekey++
+-		body := wire.IntentBody(intentID, res.SessionID, o.texts[idx])
++		body := wire.IntentBody(intentID, res.SessionID, text)
+ 		// `hbs/8` 用户自证：有用户钥才签（签的是 `intent_core` 五键，`turn_id` 用同一条公式先算好）。
+ 		// 拿不到摘要就不签、退回旧形状——宁可"这条不声明用户"，也不发一条签错的。
+ 		if o.userID != "" && len(o.userPriv) == ed25519.PrivateKeySize {
+-			if dg, derr := wire.IntentParamsDigest(o.texts[idx]); derr == nil {
++			if dg, derr := wire.IntentParamsDigest(text); derr == nil {
+ 				turnID := wire.TurnIDForIntent(intentID)
+ 				core := identity.Core{
+ 					IntentID: intentID, Method: wire.IntentMethodTurn,
+ 					ParamsDigest: dg, UserID: o.userID, TurnID: turnID,
+ 				}
+ 				if sig, serr := identity.SignIntent(o.userPriv, core); serr == nil {
+-					body = wire.SignedIntentBody(intentID, res.SessionID, o.texts[idx],
++					body = wire.SignedIntentBody(intentID, res.SessionID, text,
+ 						o.userID, turnID, dg, base64.StdEncoding.EncodeToString(sig))
+ 				}
+ 			}
+@@ -541,17 +575,61 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 	ttsDeadline := time.Time{}
+ 	ttsDone := false
+ 
++	// ackTurn 是唯一的出队点（F-04）：内存队列（C1/D-190）与持久源都要在这一处收口，
++	// 否则两条路径各自出队迟早会出现"内存里没了、盘上还在"。
++	//
++	// 持久源删不掉时只记账不中断：重发同一条由 Hub 幂等账本吞掉，比让整条连接停下来安全；
++	// 但失败次数必须显式化（`Result.AckFailures`），"盘上留着一条已完成回合"是要人看的。
++	ackTurn := func(intentID string) {
++		if intentID == "" {
++			return
++		}
++		if o.gate != nil {
++			o.gate.Ack(intentID)
++		}
++		if o.source != nil {
++			if aerr := o.source.Acked(intentID); aerr != nil {
++				res.AckFailures++
++			}
++		}
++	}
++	// exhausted 判"这一轮还有没有活可干"：源模式下以最后一次取源结果为准，
++	// 否则沿用上游的 texts 下标。
++	exhausted := func() bool {
++		if o.source != nil {
++			return sourceDrained
++		}
++		return next >= len(o.texts)
++	}
++
+ 	for {
+-		if pending == "" && next >= len(o.texts) {
+-			if o.window == 0 {
+-				if !containsStr(res.VisibleCaps, ttsSceneCap) {
+-					return nil
+-				}
+-				if ttsDone || (!ttsDeadline.IsZero() && !time.Now().Before(ttsDeadline)) {
++		// 常驻模式下队列空不是"收工"：这条连接要继续活着等新条目，心跳照回。
++		if pending == "" && exhausted() {
++			if !o.hold || o.source == nil {
++				if o.window == 0 {
++					if !containsStr(res.VisibleCaps, ttsSceneCap) {
++						return nil
++					}
++					if ttsDone || (!ttsDeadline.IsZero() && !time.Now().Before(ttsDeadline)) {
++						return nil
++					}
++				} else if time.Now().After(deadline) {
+ 					return nil
+ 				}
+-			} else if time.Now().After(deadline) {
+-				return nil
++			}
++		}
++		// 优雅停止：常驻循环每轮看一次停止信号（轮询间隔见下面的 sourcePoll）。
++		if o.stop != nil {
++			select {
++			case <-o.stop:
++				return ErrSourceStopped
++			default:
++			}
++		}
++		// 源模式且当前没有在等的回合：每轮都试着取一条（空则不写帧，只等下一个轮询点）。
++		if pending == "" && o.source != nil {
++			if err := sendNext(); err != nil {
++				return err
+ 			}
+ 		}
+ 		wait := timeout
+@@ -560,6 +638,11 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 				wait = left
+ 			}
+ 		}
++		// 常驻 + 队列空时把读截止压到轮询间隔：新条目要在几十毫秒内被发现，
++		// 而这段时间里 Hub 的 ping 一样会被读到、pong 一样会回。
++		if o.hold && o.source != nil && pending == "" && wait > sourcePoll {
++			wait = sourcePoll
++		}
+ 		if pending == "" && !ttsDeadline.IsZero() && !ttsDone {
+ 			if left := time.Until(ttsDeadline); left < wait {
+ 				wait = left
+@@ -574,6 +657,10 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 				return nil
+ 			}
+ 			if ne, ok := err.(net.Error); ok && ne.Timeout() {
++				// 常驻模式下这次超时是本端为轮询队列自己设的短截止，不是心跳失联。
++				if o.hold && o.source != nil && pending == "" {
++					continue
++				}
+ 				// 等语音时超时属"这条回合没有语音"（决策 skip），不是心跳失联。
+ 				if pending == "" && !ttsDone && !ttsDeadline.IsZero() {
+ 					return nil
+@@ -635,7 +722,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 			//
+ 			// N9：只把活交给 worker，不在这里执行——读循环要继续读心跳。
+ 			// 原文取 `next-1`（刚发的那条 intent），由到达时刻定，不由执行时刻定。
+-			dispCh <- dispatchJob{body: body, text: o.texts[next-1]}
++			dispCh <- dispatchJob{body: body, text: sentTexts[next-1]}
+ 		case wire.TypeResult:
+ 			// D-150：同场景广播帧先分流。它不属于本连接的回合（intent_id 是发起方的），
+ 			// 不能被当成"我那条 result"——否则会记错账本，还会对别人的回合回完成回执。
+@@ -713,7 +800,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 					// 都会把"没收到过正文"伪装成"收到过"。
+ 					streamActive = false
+ 					stream = streamfanout.Assembler{}
+-					o.gate.Ack(pending)
++					ackTurn(pending)
+ 					pending = ""
+ 					if err := sendNext(); err != nil {
+ 						return err
+@@ -741,7 +828,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 				})
+ 				res.Reply, res.TurnID, res.Canceled = reply, turnID, true
+ 				streamActive = false
+-				o.gate.Ack(pending)
++				ackTurn(pending)
+ 				pending = ""
+ 				if err := sendNext(); err != nil {
+ 					return err
+@@ -828,7 +915,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 			// 本地账本按固定序写两条；两侧摘要同源（`turn.Digest`），供逐条比对。
+ 			if err := o.journal.Record(turn.Record{
+ 				TurnID: turnID, IntentID: pending,
+-				TextDigest: turn.Digest(o.texts[next-1]), ReplyDigest: turn.Digest(reply),
++				TextDigest: turn.Digest(sentTexts[next-1]), ReplyDigest: turn.Digest(reply),
+ 			}); err != nil {
+ 				return fmt.Errorf("本地回合账本写入失败：%w", err)
+ 			}
+@@ -857,12 +944,12 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 			}
+ 			// C1（D-190）：本回合拿到结论才出队——中途断线的条目不 ack，
+ 			// 它正是"已提交、没回执"的那条，要留给下一次续跑重放。
+-			o.gate.Ack(pending)
++			ackTurn(pending)
+ 			pending = ""
+ 			if err := sendNext(); err != nil {
+ 				return err
+ 			}
+-			if next >= len(o.texts) && containsStr(res.VisibleCaps, ttsSceneCap) {
++			if exhausted() && containsStr(res.VisibleCaps, ttsSceneCap) {
+ 				ttsDeadline = time.Now().Add(ttsGrace)
+ 			}
+ 		case wire.TypeResultIR:
+@@ -933,7 +1020,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 			res.Rejected++
+ 			res.LastRejectCode = code
+ 			// 出队：被拒是**终局结论**，留着它只会在下次续连时重发一个必然再被拒的 intent。
+-			o.gate.Ack(pending)
++			ackTurn(pending)
+ 			pending = ""
+ 			streamActive = false
+ 			if err := sendNext(); err != nil {

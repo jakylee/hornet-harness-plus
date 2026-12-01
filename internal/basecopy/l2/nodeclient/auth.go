@@ -136,6 +136,19 @@ type Options struct {
 	TLSServerName string
 	// ReconnectDelay 是两次尝试之间的等待；为 0 时取 500ms。
 	ReconnectDelay time.Duration
+	// RetryDelay 非空时顶替 ReconnectDelay（F-04）：退避策略归调用方所有，
+	// 有界指数 + 抖动那条口径在 clientrt 里只写一遍，不在这里复制第二份。
+	RetryDelay func(attempt int) time.Duration
+	// Source 非空时，待发 intent 由这个持久队列供给（F-04），`Turns`/`TurnText` 被忽略。
+	//
+	// 一次进程生命周期只调一次 `Run`：`Source` 供给 + `Stop` 在场时回合循环常驻，
+	// 队列暂时空不会收工（心跳照回）；`Stop` 缺省则退化成"发完就回"的一次性排空。
+	Source Source
+	// Stop 关闭时结束常驻循环并以 `ErrSourceStopped` 收口（优雅停止）。
+	Stop <-chan struct{}
+	// RunID 是调用方指定的运行代际（F-04：取自 `run.json`，跨进程稳定）。
+	// 为空时由 `Run` 现场生成，行为与上游一致。
+	RunID string
 	// startAt 是本次尝试从第几条 intent 起发（由 Run 设置，调用方不填）。
 	//
 	// N13：这里曾叫 `resume`，与 §6.5 的续连帧 `resume` 撞名。两者在同一条重连路径上
@@ -284,6 +297,11 @@ type Result struct {
 	// 消费方跟不上时会丢；丢多少必须说得清，否则"少看了一段"没有账可查。
 	// 丢的是**最旧**的未消费帧——末帧带全文，丢旧帧不会让调用方永远看不到完整正文。
 	ChunkDrops int
+	// AckFailures 是"结论已到手、但持久队列删不掉"的次数（F-04）。
+	//
+	// 它必须被记账而不是被吞掉：删除失败意味着这条 intent 下次还会重发（Hub 幂等吞掉
+	// 重复），但盘上留下一条已完成条目本身就是需要人看的事实。
+	AckFailures int
 	// ReplayMarkers 是收到的**幂等标记**条数（`A11`/`D-212`）：Hub 对已结算的 intent 只回
 	// `result{text: "replay:<intent_id>"}`，正文不重放。
 	//
@@ -511,11 +529,18 @@ func Authenticate(o Options) (*Result, error) {
 	if o.runID == "" {
 		// F2（`D-221`）兜底：正常路径由 `Run` 在循环前定好代际（一次运行一次）；
 		// 只有直连调用 `Authenticate` 的方（单测、一次性诊断）才会走到这里。
-		id, err := randomHex(4)
-		if err != nil {
-			return nil, err
+		//
+		// F-04：调用方指定了 `RunID`（取自持久队列 `run.json`）时以它为准——重启后的
+		// 重发只有落在同一个 `run_id` 上才命中 Hub 的幂等账本，否则每条都会被当成新回合。
+		if o.RunID != "" {
+			o.runID = o.RunID
+		} else {
+			id, err := randomHex(4)
+			if err != nil {
+				return nil, err
+			}
+			o.runID = id
 		}
-		o.runID = id
 	}
 	id, err := o.Bundle.Identity()
 	if err != nil {
@@ -715,10 +740,16 @@ func Authenticate(o Options) (*Result, error) {
 	_ = conn.SetDeadline(time.Time{})
 
 	texts := make([]string, 0, len(o.Turns)+1)
-	if o.TurnText != "" {
-		texts = append(texts, o.TurnText)
+	// F-04：源模式没有"待发正文"这个概念——正文在持久队列里，由 `Source.Next` 逐条交给
+	// 回合循环。这里留空切片而不是留 nil，是为了让下游 `len(texts)` 的判据稳定为 0。
+	if o.Source != nil {
+		texts = nil
+	} else {
+		if o.TurnText != "" {
+			texts = append(texts, o.TurnText)
+		}
+		texts = append(texts, o.Turns...)
 	}
-	texts = append(texts, o.Turns...)
 	// P15.1 续跑：重连后从 `startAt` 起发，已完成的回合不再重发（重发也只得到 replay 标记）。
 	if o.startAt >= len(texts) {
 		texts = nil
@@ -726,7 +757,7 @@ func Authenticate(o Options) (*Result, error) {
 		texts = texts[o.startAt:]
 	}
 
-	if len(texts) > 0 || o.HeartbeatWindow > 0 {
+	if len(texts) > 0 || o.Source != nil || o.HeartbeatWindow > 0 {
 		// B11①：只有"本端请求 + 双方协商成功"两条同时在场才发 `credit.final_only`。
 		finalOnly := o.FinalOnly
 		if finalOnly {
@@ -755,6 +786,7 @@ func Authenticate(o Options) (*Result, error) {
 			classes:             o.CompletionClasses, mediaPlay: o.MediaPlayMs,
 			capsDigest: o.CapsDigestOverride,
 			startAt:    o.startAt, runID: o.runID, gate: o.pending, onChunk: o.OnChunk,
+			source:     o.Source, hold: o.Source != nil && o.Stop != nil, stop: o.Stop,
 			transcript: tr, hubPub: hubPub, rekeyAfter: o.RekeyAfterFrames,
 			creditWindow: o.CreditWindow, finalOnly: finalOnly, cancelAfter: o.CancelAfterChunks,
 			chain: seedChain,

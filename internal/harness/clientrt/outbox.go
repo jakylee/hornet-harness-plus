@@ -395,7 +395,15 @@ func Peek(dir string) (Snapshot, error) {
 		}
 		switch it.State {
 		case StatePending:
-			s.Pending++
+			// 条目文件里的状态是**写入时**的状态：`Open` 把"正文不在"判成 body_missing
+			// 只落在内存里，不回写条目（回写会让只读查询变成一次写入）。
+			// 因此这里必须自己看一眼正文在不在，否则 `status` 会把一条不可重放的
+			// 条目报成"待发"——那正是崩溃后最需要看清的那一条。
+			if _, err := os.Stat(filepath.Join(dir, DirBodies, fmt.Sprintf("%020d.txt", it.Seq))); errors.Is(err, os.ErrNotExist) {
+				s.BodyMissing++
+			} else {
+				s.Pending++
+			}
 		case StateNoAutoReplay:
 			s.NoAutoReplay++
 		case StateBodyMissing:
