@@ -18,3 +18,10 @@
 # core.autocrlf=true 在克隆时会把 Go 源换成 CRLF，判据会全线 FAIL（实测）。
 *.go -text
 *.diff -text
+
+# 脚本按字节锁定：CRLF 会让 sh 报 "\r: command not found"，
+# make 也会把 CRLF 当成命令的一部分。这两类只在本机执行，不需要文本规范化。
+*.sh -text
+*.py -text
+Makefile -text
+.editorconfig -text
