@@ -1,6 +1,6 @@
 # HornetHarness 工程规范 — 文档、编码与工作记忆
 
-版本：V2.5（2026-12-01）
+版本：V2.6（2026-12-01）
 
 状态：生效。本文件是**过程纪律**，不是设计文档，不构成设计事实源。
 
@@ -22,6 +22,7 @@
 | R6 | 2026-12-01 | §3.6 | L1 | 工作目录规则：`--workdir` 启动解析，缺省按形态取 `~/.hornetharness/server` 或 `~/.hornetharness/client` |
 | R7 | 2026-12-01 | §3.6 | L1 | 工作目录与锁由 `init`/安装器创建，`run` 不创建；区分 user `0700`/`0600` 与 service root 管理 `0660` |
 | R8 | 2026-12-01 | §3.9、§3.10、§5.2 | L1 | 与规划 V0.15 对齐：D-16 保留上游命名；新增 G-12 拓展层门禁与测试要求 |
+| R9 | 2026-12-01 | §3.6 | L1 | 与 A-05、阶段 0 spike 对齐：Windows 以 `MoveFileEx(MOVEFILE_WRITE_THROUGH)` 替代目录 fsync |
 
 ***
 
@@ -245,7 +246,7 @@ patches/
 
 * 工作目录由启动参数 `--workdir` 解析一次，缺省 Server `~/.hornetharness/server`、Client `~/.hornetharness/client`；`~` 展开、相对路径按 CWD 解析后必须为绝对路径；配置 `data` 与之一致，否则拒启；运行期不得改变。
 * 工作目录与锁文件由 `init` 或安装器创建，`run` 不创建；user 部署目录 `0700`、锁 `0600`，service 部署目录由 root 管理、锁 `0660`；缺失、符号链接或非普通文件即拒启。
-* 写文件固定顺序：临时文件 → `fsync` → 原子 rename → 目录 `fsync`；权限 `0600`（文件）/ `0700`（目录）。
+* 写文件固定顺序：临时文件 → `fsync` → 原子 rename → 目录 `fsync`；权限 `0600`（文件）/ `0700`（目录）。Windows 不支持目录 fsync，以 `MoveFileEx(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` 作为平台等价替代（A-05）；其他平台保留目录 fsync。
 * 所有外部路径必须做 jail 与重解析检查；不信任配置、请求或环境变量传入的路径。
 * 审计、账本、索引只经既有写路径落盘；禁止绕开 `factsink` / `audit` 直写。
 * 读改写必须幂等；状态机转换必须可重放；失败保留现场，不删除证据。
