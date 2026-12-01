@@ -13,3 +13,7 @@
 # 字节一变，新克隆装载与向量比对就会失败。
 *.json -text
 *.lock -text
+
+# *.go 同样锁字节：G-01 拿复制源与上游快照逐字比，
+# core.autocrlf=true 在克隆时会把 Go 源换成 CRLF，判据会全线 FAIL（实测）。
+*.go -text
