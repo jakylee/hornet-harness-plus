@@ -1,6 +1,6 @@
 # 运维文档索引
 
-版本：V1.9（2026-12-01）
+版本：V1.10（2026-12-01）
 
 状态：生效。
 
@@ -21,6 +21,7 @@
 | R7 | 2026-12-01 | L1 | 登记阶段 2 出口证据（九条逐条取证，待签署） |
 | R8 | 2026-12-01 | L1 | 阶段 2 出口签署（V1.1 accepted），阶段 2 关闭 |
 | R9 | 2026-12-01 | L1 | 登记阶段 0–2 实施评判意见（复跑证据、问题清单与阶段 3 准入条件） |
+| R10 | 2026-12-01 | L1 | 补登 `stage1-entry-review.md`（此前遗漏）；登记文档与编码纪律完备性检查 |
 
 ***
 
@@ -35,11 +36,13 @@
 | `incident-runbook.md` | 审计断点、备份失败、双实例、密钥轮换处置 | planned |
 | `key-escrow.md` | Server 身份私钥独立托管、恢复与丢钥处置 | planned |
 | `windows-service.md` | Windows SCM 服务、`hornetctl` 服务管理、安装 / 升级 / 卸载清单 | draft |
+| `stage1-entry-review.md` | 阶段 0 出口复核与阶段 1 准入确认 | signed |
 | `stage1-exit-evidence.md` | 阶段 1 九条出口条件证据 | signed（V1.3） |
 | `stage2-exit-evidence.md` | 阶段 2 九条出口条件证据、交付清单与遗留 | signed（V1.1） |
 | `stage0-exit-review.md` | 阶段 0 出口评审、D-04 签署值与移交事项 | signed |
 | `stage0-closure-report.md` | 阶段 0 复制闭包规模、F 改动面与 subtree 裁决输入 | draft |
 | `implementation-assessment-2026-12-01.md` | 阶段 0–2 实施评判、复跑证据、问题清单与阶段 3 准入意见 | issued |
+| `discipline-review-2026-12-01.md` | 文档与编码纪律完备性检查、缺口清单与最小补齐集 | issued |
 
 ## 2 规则
 

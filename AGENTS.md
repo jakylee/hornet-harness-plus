@@ -1,16 +1,17 @@
 # AGENTS.md — HornetHarness 入口
 
-版本：V1.2（2026-12-01）
+版本：V1.3（2026-12-01）
 
-本文件只做入口，不承载规范正文。规范正文在 `docs/`，工作记忆在 `.workmemory/`。
+本文件只做入口，不承载规范正文，也不承载当前状态。规范正文在 `docs/`，工作记忆在 `.workmemory/`，状态在 `README.md`。
 
 ## 阅读顺序
 
 1. `项目规划方案.md` — 唯一设计事实源（L0）。
 2. `docs/standards/engineering.md` — 文档、编码与工作记忆规范（L1）。
 3. `docs/README.md` — 文档地图与阅读顺序。
-4. `docs/adr/` — 架构决策记录（L2）；`docs/ops/` — 运维手册（L3）。
-5. `.workmemory/MEMORY.md` — 项目长期记忆；`.workmemory/README.md` — 记忆与多 Agent 协作协议。
+4. `docs/adr/` — 架构决策记录（L2）；`docs/ops/` — 运维手册与阶段证据（L3）。
+5. `README.md`「当前状态」— 版本、阶段、门禁与 CI 的唯一现状表。
+6. `.workmemory/MEMORY.md` — 项目长期记忆；`.workmemory/README.md` — 记忆与多 Agent 协作协议。
 
 ## 优先级
 
@@ -24,15 +25,11 @@
 * 契约基线是 `hbs/9`（规划 §3.3、F-10）；上游 `hbs/8` 与 DSH 只作复制来源，不构成契约源。
 * 工作目录由 `--workdir` 在启动时解析，缺省 `~/.hornetharness/server` 或 `~/.hornetharness/client`（规划 §5.5）。
 * 一次性材料只放 `temp-docs/`，不构成事实源，活文档不得引用。
-* 工作记忆只放 `.workmemory/`；共享记忆文件只由 steward 持锁单写。
+* 工作记忆只放 `.workmemory/`；共享记忆文件只由 steward 持锁单写（单人仓库按规范 §7 的单 Agent 模式执行）。
 * 新代码与文档统一使用 Server / Client 术语；复制代码保留上游命名（D-16），F 修改内联并登记 `fork-manifest`；DSH 复制标注 `source: dsh`。
 
-## 当前状态
+## 状态指针
 
-* 规划方案：V0.17（2026-12-01）。
-* 工程规范：V2.7（2026-12-01）。
-* D-01～D-16 已由 owner 裁决关闭（D-06 Windows Server 优先；D-08 拓展层实现；D-16 保留上游命名）。
-* 阶段 0 出口完成（2026-12-01，评审见 `docs/ops/stage0-exit-review.md`）：`hbs/9` 冻结、`internal/basecopy/` 最小闭包落盘、Windows/Unix 锁与备份 spike 通过、G-00 `active`、D-04 已按插件 3–4 / 记忆 6–8 / Web 2–3 重估并签署。
-* 阶段 1 已关闭（2026-12-01，owner 签署见 `docs/ops/stage1-exit-evidence.md` V1.3）：九条出口条件逐条通过；G-00/G-01/G-02 三门 `active`。
-* 阶段 2 已关闭（2026-12-01，owner 签署见 `docs/ops/stage2-exit-evidence.md` V1.1）：九条出口条件逐条通过（同目录第二实例拒启、锁被删或被换拒启、退出不出现「锁已释放但写线程仍在」、形态冲突拒启、两种锁权限模型、重连不换 `run_id`、重启后队列可恢复且 Ack 原子、`TypeError` 不自动重放、取消不覆盖新回合）；G-00/G-01/G-02/G-03 四门 `active`，CI 四门接入。
-* 下一阶段：阶段 3（G-04 回合门禁、准入与审批链）。开工前先看 `docs/ops/stage2-exit-evidence.md` 第四节的遗留（Windows 显式 DACL、`/status` 会话与回合计数数据源）。
+状态不在此处复写：版本、阶段进度、门禁与 CI 现状一律看 `README.md`「当前状态」；任务与交接看 `.workmemory/index.md`。
+
+此前的重复维护让本文件两次落后于事实（阶段 2 关闭后仍写「下一阶段开工前先看遗留」，而遗留已分配完毕），因此改为单向指针：状态只在一处写，其余位置只指过去。

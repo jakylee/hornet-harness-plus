@@ -4,7 +4,7 @@
 
 ## 治理
 
-- 设计事实源：`项目规划方案.md` V0.17；过程纪律：`docs/standards/engineering.md` V2.8（入口 `AGENTS.md`）。
+- 设计事实源：`项目规划方案.md` V0.17；过程纪律：`docs/standards/engineering.md` V2.9（入口 `AGENTS.md`）。
 - 活文档在 `docs/`（地图 `docs/README.md`）；一次性材料在 `temp-docs/`（不入库）；记忆在 `.workmemory/`。
 - 形态术语 Server / Client；复制代码保留上游命名（D-16），G-01 逐字比对，不做机械改名。
 - 仓库 `https://github.com/jakylee/hornet-harness-plus`，唯一远程 `origin`，默认分支 `main`；直推为主，禁强推，撤销用 revert。
@@ -19,6 +19,8 @@
 - 实施评判：阶段 0–2 通过；P1（C1–C5）已收口，见 `docs/ops/implementation-assessment-2026-12-01.md` §九。
 - 阶段 2 遗留四项已分配：计数器与 Windows DACL → `T-3-002`；`TypeError` 门禁化 → `T-3-001`；断网重连演练 → G-07（阶段 4）。
 - 未处理项：`staticcheck` 未进 CI（本机未安装，接入前须两侧各跑一次全绿）。
+- 纪律检查（2026-12-01）：规则文本完备、执行保障中等（7.0/10）。四个 P0 缺口——入口文档重复状态（已改指针）、状态词表三套并存、登记校验只覆盖 ADR、`staticcheck` 与 `-race` 未进 CI；报告见 `docs/ops/discipline-review-2026-12-01.md`。
+- 状态唯一出处：`README.md`「当前状态」。入口、规范、ADR 与 ops 文档只引用，不再复写阶段与门禁现状。
 
 ## 任务
 

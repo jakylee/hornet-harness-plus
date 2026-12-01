@@ -46,13 +46,14 @@
 | 项 | 当前值 | 指针 |
 | --- | --- | --- |
 | 设计事实源 | `项目规划方案.md` V0.17 | 本仓库根 |
-| 工程规范 | `docs/standards/engineering.md` V2.8 | 入口 `AGENTS.md` |
+| 工程规范 | `docs/standards/engineering.md` V2.9 | 入口 `AGENTS.md` |
 | 契约基线 | `hbs/9`（派生自 `hbs/8`，F-10）；77 批次 / 1108 例；七面 `face_digest` 三方校验 | `contract/`、`docs/adr/A-01-*.md` |
 | 阶段进度 | 阶段 0、1、2 已出口并关闭；阶段 3 未开工 | `docs/ops/stage0-exit-review.md`、`stage1-exit-evidence.md`、`stage2-exit-evidence.md` |
 | 门禁 | G-00～G-03 `active`（4/13），G-04～G-12 `planned` | `build/gate-registry.json` |
 | CI | G-00、G-01（`-mode=ci`）、G-02、G-03、`gofmt`、`go vet`、`go test`、`go build` | `.github/workflows/gates.yml` |
 | 决策 | D-01～D-16 已由 owner 裁决关闭，后续从 D-17 起 | 规划 §19、`.workmemory/decisions.md` |
 | 实施评判 | 阶段 0–2 通过；阶段 3 准入条件已收口，可开工 | `docs/ops/implementation-assessment-2026-12-01.md` |
+| 纪律检查 | 规则文本完备度高、执行保障中等（7.0/10）；P0 缺口见报告 | `docs/ops/discipline-review-2026-12-01.md` |
 | 工作记忆 | 结论与任务卡 | `.workmemory/` |
 
 * 阶段 2 四项遗留已分配：管理面计数器与 Windows 显式 DACL → `T-3-002`；`TypeError` 门禁化 → `T-3-001`（G-04）；断网重连进程级演练 → G-07（阶段 4）。证书轮换运维说明与安装器预建锁已在阶段 2 内完成；阶段 3 的粗压测随阶段 3 收口，不单独开卡。

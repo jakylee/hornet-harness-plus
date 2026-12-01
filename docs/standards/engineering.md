@@ -1,6 +1,6 @@
 # HornetHarness 工程规范 — 文档、编码与工作记忆
 
-版本：V2.8（2026-12-01）
+版本：V2.9（2026-12-01）
 
 状态：生效。本文件是**过程纪律**，不是设计文档，不构成设计事实源。
 
@@ -25,6 +25,7 @@
 | R9 | 2026-12-01 | §3.6 | L1 | 与 A-05、阶段 0 spike 对齐：Windows 以 `MoveFileEx(MOVEFILE_WRITE_THROUGH)` 替代目录 fsync |
 | R10 | 2026-12-01 | §3.1 | L1 | 与 A-06 对齐：`internal/basecopy/` 未登记文件不执行本地 gofmt，字节以源快照为准 |
 | R11 | 2026-12-01 | §5.1、§5.2 | L1 | 预检命令改为非复制区 `gofmt`（与 CI 同一条）；CI 分层补四门、`gofmt`、`go vet` 与构建，`staticcheck` 标注为待接入 |
+| R12 | 2026-12-01 | §2.1、§2.2 | L1 | 入口文档去重：状态唯一出处改为 `README.md`，`AGENTS.md` 只留指针；§2.2 目录树按实际仓库重写（补 `tools/`、`contract/`、`build/`、`dist/`、`internal/`，`deploy/` 标注未建，示例换 F-04）；登记规则扩到 ADR 与 ops 索引 |
 
 ***
 
@@ -68,7 +69,7 @@
 
 | 层级 | 文档 | 角色 | 是否事实源 |
 | --- | --- | --- | --- |
-| 入口 | `AGENTS.md` | 短入口：只放指针、阅读顺序与优先级，不承载规范正文 | 否 |
+| 入口 | `AGENTS.md` | 短入口：只放指针、阅读顺序与优先级，不承载规范正文与状态 | 否 |
 | L0 | `项目规划方案.md` | 设计规范：定位、契约、架构、门禁、阶段 | 是，唯一 |
 | L1 | `docs/standards/engineering.md`（本文件） | 过程纪律：文档、编码、工作记忆、提交、评审 | 否 |
 | L2 | `docs/adr/` | 架构决策记录，一 F 一 ADR 或跨领域主题；索引在 `docs/adr/README.md` | 否，受 L0 约束 |
@@ -78,6 +79,7 @@
 规则：
 
 * 活文档只放根入口或 `docs/`；`temp-docs/` 不得出现活文档。
+* **状态只在 `README.md` 写一次**：入口、规范、ADR 与运维文档只引用它，不复写阶段进度、门禁 `active` 数与 CI 作业清单——重复维护必然漂移（2026-12-01 两次实例）。
 * L2 只能解释与落地 L0，不得新增或放宽约束；与 L0 冲突即作废。
 * L4 不得被 L0–L3 引用；需要长期保留的结论必须迁入 L2/L3，并在原处留指针。
 * 同一事实只在一处定义，其余位置只引用章节号或编号，禁止复制数值、阈值与向量。
@@ -86,37 +88,45 @@
 ### 2.2 目录与命名
 
 ```
-AGENTS.md                  # 只放入口指针，不放规范正文
-项目规划方案.md             # L0，唯一设计事实源
+AGENTS.md                    # 入口：指针、优先级与硬约束；不放正文与状态
+项目规划方案.md               # L0，唯一设计事实源
+README.md                    # 仓库门面；「当前状态」的唯一出处
 docs/
-  README.md                # 文档地图与阅读顺序
+  README.md                  # 文档地图与阅读顺序
   standards/
-    engineering.md         # L1，本文件
+    engineering.md           # L1，本文件
   adr/
-    README.md              # ADR 索引、编号规则、模板
+    README.md                # ADR 索引、编号规则、模板
     A-01-startup-and-admission.md
     A-02-model-governance.md
   ops/
-    README.md              # 运维文档索引
-    backup-restore.md
-    release-and-rollback.md
-deploy/
-  systemd/
-  container/
-  install/
+    README.md                # 运维文档与阶段证据索引
+    lifecycle-and-locks.md
+    stage2-exit-evidence.md
+cmd/hornetharness/           # 唯一入口：参数解析、装配、退出码
+internal/
+  basecopy/                  # 复制区：LICENSE、COPY-RECORDS.json、l1/l2/l3/protocol
+  harness/                   # 自研区：app、clientrt、config、devicecheck、health、instancelock
 patches/
-  F-01-startup-order/
+  F-04-durable-source/       # 每 F 一个目录
     patch.diff
-    adr.md
-    regression_test.go
     fork-manifest.json
-.workmemory/               # Agent 工作记忆，见 §7
+    regression_test.go
+contract/                    # 冻结基线、向量、conformance 产物
+build/                       # 门禁挂载、registry、能力矩阵、禁词表
+dist/                        # 闭包装载目录；cl-* 样本闭包随仓库入库（门禁夹具）
+tools/
+  gate/                      # 门禁可执行入口（g00～g12）
+  spike/                     # 一次性 spike 程序
+.workmemory/                 # Agent 工作记忆，见 §7
+deploy/                      # 阶段 5 交付，尚未创建
 ```
 
 * 文件名小写，单词间用 `-`；Go 源文件用 `_` 仅限平台后缀与 `_test.go`。
 * ADR 编号与 F 条目一一对应；跨领域主题可用 `A-1x` 续编，不得重排或回收。
-* 目录名、包名、配置键统一使用 Server / Client 术语；复制代码按 §3.9 改名。
-* 新增活文档只进 `docs/` 或根入口，必须在 `docs/README.md` 登记；`temp-docs/` 不得新增活文档。
+* 目录名、包名、配置键统一使用 Server / Client 术语；复制代码按 §3.9 命名，不机械改名。
+* 新增活文档只进 `docs/` 或根入口，必须在 `docs/README.md` 或对应索引（`docs/adr/README.md`、`docs/ops/README.md`）登记；`temp-docs/` 不得新增活文档。
+* 树里标注「尚未创建」的目录只在对应阶段交付时出现；不得为未来阶段预建空目录（§3.2）。
 
 ### 2.3 文档头
 
