@@ -1,0 +1,128 @@
+{
+  "batch": "block/version-map",
+  "group": "block",
+  "generator": "tools/gen_catalog",
+  "note": "P3.3 构建期版本映射向量（D-050/Q-P33-1）。major×10^6+minor×10^3+patch，单射、单调与定义域边界由生成侧独立算术写入；A/B 两侧各自实现并复算，只影响闭包与 lock，不改 hbs/8 字节契约。",
+  "cases": [
+    {
+      "id": "vm-01",
+      "scenario": "零值：v0.0.000 → 0",
+      "version": "v0.0.000",
+      "expected": {
+        "code": "OK",
+        "version_int": 0
+      },
+      "source": "decisions.md#D-050（owner 裁决：major×10^6 + minor×10^3 + patch）"
+    },
+    {
+      "id": "vm-02",
+      "scenario": "当前工程版本形态：v0.1.010 → 1010",
+      "version": "v0.1.010",
+      "expected": {
+        "code": "OK",
+        "version_int": 1010
+      },
+      "source": "decisions.md#D-050（owner 裁决：major×10^6 + minor×10^3 + patch）"
+    },
+    {
+      "id": "vm-03",
+      "scenario": "三位修订：v1.2.003 → 1002003",
+      "version": "v1.2.003",
+      "expected": {
+        "code": "OK",
+        "version_int": 1002003
+      },
+      "source": "decisions.md#D-050（owner 裁决：major×10^6 + minor×10^3 + patch）"
+    },
+    {
+      "id": "vm-04",
+      "scenario": "多段位宽：v12.34.056 → 12034056",
+      "version": "v12.34.056",
+      "expected": {
+        "code": "OK",
+        "version_int": 12034056
+      },
+      "source": "decisions.md#D-050（owner 裁决：major×10^6 + minor×10^3 + patch）"
+    },
+    {
+      "id": "vm-05",
+      "scenario": "定义域上界：v2146.999.999 → 2146999999",
+      "version": "v2146.999.999",
+      "expected": {
+        "code": "OK",
+        "version_int": 2146999999
+      },
+      "source": "decisions.md#D-050（owner 裁决：major×10^6 + minor×10^3 + patch）"
+    },
+    {
+      "id": "vm-06",
+      "scenario": "单调：v0.1.001",
+      "version": "v0.1.001",
+      "expected": {
+        "code": "OK",
+        "version_int": 1001
+      },
+      "source": "decisions.md#D-050（owner 裁决：major×10^6 + minor×10^3 + patch）"
+    },
+    {
+      "id": "vm-07",
+      "scenario": "单调：v0.1.002 应大于 vm-06",
+      "version": "v0.1.002",
+      "expected": {
+        "code": "OK",
+        "version_int": 1002
+      },
+      "source": "decisions.md#D-050（owner 裁决：major×10^6 + minor×10^3 + patch）"
+    },
+    {
+      "id": "vm-08",
+      "scenario": "修订号非三位被拒",
+      "version": "v1.2.3",
+      "expected": {
+        "code": "INVALID_VERSION",
+        "version_int": 0
+      },
+      "source": "decisions.md#D-050（owner 裁决：major×10^6 + minor×10^3 + patch）"
+    },
+    {
+      "id": "vm-09",
+      "scenario": "次版本越界（1000）被拒",
+      "version": "v1.1000.000",
+      "expected": {
+        "code": "INVALID_VERSION",
+        "version_int": 0
+      },
+      "source": "decisions.md#D-050（owner 裁决：major×10^6 + minor×10^3 + patch）"
+    },
+    {
+      "id": "vm-10",
+      "scenario": "主版本前导零破坏单射，被拒",
+      "version": "v01.2.003",
+      "expected": {
+        "code": "INVALID_VERSION",
+        "version_int": 0
+      },
+      "source": "decisions.md#D-050（owner 裁决：major×10^6 + minor×10^3 + patch）"
+    },
+    {
+      "id": "vm-11",
+      "scenario": "修订号四位被拒",
+      "version": "v1.2.1000",
+      "expected": {
+        "code": "INVALID_VERSION",
+        "version_int": 0
+      },
+      "source": "decisions.md#D-050（owner 裁决：major×10^6 + minor×10^3 + patch）"
+    },
+    {
+      "id": "vm-12",
+      "scenario": "主版本越界（2147）被拒",
+      "version": "v2147.0.000",
+      "expected": {
+        "code": "INVALID_VERSION",
+        "version_int": 0
+      },
+      "source": "decisions.md#D-050（owner 裁决：major×10^6 + minor×10^3 + patch）"
+    }
+  ]
+}

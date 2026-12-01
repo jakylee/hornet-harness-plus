@@ -1,0 +1,263 @@
+{
+  "batch": "authz",
+  "group": "identity",
+  "generator": "tools/gen_catalog",
+  "note": "P1.4 先行批次（《实施方案》P1.4 动作④）：逐条 intent 的用户自证判定链。`keys` 即场景包 pin 的 `user_id → user_pub` 表（闭包内，不从对端动态取信）；`seeds` 与固定密钥仅用于向量复现，不代表生产密钥策略。`expected` 是**声明**而非算出值：生成器只现算签名（Ed25519 确定性），不负责宣布判定结果。`core_sha256_hex` 供两侧各自复算 `SHA256(JCS(intent_core))`，任一侧 JCS 口径或字段集不同即对不上。`detail`/`actor` 只进审计、不外发；对外只有 `AUTH_FAILED` 与 `AUTHZ_CROSS_USER` 两个结论。本批次只覆盖 `user_sig` 路径：`user_token` 的签名标签未在 §7.8 冻结（表内只有 `hbs-intent`），令牌路径与 scope 语义随 P7.1 一并落地。本批次不设 conformance 面——输出是判定而非新字节契约，与 `security/profiles` 同处理。",
+  "labels": {
+    "intent": "hbs-intent"
+  },
+  "sig_encoding": "签名在 intent 信封与 JCS 输入中一律为 base64 标准编码（RFC 4648 §4，含填充），与 json.Marshal([]byte) 一致（D-035）",
+  "seeds": {
+    "idp": "8484848484848484848484848484848484848484848484848484848484848484",
+    "node": "7373737373737373737373737373737373737373737373737373737373737373",
+    "user_alice": "5151515151515151515151515151515151515151515151515151515151515151",
+    "user_bob": "6262626262626262626262626262626262626262626262626262626262626262"
+  },
+  "keys": {
+    "u-alice": "c050c5637a44fa8629fff3cccce2300cb362a63d99d95fc54145266f4332445a",
+    "u-bob": "2df04125f0015afb47ce853aef8772094ff9498c14cb1b9e12973c2927da0fa6"
+  },
+  "node_pub": "fec1428673f6afe89264b3807344ae8b269d125a503855202687db5a7128579f",
+  "idp_pub": "3e6ea7acba59568c5f36acb41816fb16ab2b27ab13abd38b0924ca2691ad6599",
+  "cases": [
+    {
+      "id": "az-01-user-sig-ok",
+      "scenario": "alice 用自己的私钥签自己的 core → 自证通过",
+      "op": "assert",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-1",
+        "method": "echo",
+        "params_digest": "sha256:params-1",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "user_sig": "A2ktz7XJpl5n178A6imHn8A0aJgzMP7PiqAt230NYpWbQBPZsC7+oNTmtlGokIMO+FGJjIFHhhhGkxshHba3CA=="
+      },
+      "core_sha256_hex": "b053f1ea2f01e4c1ce11b8e6a58cf219af8c332b177cfa2e38db3911d14cc16c",
+      "expected": {
+        "code": "OK",
+        "actor": "u-alice",
+        "via": "user_sig"
+      },
+      "source": "《权威方案》§6.3（intent_core 覆盖 user_id）+ §10.2 授权面向量表"
+    },
+    {
+      "id": "az-02-no-user-sig",
+      "scenario": "只有设备背书、无 user_sig → USER_NOT_SELF_ASSERTED（I-USER）",
+      "op": "assert",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-1",
+        "method": "echo",
+        "params_digest": "sha256:params-1",
+        "turn_id": "t-1",
+        "user_id": "u-alice"
+      },
+      "core_sha256_hex": "b053f1ea2f01e4c1ce11b8e6a58cf219af8c332b177cfa2e38db3911d14cc16c",
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "USER_NOT_SELF_ASSERTED"
+      },
+      "source": "《权威方案》§10.1 I-USER（设备不得代签用户身份）"
+    },
+    {
+      "id": "az-03-device-signed",
+      "scenario": "user_sig 由 node_priv 签出（设备代签）→ USER_NOT_SELF_ASSERTED，审计 actor=device",
+      "op": "assert",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-1",
+        "method": "echo",
+        "params_digest": "sha256:params-1",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "user_sig": "9JlucbrNJ/ynCnUuAIFOY3bAmvbXNEbZj8ChaEMPAYoFilFo7JHe3xQ8zbSKRcu6Dlg45StXg4B/nrr2HWCYBg=="
+      },
+      "core_sha256_hex": "b053f1ea2f01e4c1ce11b8e6a58cf219af8c332b177cfa2e38db3911d14cc16c",
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "USER_NOT_SELF_ASSERTED",
+        "actor": "device"
+      },
+      "source": "《权威方案》§10.1 I-USER（设备不得代签用户身份）"
+    },
+    {
+      "id": "az-04-cross-user-borrow",
+      "scenario": "声明 bob（核内亦 bob）、却用 alice 的私钥签 → AUTHZ_CROSS_USER，审计 actor=u-alice",
+      "op": "assert",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-1",
+        "method": "echo",
+        "params_digest": "sha256:params-1",
+        "turn_id": "t-1",
+        "user_id": "u-bob",
+        "user_sig": "bvGsevIkPNkLse8SLNbN5K9cnzwb0t1lPnPk7OBYumWrbchz3pq4ZnfveKPrJ03mW4a0E6+hdErnPs2E8b7zBw=="
+      },
+      "core_sha256_hex": "3c6dc9123c9f52c62a261f674a21f91043c351674239a82420053987ab7122ba",
+      "expected": {
+        "code": "AUTHZ_CROSS_USER",
+        "actor": "u-alice"
+      },
+      "source": "《权威方案》§6.3（intent_core 覆盖 user_id）+ §10.2 授权面向量表"
+    },
+    {
+      "id": "az-05-user-id-tampered",
+      "scenario": "签名覆盖 alice，事后把信封 user_id 改成 bob → 摘要随之改变，任何钥都验不过 → BAD_SIGNATURE",
+      "op": "assert",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-1",
+        "method": "echo",
+        "params_digest": "sha256:params-1",
+        "turn_id": "t-1",
+        "user_id": "u-bob",
+        "user_sig": "A2ktz7XJpl5n178A6imHn8A0aJgzMP7PiqAt230NYpWbQBPZsC7+oNTmtlGokIMO+FGJjIFHhhhGkxshHba3CA=="
+      },
+      "core_sha256_hex": "3c6dc9123c9f52c62a261f674a21f91043c351674239a82420053987ab7122ba",
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "source": "《权威方案》§6.3（intent_core 覆盖 user_id）+ §10.2 授权面向量表"
+    },
+    {
+      "id": "az-06-unknown-user",
+      "scenario": "声明的 u-carol 不在 pin 表内 → UNKNOWN_USER（fail-closed，不遍历其他钥）",
+      "op": "assert",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-1",
+        "method": "echo",
+        "params_digest": "sha256:params-1",
+        "turn_id": "t-1",
+        "user_id": "u-carol",
+        "user_sig": "fDS/T83yqmHHiPcYccvc8N/18Le//fUaNCVj5SoxiXzWccMyt8Y/UZXKYzz6bWMID1H/GjXDktTM7lWeYNZnDw=="
+      },
+      "core_sha256_hex": "43926cdbfd455d46a42b821080a3aeef85177074094451b293abbe61339322ab",
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "UNKNOWN_USER"
+      },
+      "source": "判定链派生规则，见 decisions.md#D-039"
+    },
+    {
+      "id": "az-07-bad-signature",
+      "scenario": "签名被翻改一个字节 → BAD_SIGNATURE（不是设备代签，也不是跨用户）",
+      "op": "assert",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-1",
+        "method": "echo",
+        "params_digest": "sha256:params-1",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "user_sig": "Amktz7XJpl5n178A6imHn8A0aJgzMP7PiqAt230NYpWbQBPZsC7+oNTmtlGokIMO+FGJjIFHhhhGkxshHba3CA=="
+      },
+      "core_sha256_hex": "b053f1ea2f01e4c1ce11b8e6a58cf219af8c332b177cfa2e38db3911d14cc16c",
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "source": "判定链派生规则，见 decisions.md#D-039"
+    },
+    {
+      "id": "az-08-missing-declared-user",
+      "scenario": "信封未声明 user_id → MISSING_USER_ID；不得用签名覆盖的 core.user_id 反补",
+      "op": "assert",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-1",
+        "method": "echo",
+        "params_digest": "sha256:params-1",
+        "turn_id": "t-1",
+        "user_sig": "A2ktz7XJpl5n178A6imHn8A0aJgzMP7PiqAt230NYpWbQBPZsC7+oNTmtlGokIMO+FGJjIFHhhhGkxshHba3CA=="
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "MISSING_USER_ID"
+      },
+      "source": "《权威方案》§6.3（intent_core 覆盖 user_id）+ §10.2 授权面向量表"
+    },
+    {
+      "id": "az-09-core-incomplete",
+      "scenario": "签名后删掉 params_digest：核心不全、摘要不唯一 → INTENT_CORE_INCOMPLETE",
+      "op": "assert",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-1",
+        "method": "echo",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "user_sig": "A2ktz7XJpl5n178A6imHn8A0aJgzMP7PiqAt230NYpWbQBPZsC7+oNTmtlGokIMO+FGJjIFHhhhGkxshHba3CA=="
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "INTENT_CORE_INCOMPLETE"
+      },
+      "source": "《权威方案》§6.3（intent_core 覆盖 user_id）+ §10.2 授权面向量表"
+    },
+    {
+      "id": "az-10-device-layer-fail",
+      "scenario": "设备层未通过（auth.sig 失败）→ 不得进入用户层，DEVICE_NOT_AUTHENTICATED",
+      "op": "assert",
+      "device_ok": false,
+      "intent": {
+        "intent_id": "i-1",
+        "method": "echo",
+        "params_digest": "sha256:params-1",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "user_sig": "A2ktz7XJpl5n178A6imHn8A0aJgzMP7PiqAt230NYpWbQBPZsC7+oNTmtlGokIMO+FGJjIFHhhhGkxshHba3CA=="
+      },
+      "core_sha256_hex": "b053f1ea2f01e4c1ce11b8e6a58cf219af8c332b177cfa2e38db3911d14cc16c",
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "DEVICE_NOT_AUTHENTICATED"
+      },
+      "source": "《权威方案》§10.1（先 `auth.sig` 后 `user_sig`）"
+    },
+    {
+      "id": "az-11-user-hint-ignored",
+      "scenario": "信封带 user_hint=u-bob，但核只含五个字段 → 通过，actor 仍为 u-alice",
+      "op": "assert",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-1",
+        "method": "echo",
+        "params_digest": "sha256:params-1",
+        "turn_id": "t-1",
+        "user_hint": "u-bob",
+        "user_id": "u-alice",
+        "user_sig": "A2ktz7XJpl5n178A6imHn8A0aJgzMP7PiqAt230NYpWbQBPZsC7+oNTmtlGokIMO+FGJjIFHhhhGkxshHba3CA=="
+      },
+      "core_sha256_hex": "b053f1ea2f01e4c1ce11b8e6a58cf219af8c332b177cfa2e38db3911d14cc16c",
+      "expected": {
+        "code": "OK",
+        "actor": "u-alice",
+        "via": "user_sig"
+      },
+      "source": "《权威方案》§6.3（intent_core 覆盖 user_id）+ §10.2 授权面向量表；§6.2（`user_hint` 仅作提示）"
+    },
+    {
+      "id": "az-12-unknown-user-before-device",
+      "scenario": "声明未 pin 且签名由设备签出 → 先判 pin 表（UNKNOWN_USER），不先猜代签",
+      "op": "assert",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-1",
+        "method": "echo",
+        "params_digest": "sha256:params-1",
+        "turn_id": "t-1",
+        "user_id": "u-carol",
+        "user_sig": "irkP/Sc2f9XtndtjIzWo+m8WLwmMPnLtRqSuXnAQ7qrTUKZFexR+SyvuCuRlOLHF/+4TkHoeWJm4yEX4E+MqBg=="
+      },
+      "core_sha256_hex": "43926cdbfd455d46a42b821080a3aeef85177074094451b293abbe61339322ab",
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "UNKNOWN_USER"
+      },
+      "source": "判定链派生规则，见 decisions.md#D-039"
+    }
+  ]
+}

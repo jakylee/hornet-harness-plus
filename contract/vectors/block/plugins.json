@@ -1,0 +1,474 @@
+{
+  "batch": "block/plugins",
+  "group": "block",
+  "generator": "tools/gen_catalog",
+  "note": "P6.1 L3 装载/降级/回滚向量（17 例）：签名从 P6 起强制（D-061 闭合 S6，不设 warn 观察期），四原因一律 BLOCK_SIGNATURE_INVALID 直接拒；生命周期要求副作用经 ctx.effect、卸载严格 LIFO 回到装载前状态；装载按构建期 start_order[]/binding，动态加入一律 CONFIG_FORBIDDEN，compatible 新版本被忽略（升级必须重建闭包与 lock）；四级失败域中 L0/L1 拒绝启动、场景必需 DEGRADED+纯文本+doctor。",
+  "cases": [
+    {
+      "id": "pl-sig-01",
+      "scenario": "签名三元组齐全：通过强制校验",
+      "op": "signature",
+      "input": {
+        "plugin_id": "tool.echo.main",
+        "content": "plugin:echo:v1",
+        "integrity": {
+          "sha256": "sha256:28d12196c6ee3b45c6386e3304363e7507a193fc0f112033c7069affed92bbd0",
+          "signer": "build-key-1",
+          "sig": "sha256:723d7decb2856d6df27c105220b468eb44b0ec5179228a77fcf75f940d977fc9"
+        },
+        "trusted_signers": [
+          "build-key-1",
+          "build-key-2"
+        ]
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-sig-02",
+      "scenario": "缺 sig 字段：BLOCK_SIGNATURE_INVALID（integrity_missing）",
+      "op": "signature",
+      "input": {
+        "plugin_id": "tool.echo.main",
+        "content": "plugin:echo:v1",
+        "integrity": {
+          "sha256": "sha256:28d12196c6ee3b45c6386e3304363e7507a193fc0f112033c7069affed92bbd0",
+          "signer": "build-key-1",
+          "sig": ""
+        },
+        "trusted_signers": [
+          "build-key-1",
+          "build-key-2"
+        ]
+      },
+      "expected": {
+        "code": "BLOCK_SIGNATURE_INVALID",
+        "reason": "integrity_missing"
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-sig-03",
+      "scenario": "摘要被改：BLOCK_SIGNATURE_INVALID（digest_mismatch）",
+      "op": "signature",
+      "input": {
+        "plugin_id": "tool.echo.main",
+        "content": "plugin:echo:v1",
+        "integrity": {
+          "sha256": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "signer": "build-key-1",
+          "sig": "sha256:723d7decb2856d6df27c105220b468eb44b0ec5179228a77fcf75f940d977fc9"
+        },
+        "trusted_signers": [
+          "build-key-1",
+          "build-key-2"
+        ]
+      },
+      "expected": {
+        "code": "BLOCK_SIGNATURE_INVALID",
+        "reason": "digest_mismatch"
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-sig-04",
+      "scenario": "签名者不在信任锚：BLOCK_SIGNATURE_INVALID（signer_untrusted）",
+      "op": "signature",
+      "input": {
+        "plugin_id": "tool.echo.main",
+        "content": "plugin:echo:v1",
+        "integrity": {
+          "sha256": "sha256:28d12196c6ee3b45c6386e3304363e7507a193fc0f112033c7069affed92bbd0",
+          "signer": "rogue",
+          "sig": "sha256:723d7decb2856d6df27c105220b468eb44b0ec5179228a77fcf75f940d977fc9"
+        },
+        "trusted_signers": [
+          "build-key-1",
+          "build-key-2"
+        ]
+      },
+      "expected": {
+        "code": "BLOCK_SIGNATURE_INVALID",
+        "reason": "signer_untrusted"
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-sig-05",
+      "scenario": "token 不符：BLOCK_SIGNATURE_INVALID（signature_mismatch）",
+      "op": "signature",
+      "input": {
+        "plugin_id": "tool.echo.main",
+        "content": "plugin:echo:v1",
+        "integrity": {
+          "sha256": "sha256:28d12196c6ee3b45c6386e3304363e7507a193fc0f112033c7069affed92bbd0",
+          "signer": "build-key-1",
+          "sig": "sha256:ed9544e9b958426f98ab4e042eb803193b40a26ab1985cb33780e99e9514dfca"
+        },
+        "trusted_signers": [
+          "build-key-1",
+          "build-key-2"
+        ]
+      },
+      "expected": {
+        "code": "BLOCK_SIGNATURE_INVALID",
+        "reason": "signature_mismatch"
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-life-01",
+      "scenario": "两插件 apply/effect 后严格 LIFO 卸载：回到装载前状态",
+      "op": "lifecycle",
+      "input": {
+        "plugins": [
+          {
+            "id": "tool.echo",
+            "apply": [
+              "tool/echo"
+            ],
+            "start": [
+              {
+                "id": "e1",
+                "on": "listen",
+                "undo": "close"
+              }
+            ],
+            "has_stop": true
+          },
+          {
+            "id": "srv.store",
+            "apply": [
+              "service/store"
+            ],
+            "start": [
+              {
+                "id": "e2",
+                "on": "open",
+                "undo": "flush-close"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "restored": true,
+        "operations": [
+          "apply:tool.echo:tool/echo",
+          "effect:tool.echo:e1:listen",
+          "apply:srv.store:service/store",
+          "effect:srv.store:e2:open",
+          "undo:srv.store:e2:flush-close",
+          "unapply:srv.store:service/store",
+          "stop:tool.echo",
+          "undo:tool.echo:e1:close",
+          "unapply:tool.echo:tool/echo"
+        ],
+        "state_hash": "sha256:31f6a902fb8d39d782d746c58fc20e29baf28f5d61770979b633b8d08f7972bf"
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-life-02",
+      "scenario": "纯注册插件（无副作用）：卸载回到空态",
+      "op": "lifecycle",
+      "input": {
+        "plugins": [
+          {
+            "id": "policy.guard",
+            "apply": [
+              "policy/guard"
+            ],
+            "start": null
+          }
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "restored": true,
+        "operations": [
+          "apply:policy.guard:policy/guard",
+          "unapply:policy.guard:policy/guard"
+        ],
+        "state_hash": "sha256:31f6a902fb8d39d782d746c58fc20e29baf28f5d61770979b633b8d08f7972bf"
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-life-03",
+      "scenario": "绕过 ctx.effect 的裸 IO：声明层拒",
+      "op": "lifecycle",
+      "input": {
+        "plugins": [
+          {
+            "id": "tool.rogue",
+            "apply": [
+              "tool/rogue"
+            ],
+            "start": null,
+            "raw_io": true
+          }
+        ]
+      },
+      "expected": {
+        "code": "LIFECYCLE_EFFECT_RAW_IO",
+        "state_hash": "sha256:31f6a902fb8d39d782d746c58fc20e29baf28f5d61770979b633b8d08f7972bf"
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-life-04",
+      "scenario": "空插件列表：直接 restored",
+      "op": "lifecycle",
+      "input": {
+        "plugins": null
+      },
+      "expected": {
+        "code": "OK",
+        "restored": true,
+        "state_hash": "sha256:31f6a902fb8d39d782d746c58fc20e29baf28f5d61770979b633b8d08f7972bf"
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-load-01",
+      "scenario": "按 start_order[] + binding 装载：版本取 binding",
+      "op": "loader",
+      "input": {
+        "start_order": [
+          "tool.echo",
+          "srv.store"
+        ],
+        "bindings": [
+          {
+            "id": "tool.echo",
+            "sha256": "sha256:aaa",
+            "signer": "k1",
+            "version": "v0.1.000"
+          },
+          {
+            "id": "srv.store",
+            "sha256": "sha256:bbb",
+            "signer": "k1",
+            "version": "v0.2.000"
+          }
+        ],
+        "available": [
+          "tool.echo",
+          "srv.store"
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "loaded": [
+          "tool.echo",
+          "srv.store"
+        ],
+        "versions": [
+          "v0.1.000",
+          "v0.2.000"
+        ]
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-load-02",
+      "scenario": "available 有 compatible 新版本：忽略，升级须重建闭包",
+      "op": "loader",
+      "input": {
+        "start_order": [
+          "tool.echo",
+          "srv.store"
+        ],
+        "bindings": [
+          {
+            "id": "tool.echo",
+            "sha256": "sha256:aaa",
+            "signer": "k1",
+            "version": "v0.1.000"
+          },
+          {
+            "id": "srv.store",
+            "sha256": "sha256:bbb",
+            "signer": "k1",
+            "version": "v0.2.000"
+          }
+        ],
+        "available": [
+          "tool.echo",
+          "srv.store"
+        ],
+        "upgrades": {
+          "tool.echo": "v0.9.000"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "loaded": [
+          "tool.echo",
+          "srv.store"
+        ],
+        "versions": [
+          "v0.1.000",
+          "v0.2.000"
+        ]
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-load-03",
+      "scenario": "运行期动态加入未固化插件：CONFIG_FORBIDDEN",
+      "op": "loader",
+      "input": {
+        "start_order": [
+          "tool.echo",
+          "srv.store"
+        ],
+        "bindings": [
+          {
+            "id": "tool.echo",
+            "sha256": "sha256:aaa",
+            "signer": "k1",
+            "version": "v0.1.000"
+          },
+          {
+            "id": "srv.store",
+            "sha256": "sha256:bbb",
+            "signer": "k1",
+            "version": "v0.2.000"
+          }
+        ],
+        "available": [
+          "tool.echo",
+          "srv.store",
+          "tool.rogue"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN"
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-load-04",
+      "scenario": "start_order 含未固化项：CONFIG_FORBIDDEN",
+      "op": "loader",
+      "input": {
+        "start_order": [
+          "tool.echo",
+          "srv.store",
+          "tool.ghost"
+        ],
+        "bindings": [
+          {
+            "id": "tool.echo",
+            "sha256": "sha256:aaa",
+            "signer": "k1",
+            "version": "v0.1.000"
+          },
+          {
+            "id": "srv.store",
+            "sha256": "sha256:bbb",
+            "signer": "k1",
+            "version": "v0.2.000"
+          }
+        ],
+        "available": [
+          "tool.echo",
+          "srv.store"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN"
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-fd-01",
+      "scenario": "L0 缺失：拒绝启动，优先于场景必需",
+      "op": "failuredomain",
+      "input": {
+        "missing": [
+          {
+            "id": "trust_root",
+            "level": "L0_REQUIRED"
+          },
+          {
+            "id": "tool.tts",
+            "level": "SCENE_REQUIRED"
+          }
+        ]
+      },
+      "expected": {
+        "code": "START_REFUSED",
+        "refuse_id": [
+          "trust_root"
+        ]
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-fd-02",
+      "scenario": "场景必需缺失：DEGRADED + 纯文本 + doctor 命令",
+      "op": "failuredomain",
+      "input": {
+        "missing": [
+          {
+            "id": "tool.tts",
+            "level": "SCENE_REQUIRED"
+          },
+          {
+            "id": "srv.memory",
+            "level": "OPTIONAL"
+          }
+        ]
+      },
+      "expected": {
+        "code": "DEGRADED",
+        "text_only": true,
+        "doctor_cmd": [
+          "hornet doctor fix tool.tts"
+        ],
+        "skipped": [
+          "srv.memory"
+        ]
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-fd-03",
+      "scenario": "仅可选缺失：跳过，不阻断",
+      "op": "failuredomain",
+      "input": {
+        "missing": [
+          {
+            "id": "srv.fs",
+            "level": "OPTIONAL"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SKIP_OPTIONAL",
+        "skipped": [
+          "srv.fs"
+        ]
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    },
+    {
+      "id": "pl-fd-04",
+      "scenario": "无缺失：OK",
+      "op": "failuredomain",
+      "input": {
+        "missing": null
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§15.1（manifest integrity.sha256/signer）、§15.2（apply/start/stop + ctx.effect + LIFO）、§15.3（四级失败域 / start_order[] 固化装载 / compatible 不升级）、§22 S6 与 decisions.md#D-061（P6 起强制签名、BLOCK_SIGNATURE_INVALID 直接拒）"
+    }
+  ]
+}

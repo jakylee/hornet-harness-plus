@@ -1,0 +1,141 @@
+{
+  "batch": "contract",
+  "group": "freeze",
+  "generator": "tools/gen_catalog",
+  "note": "由 tools/gen_catalog 统一生成（D-032）；cap_id 与摘要值仅示例，非契约",
+  "cases": [
+    {
+      "id": "freeze-partial",
+      "scenario": "side_effect 收紧的 cap 冻结，未受影响的继续可用",
+      "input": {
+        "reason": "heartbeat_drift",
+        "drifted": [
+          "contract_root"
+        ],
+        "old_caps": {
+          "cap.a": "read_only",
+          "cap.b": "read_only"
+        },
+        "new_caps": {
+          "cap.a": "read_only",
+          "cap.b": "state_change"
+        },
+        "effective": {
+          "cap.a": "read_only",
+          "cap.b": "read_only"
+        }
+      },
+      "expected": {
+        "frozen": [
+          "cap.b"
+        ],
+        "kept": [
+          "cap.a"
+        ],
+        "fails_closed": false,
+        "render_plan": false,
+        "audits": [
+          "contract/drift_detected",
+          "contract/freeze",
+          "contract/change"
+        ]
+      }
+    },
+    {
+      "id": "freeze-capability-drift",
+      "scenario": "capability_drift 不冻结 cap，只重算 render plan",
+      "input": {
+        "reason": "capability_drift",
+        "drifted": null,
+        "old_caps": {
+          "cap.a": "read_only"
+        },
+        "new_caps": {
+          "cap.a": "state_change"
+        },
+        "effective": {
+          "cap.a": "read_only",
+          "cap.b": "read_only"
+        }
+      },
+      "expected": {
+        "frozen": null,
+        "kept": [
+          "cap.a",
+          "cap.b"
+        ],
+        "fails_closed": false,
+        "render_plan": true,
+        "audits": [
+          "contract/drift_detected",
+          "render/fallback"
+        ]
+      }
+    },
+    {
+      "id": "freeze-composition-drift",
+      "scenario": "composition_root 漂移提示会话 fail-closed",
+      "input": {
+        "reason": "composition_drift",
+        "drifted": [
+          "composition_root"
+        ],
+        "old_caps": {
+          "cap.a": "read_only"
+        },
+        "new_caps": {
+          "cap.a": "read_only"
+        },
+        "effective": {
+          "cap.a": "read_only"
+        }
+      },
+      "expected": {
+        "frozen": null,
+        "kept": [
+          "cap.a"
+        ],
+        "fails_closed": true,
+        "render_plan": false,
+        "audits": [
+          "contract/drift_detected"
+        ]
+      }
+    },
+    {
+      "id": "freeze-removed-cap",
+      "scenario": "目录中消失的 cap 立即冻结",
+      "input": {
+        "reason": "scene_upgrade",
+        "drifted": [
+          "scene_digest"
+        ],
+        "old_caps": {
+          "cap.a": "read_only",
+          "cap.gone": "read_only"
+        },
+        "new_caps": {
+          "cap.a": "read_only"
+        },
+        "effective": {
+          "cap.a": "read_only",
+          "cap.gone": "read_only"
+        }
+      },
+      "expected": {
+        "frozen": [
+          "cap.gone"
+        ],
+        "kept": [
+          "cap.a"
+        ],
+        "fails_closed": false,
+        "render_plan": false,
+        "audits": [
+          "contract/drift_detected",
+          "contract/freeze"
+        ]
+      }
+    }
+  ]
+}

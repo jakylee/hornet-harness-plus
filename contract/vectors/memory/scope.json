@@ -1,0 +1,182 @@
+{
+  "batch": "memory",
+  "group": "scope",
+  "generator": "tools/gen_catalog",
+  "note": "P7.1 记忆维：跨用户召回返回空结果、durable scope 必带 user_id、recall 先落事件后注入、forget 必须级联、事件必须带 user_id 与 scene_ref。单写者与受控回溯分别由 `sync/single-writer`（P5.2 已交付）与 P10.1 覆盖，不在本批次。`expected` 是声明而非算出值；`--check` 逐条比对实现与声明。不设 conformance 面。",
+  "sources": [
+    "《权威方案》§13.3 记忆事件子流（四类事件与 scope 隔离）",
+    "《权威方案》§10.3 记忆维（scope 增加 user 隔离维度）"
+  ],
+  "cases": [
+    {
+      "id": "ms-01-user-scope-isolated",
+      "scenario": "alice 写的会话记忆被 bob 召回 → 空结果（不报错、不放行）",
+      "op": "recall",
+      "scope": {
+        "user_id": "u-alice",
+        "scene_id": "s-1",
+        "kind": "session"
+      },
+      "requester": "u-bob",
+      "expected": {
+        "outcome": "empty"
+      },
+      "source": "《权威方案》§13.3（`scope = {user_id?, scene_id, kind}`，跨用户召回默认拒绝）"
+    },
+    {
+      "id": "ms-02-owner-recall-ok",
+      "scenario": "alice 召回自己的会话记忆 → 允许",
+      "op": "recall",
+      "scope": {
+        "user_id": "u-alice",
+        "scene_id": "s-1",
+        "kind": "session"
+      },
+      "requester": "u-alice",
+      "expected": {
+        "outcome": "ok"
+      },
+      "source": "《权威方案》§13.3（`scope = {user_id?, scene_id, kind}`，跨用户召回默认拒绝）"
+    },
+    {
+      "id": "ms-03-durable-requires-user",
+      "scenario": "durable scope 不带 user_id → 拒绝（跨会话后端必须有隔离维度）",
+      "op": "validate-scope",
+      "scope": {
+        "scene_id": "s-1",
+        "kind": "durable"
+      },
+      "expected": {
+        "outcome": "reject",
+        "detail": "MEMORY_SCOPE_INVALID"
+      },
+      "source": "《权威方案》§13.3（durable 由插件后端承载，需 `memory_scope_digest`）"
+    },
+    {
+      "id": "ms-04-forget-needs-cascade",
+      "scenario": "forget 未列级联副本 → 拒绝（不支持 forget 的后端不得注册）",
+      "op": "event",
+      "scope": {
+        "user_id": "u-alice",
+        "scene_id": "s-1",
+        "kind": "durable"
+      },
+      "event": {
+        "type": "memory/forget",
+        "scope": {
+          "user_id": "u-alice",
+          "scene_id": "s-1",
+          "kind": "durable"
+        },
+        "reason": "user_request",
+        "scene_ref": "sr-1",
+        "user_id": "u-alice"
+      },
+      "expected": {
+        "outcome": "reject",
+        "detail": "MEMORY_FORGET_NO_CASCADE"
+      },
+      "source": "《权威方案》§13.3（`memory/forget` 级联所有副本）"
+    },
+    {
+      "id": "ms-05-forget-complete",
+      "scenario": "forget 带 cascade 与 reason → 通过",
+      "op": "event",
+      "scope": {
+        "user_id": "u-alice",
+        "scene_id": "s-1",
+        "kind": "durable"
+      },
+      "event": {
+        "type": "memory/forget",
+        "scope": {
+          "user_id": "u-alice",
+          "scene_id": "s-1",
+          "kind": "durable"
+        },
+        "cascade": [
+          "backend-1",
+          "backend-2"
+        ],
+        "reason": "user_request",
+        "scene_ref": "sr-1",
+        "user_id": "u-alice"
+      },
+      "expected": {
+        "outcome": "ok"
+      },
+      "source": "《权威方案》§13.3（`memory/forget` 级联所有副本）"
+    },
+    {
+      "id": "ms-06-recall-before-inject",
+      "scenario": "recall 事件在注入点之前 → 通过",
+      "op": "recall-order",
+      "scope": {
+        "user_id": "u-alice",
+        "scene_id": "s-1",
+        "kind": "session"
+      },
+      "inject_at": 1,
+      "events": [
+        {
+          "type": "memory/recall",
+          "scope": {
+            "user_id": "u-alice",
+            "scene_id": "s-1",
+            "kind": "session"
+          },
+          "query_digest": "sha256:q",
+          "scene_ref": "sr-1",
+          "user_id": "u-alice"
+        }
+      ],
+      "expected": {
+        "outcome": "ok"
+      },
+      "source": "《权威方案》§13.3（`memory/recall` 必须在 assemble 注入前落事件）"
+    },
+    {
+      "id": "ms-07-inject-without-recall",
+      "scenario": "没有任何 recall 事件就注入 → 拒绝",
+      "op": "recall-order",
+      "scope": {
+        "user_id": "u-alice",
+        "scene_id": "s-1",
+        "kind": "session"
+      },
+      "expected": {
+        "outcome": "reject",
+        "detail": "MEMORY_RECALL_NOT_BEFORE_INJECT"
+      },
+      "source": "《权威方案》§13.3（`memory/recall` 必须在 assemble 注入前落事件）"
+    },
+    {
+      "id": "ms-08-write-needs-backend-digest",
+      "scenario": "write 缺 backend_digest → 拒绝（无法举证写到哪个后端副本）",
+      "op": "event",
+      "scope": {
+        "user_id": "u-alice",
+        "scene_id": "s-1",
+        "kind": "durable"
+      },
+      "event": {
+        "type": "memory/write",
+        "scope": {
+          "user_id": "u-alice",
+          "scene_id": "s-1",
+          "kind": "durable"
+        },
+        "keys": [
+          "sha256:k1"
+        ],
+        "scene_ref": "sr-1",
+        "user_id": "u-alice"
+      },
+      "expected": {
+        "outcome": "reject",
+        "detail": "MEMORY_EVENT_KIND_INVALID"
+      },
+      "source": "《权威方案》§13.3（durable 由插件后端承载，需 `memory_scope_digest`）"
+    }
+  ]
+}

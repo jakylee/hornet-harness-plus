@@ -1,0 +1,634 @@
+{
+  "batch": "sync/reconnect",
+  "group": "sync",
+  "generator": "tools/gen_catalog",
+  "note": "重连零丢向量（P5.3）：一次重连要同时成立四件事——补齐缺口（尾部或快照，终点状态与 Hub 一致）、重放不重复（intent_id 去重复用原 seq）、零丢可核算（Node 接受过的 intent 必须落在\"已 ack ∪ 重放结果\"内，差额即丢失）、审计只记事实（降级/断开/漂移/代际/重连各一条，20 次心跳不产生 20 条记录）。断线 300 秒用虚拟时钟走，不真等；rc-07 故意丢一条，用来证明零丢式不是同义反复。",
+  "cases": [
+    {
+      "id": "rc-01",
+      "scenario": "断线 5 分钟：Hub 多 1 条、i-3 的 ack 丢失、队列 2 条新 intent；重连后零丢",
+      "op": "drill",
+      "input": {
+        "scene_ref": "cl-fixture",
+        "offline_seconds": 300,
+        "hub_epoch": 1,
+        "hub_events": [
+          {
+            "intent_id": "i-1",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-2",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-3",
+            "type": "intent/echo",
+            "user_id": "user-2"
+          }
+        ],
+        "node_epoch": 1,
+        "node_last_seq": 2,
+        "node_accepted": 5,
+        "acked": [
+          "i-1",
+          "i-2"
+        ],
+        "outbox": [
+          {
+            "intent_id": "i-3",
+            "user_id": "user-2",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-4",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-5",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "heartbeat_misses": 20
+      },
+      "expected": {
+        "code": "OK",
+        "via": "tail",
+        "applied": 1,
+        "hub_events": 5,
+        "replayed": 3,
+        "dedupe_hits": 1,
+        "outbox_rejected": 0,
+        "outbox_left": 0,
+        "cleared": 3,
+        "lost": 0,
+        "state_match": true,
+        "heartbeats": 20,
+        "deadline_allowed": true,
+        "preview_discarded": false,
+        "epoch_changed": false,
+        "audit": [
+          "session/degraded",
+          "session/disconnected",
+          "session/resumed"
+        ]
+      },
+      "source": "《权威方案》§8.4 失败处理与审计、§13.1 单写者与追赶、§13.2 离线重放"
+    },
+    {
+      "id": "rc-02",
+      "scenario": "心跳全程正常（无 miss）：只落 session/resumed，不出现降级/断开",
+      "op": "drill",
+      "input": {
+        "scene_ref": "cl-fixture",
+        "offline_seconds": 300,
+        "hub_epoch": 1,
+        "hub_events": [
+          {
+            "intent_id": "i-1",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-2",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-3",
+            "type": "intent/echo",
+            "user_id": "user-2"
+          }
+        ],
+        "node_epoch": 1,
+        "node_last_seq": 2,
+        "node_accepted": 5,
+        "acked": [
+          "i-1",
+          "i-2"
+        ],
+        "outbox": [
+          {
+            "intent_id": "i-3",
+            "user_id": "user-2",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-4",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-5",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "via": "tail",
+        "applied": 1,
+        "hub_events": 5,
+        "replayed": 3,
+        "dedupe_hits": 1,
+        "outbox_rejected": 0,
+        "outbox_left": 0,
+        "cleared": 3,
+        "lost": 0,
+        "state_match": true,
+        "heartbeats": 0,
+        "deadline_allowed": true,
+        "preview_discarded": false,
+        "epoch_changed": false,
+        "audit": [
+          "session/resumed"
+        ]
+      },
+      "source": "《权威方案》§8.4 失败处理与审计、§13.1 单写者与追赶、§13.2 离线重放"
+    },
+    {
+      "id": "rc-03",
+      "scenario": "断线期间 Hub 换代（epoch 1→2）：丢预览态、拉快照、再重放",
+      "op": "drill",
+      "input": {
+        "scene_ref": "cl-fixture",
+        "offline_seconds": 300,
+        "hub_epoch": 2,
+        "hub_events": [
+          {
+            "intent_id": "i-1",
+            "epoch": 1,
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-2",
+            "epoch": 1,
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-3",
+            "epoch": 2,
+            "type": "intent/echo",
+            "user_id": "user-2"
+          }
+        ],
+        "node_epoch": 1,
+        "node_last_seq": 2,
+        "node_accepted": 5,
+        "acked": [
+          "i-1",
+          "i-2"
+        ],
+        "outbox": [
+          {
+            "intent_id": "i-3",
+            "user_id": "user-2",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-4",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-5",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "heartbeat_misses": 20,
+        "snapshot": {
+          "seq": 2,
+          "epoch": 1,
+          "hash": "sha256:a2afd78ec5e6e739bc1f4086ccd44f0aab6156a1d8a331b9b75d3dc2333d755b",
+          "state_hash": "sha256:12cce4202e79142b0bc1fbcf9f05b7a289d3fd05fc65568af1b24141e60df199"
+        }
+      },
+      "expected": {
+        "code": "SESSION_EPOCH_CHANGED",
+        "via": "snapshot",
+        "applied": 1,
+        "hub_events": 5,
+        "replayed": 3,
+        "dedupe_hits": 1,
+        "outbox_rejected": 0,
+        "outbox_left": 0,
+        "cleared": 3,
+        "lost": 0,
+        "state_match": true,
+        "heartbeats": 20,
+        "deadline_allowed": true,
+        "preview_discarded": true,
+        "epoch_changed": true,
+        "audit": [
+          "session/degraded",
+          "session/disconnected",
+          "session/epoch_changed",
+          "session/resumed"
+        ]
+      },
+      "source": "《权威方案》§8.4 失败处理与审计、§13.1 单写者与追赶、§13.2 离线重放"
+    },
+    {
+      "id": "rc-04",
+      "scenario": "缺口 5 条超出窗口 3：强制快照（SESSION_SEQ_GAP），重放仍零丢",
+      "op": "drill",
+      "input": {
+        "scene_ref": "cl-fixture",
+        "offline_seconds": 300,
+        "window": 3,
+        "hub_epoch": 1,
+        "hub_events": [
+          {
+            "intent_id": "i-1",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-2",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-3",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-4",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-5",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-6",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          }
+        ],
+        "node_epoch": 1,
+        "node_last_seq": 1,
+        "node_accepted": 3,
+        "acked": [
+          "i-1",
+          "i-2"
+        ],
+        "outbox": [
+          {
+            "intent_id": "i-7",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "heartbeat_misses": 20,
+        "snapshot": {
+          "seq": 6,
+          "epoch": 1,
+          "hash": "sha256:b0f05f43ad011ced5b17d44bd8e670c718aae9f5b2f61e1563d2bb122ca86cad",
+          "state_hash": "sha256:118d2ccebfe5ed2ff455e77f7f10b4a1a8a010bf8fdfd67cacd6bb74fc19a830"
+        }
+      },
+      "expected": {
+        "code": "SESSION_SEQ_GAP",
+        "via": "snapshot",
+        "applied": 0,
+        "hub_events": 7,
+        "replayed": 1,
+        "dedupe_hits": 0,
+        "outbox_rejected": 0,
+        "outbox_left": 0,
+        "cleared": 1,
+        "lost": 0,
+        "state_match": true,
+        "heartbeats": 20,
+        "deadline_allowed": true,
+        "preview_discarded": false,
+        "epoch_changed": false,
+        "audit": [
+          "session/degraded",
+          "session/disconnected",
+          "session/resumed"
+        ]
+      },
+      "source": "《权威方案》§8.4 失败处理与审计、§13.1 单写者与追赶、§13.2 离线重放"
+    },
+    {
+      "id": "rc-05",
+      "scenario": "重放后 ack 再次丢失：队列不清理，等下次重放（幂等）",
+      "op": "drill",
+      "input": {
+        "scene_ref": "cl-fixture",
+        "offline_seconds": 300,
+        "hub_epoch": 1,
+        "hub_events": [
+          {
+            "intent_id": "i-1",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-2",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-3",
+            "type": "intent/echo",
+            "user_id": "user-2"
+          }
+        ],
+        "node_epoch": 1,
+        "node_last_seq": 2,
+        "node_accepted": 5,
+        "acked": [
+          "i-1",
+          "i-2"
+        ],
+        "outbox": [
+          {
+            "intent_id": "i-3",
+            "user_id": "user-2",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-4",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-5",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "heartbeat_misses": 20,
+        "acks_lost": true
+      },
+      "expected": {
+        "code": "OK",
+        "via": "tail",
+        "applied": 1,
+        "hub_events": 5,
+        "replayed": 3,
+        "dedupe_hits": 1,
+        "outbox_rejected": 0,
+        "outbox_left": 3,
+        "cleared": 0,
+        "lost": 0,
+        "state_match": true,
+        "heartbeats": 20,
+        "deadline_allowed": true,
+        "preview_discarded": false,
+        "epoch_changed": false,
+        "audit": [
+          "session/degraded",
+          "session/disconnected",
+          "session/resumed"
+        ]
+      },
+      "source": "《权威方案》§8.4 失败处理与审计、§13.1 单写者与追赶、§13.2 离线重放"
+    },
+    {
+      "id": "rc-06",
+      "scenario": "断线期间队列只有 2 个位置却塞了 3 条：第 3 条被拒（SESSION_OUTBOX_FULL），已排队的不淘汰",
+      "op": "drill",
+      "input": {
+        "scene_ref": "cl-fixture",
+        "offline_seconds": 300,
+        "capacity": 2,
+        "hub_epoch": 1,
+        "hub_events": [
+          {
+            "intent_id": "i-1",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-2",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-3",
+            "type": "intent/echo",
+            "user_id": "user-2"
+          }
+        ],
+        "node_epoch": 1,
+        "node_last_seq": 2,
+        "node_accepted": 4,
+        "acked": [
+          "i-1",
+          "i-2"
+        ],
+        "outbox": [
+          {
+            "intent_id": "i-3",
+            "user_id": "user-2",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-4",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-5",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "heartbeat_misses": 20
+      },
+      "expected": {
+        "code": "SESSION_OUTBOX_FULL",
+        "via": "tail",
+        "applied": 1,
+        "hub_events": 4,
+        "replayed": 2,
+        "dedupe_hits": 1,
+        "outbox_rejected": 1,
+        "outbox_left": 0,
+        "cleared": 2,
+        "lost": 0,
+        "state_match": true,
+        "heartbeats": 20,
+        "deadline_allowed": true,
+        "preview_discarded": false,
+        "epoch_changed": false,
+        "audit": [
+          "session/degraded",
+          "session/disconnected",
+          "session/resumed"
+        ]
+      },
+      "source": "《权威方案》§8.4 失败处理与审计、§13.1 单写者与追赶、§13.2 离线重放"
+    },
+    {
+      "id": "rc-07",
+      "scenario": "静默丢一条（既未 ack 也不在队列）：零丢核算必须算出 lost=1",
+      "op": "drill",
+      "input": {
+        "scene_ref": "cl-fixture",
+        "offline_seconds": 300,
+        "hub_epoch": 1,
+        "hub_events": [
+          {
+            "intent_id": "i-1",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-2",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-3",
+            "type": "intent/echo",
+            "user_id": "user-2"
+          }
+        ],
+        "node_epoch": 1,
+        "node_last_seq": 2,
+        "node_accepted": 6,
+        "acked": [
+          "i-1",
+          "i-2"
+        ],
+        "dropped": [
+          "i-6"
+        ],
+        "outbox": [
+          {
+            "intent_id": "i-3",
+            "user_id": "user-2",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-4",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-5",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "heartbeat_misses": 20
+      },
+      "expected": {
+        "code": "OK",
+        "via": "tail",
+        "applied": 1,
+        "hub_events": 5,
+        "replayed": 3,
+        "dedupe_hits": 1,
+        "outbox_rejected": 0,
+        "outbox_left": 0,
+        "cleared": 3,
+        "lost": 1,
+        "state_match": true,
+        "heartbeats": 20,
+        "deadline_allowed": true,
+        "preview_discarded": false,
+        "epoch_changed": false,
+        "audit": [
+          "session/degraded",
+          "session/disconnected",
+          "session/resumed"
+        ]
+      },
+      "source": "《权威方案》§8.4 失败处理与审计、§13.1 单写者与追赶、§13.2 离线重放"
+    },
+    {
+      "id": "rc-08",
+      "scenario": "时钟漂移 301s：禁发 deadline 请求并落 session/clock_skew",
+      "op": "drill",
+      "input": {
+        "scene_ref": "cl-fixture",
+        "offline_seconds": 300,
+        "hub_epoch": 1,
+        "hub_events": [
+          {
+            "intent_id": "i-1",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-2",
+            "type": "intent/echo",
+            "user_id": "user-1"
+          },
+          {
+            "intent_id": "i-3",
+            "type": "intent/echo",
+            "user_id": "user-2"
+          }
+        ],
+        "node_epoch": 1,
+        "node_last_seq": 2,
+        "node_accepted": 5,
+        "acked": [
+          "i-1",
+          "i-2"
+        ],
+        "outbox": [
+          {
+            "intent_id": "i-3",
+            "user_id": "user-2",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-4",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-5",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "heartbeat_misses": 20,
+        "clock_skew_ms": 301000
+      },
+      "expected": {
+        "code": "OK",
+        "via": "tail",
+        "applied": 1,
+        "hub_events": 5,
+        "replayed": 3,
+        "dedupe_hits": 1,
+        "outbox_rejected": 0,
+        "outbox_left": 0,
+        "cleared": 3,
+        "lost": 0,
+        "state_match": true,
+        "heartbeats": 20,
+        "deadline_allowed": false,
+        "preview_discarded": false,
+        "epoch_changed": false,
+        "audit": [
+          "session/degraded",
+          "session/disconnected",
+          "session/clock_skew",
+          "session/resumed"
+        ]
+      },
+      "source": "《权威方案》§8.4 失败处理与审计、§13.1 单写者与追赶、§13.2 离线重放"
+    }
+  ]
+}

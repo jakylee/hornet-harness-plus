@@ -1,0 +1,402 @@
+{
+  "batch": "scene/runtime-guard",
+  "group": "scene",
+  "generator": "tools/gen_catalog",
+  "note": "运行期禁改向量：patch/热替换/未锁定装载/兼容升级一律 CONFIG_FORBIDDEN；contract/update 只改 visible_caps（需 Node 回签），closure_unchanged 恒为 true。期望为声明，A/B 两侧独立判定。",
+  "cases": [
+    {
+      "id": "rg-01",
+      "scenario": "合法 update 只新增可见能力：需回签",
+      "input": {
+        "fields": {
+          "policy_ref": "scene:minimal-echo@v1",
+          "visible_caps": {
+            "add": [
+              "cap.c"
+            ],
+            "remove": []
+          }
+        },
+        "op": "update"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "OK",
+        "visible_caps": [
+          "cap.a",
+          "cap.b",
+          "cap.c"
+        ],
+        "requires_ack": true,
+        "closure_unchanged": true
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-02",
+      "scenario": "合法 update 只移除可见能力：立即生效、无需回签",
+      "input": {
+        "fields": {
+          "policy_ref": "scene:minimal-echo@v1",
+          "visible_caps": {
+            "add": [],
+            "remove": [
+              "cap.a"
+            ]
+          }
+        },
+        "op": "update"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "OK",
+        "visible_caps": [
+          "cap.b"
+        ],
+        "requires_ack": false,
+        "closure_unchanged": true
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-03",
+      "scenario": "add 与 remove 同时存在：先删后加",
+      "input": {
+        "fields": {
+          "policy_ref": "scene:minimal-echo@v1",
+          "visible_caps": {
+            "add": [
+              "cap.c"
+            ],
+            "remove": [
+              "cap.b"
+            ]
+          }
+        },
+        "op": "update"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "OK",
+        "visible_caps": [
+          "cap.a",
+          "cap.c"
+        ],
+        "requires_ack": true,
+        "closure_unchanged": true
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-04",
+      "scenario": "缺 policy_ref：载荷形状不合法（fail-closed）",
+      "input": {
+        "fields": {
+          "policy_ref": "",
+          "visible_caps": {
+            "add": [
+              "cap.c"
+            ],
+            "remove": []
+          }
+        },
+        "op": "update"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "requires_ack": false,
+        "closure_unchanged": true,
+        "parties": [
+          "policy_ref"
+        ]
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-05",
+      "scenario": "试图改 composition_root：CONFIG_FORBIDDEN",
+      "input": {
+        "fields": {
+          "composition_root": "changed",
+          "policy_ref": "scene:v1",
+          "visible_caps": {
+            "add": [],
+            "remove": []
+          }
+        },
+        "op": "update"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "requires_ack": false,
+        "closure_unchanged": true,
+        "parties": [
+          "composition_root"
+        ]
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-06",
+      "scenario": "试图改闭包字段 closure_lock：CONFIG_FORBIDDEN",
+      "input": {
+        "fields": {
+          "closure_lock": "changed",
+          "policy_ref": "scene:v1",
+          "visible_caps": {
+            "add": [],
+            "remove": []
+          }
+        },
+        "op": "update"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "requires_ack": false,
+        "closure_unchanged": true,
+        "parties": [
+          "closure_lock"
+        ]
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-07",
+      "scenario": "试图改闭包字段 blocks：CONFIG_FORBIDDEN",
+      "input": {
+        "fields": {
+          "blocks": "changed",
+          "policy_ref": "scene:v1",
+          "visible_caps": {
+            "add": [],
+            "remove": []
+          }
+        },
+        "op": "update"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "requires_ack": false,
+        "closure_unchanged": true,
+        "parties": [
+          "blocks"
+        ]
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-08",
+      "scenario": "试图改闭包字段 bindings：CONFIG_FORBIDDEN",
+      "input": {
+        "fields": {
+          "bindings": "changed",
+          "policy_ref": "scene:v1",
+          "visible_caps": {
+            "add": [],
+            "remove": []
+          }
+        },
+        "op": "update"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "requires_ack": false,
+        "closure_unchanged": true,
+        "parties": [
+          "bindings"
+        ]
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-09",
+      "scenario": "试图改闭包字段 digest_cache：CONFIG_FORBIDDEN",
+      "input": {
+        "fields": {
+          "digest_cache": "changed",
+          "policy_ref": "scene:v1",
+          "visible_caps": {
+            "add": [],
+            "remove": []
+          }
+        },
+        "op": "update"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "requires_ack": false,
+        "closure_unchanged": true,
+        "parties": [
+          "digest_cache"
+        ]
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-10",
+      "scenario": "visible_caps 内夹带闭包字段：CONFIG_FORBIDDEN",
+      "input": {
+        "fields": {
+          "policy_ref": "scene:v1",
+          "visible_caps": {
+            "add": [],
+            "composition_root": "changed",
+            "remove": []
+          }
+        },
+        "op": "update"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "requires_ack": false,
+        "closure_unchanged": true,
+        "parties": [
+          "visible_caps.composition_root"
+        ]
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-11",
+      "scenario": "运行期 patch 一律拒绝",
+      "input": {
+        "fields": {},
+        "op": "patch"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "requires_ack": false,
+        "closure_unchanged": true,
+        "parties": [
+          "patch"
+        ]
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-12",
+      "scenario": "运行期 hotswap 一律拒绝",
+      "input": {
+        "fields": {},
+        "op": "hotswap"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "requires_ack": false,
+        "closure_unchanged": true,
+        "parties": [
+          "hotswap"
+        ]
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-13",
+      "scenario": "运行期 load_unlocked 一律拒绝",
+      "input": {
+        "fields": {},
+        "op": "load_unlocked"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "requires_ack": false,
+        "closure_unchanged": true,
+        "parties": [
+          "load_unlocked"
+        ]
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-14",
+      "scenario": "运行期 compatible_upgrade 一律拒绝",
+      "input": {
+        "fields": {},
+        "op": "compatible_upgrade"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "requires_ack": false,
+        "closure_unchanged": true,
+        "parties": [
+          "compatible_upgrade"
+        ]
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    },
+    {
+      "id": "rg-15",
+      "scenario": "未知 op 按 fail-closed 拒绝",
+      "input": {
+        "fields": {},
+        "op": "reload_plugin"
+      },
+      "current": [
+        "cap.a",
+        "cap.b"
+      ],
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "requires_ack": false,
+        "closure_unchanged": true,
+        "parties": [
+          "reload_plugin"
+        ]
+      },
+      "source": "《权威方案》§2.7（可插拔≠运行时热替换）、§7.5（contract/update 回签）、§19.4；decisions.md#D-051"
+    }
+  ]
+}

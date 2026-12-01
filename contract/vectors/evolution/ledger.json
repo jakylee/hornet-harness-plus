@@ -1,0 +1,1287 @@
+{
+  "batch": "evolution/ledger",
+  "group": "evolution",
+  "generator": "tools/gen_catalog",
+  "note": "§17.3 ⑤上线与 §17.4 沙箱证据字段逐条落成用例：世代化只增不覆盖（lg-01…lg-07）、三级验证与沙箱证据随代入账（lg-08…lg-11）、进化器不得自装（lg-12）、阈值预先声明且不可放宽（lg-13/lg-14）、阈值判定三态（lg-15…lg-18）、自动回滚与原子路径（lg-19…lg-22）、保留窗口（lg-23）。期望不含任何摘要字面量与阈值复述。",
+  "decisions": [
+    "promote",
+    "rollback"
+  ],
+  "events": [
+    "closure/switch"
+  ],
+  "cases": [
+    {
+      "id": "lg-01",
+      "op": "install",
+      "scenario": "创世代：阈值已声明、世代号 1 且 parent 0，安装成功并记一条 closure/switch",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ]
+      },
+      "expected": {
+        "active": 1,
+        "events": 1,
+        "generations": 1,
+        "complete": true
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-02",
+      "op": "install",
+      "scenario": "线性追加：第二代 parent=1 安装成功，事件累加",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          },
+          {
+            "generation": 2,
+            "parent": 1,
+            "proposal_id": "pp-1",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1002,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ]
+      },
+      "expected": {
+        "active": 2,
+        "events": 2,
+        "complete": true
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-03",
+      "op": "install",
+      "scenario": "阈值未声明即安装即拒（阈值必须预先声明且可执行）",
+      "input": {
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_ROLLBACK_NOT_PREDECLARED",
+        "active": 0
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-04",
+      "op": "install",
+      "scenario": "跳号即拒：第 3 代无法接在第 1 代之后",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          },
+          {
+            "generation": 3,
+            "parent": 2,
+            "proposal_id": "pp-1",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1003,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_GENERATION_GAP"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-05",
+      "op": "install",
+      "scenario": "父代不符即拒：第 2 代 parent=0",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          },
+          {
+            "generation": 2,
+            "parent": 0,
+            "proposal_id": "pp-1",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1002,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_GENERATION_PARENT_UNKNOWN"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-06",
+      "op": "install",
+      "scenario": "同号同内容幂等：重复安装不重复记事件",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ],
+        "duplicate": {
+          "generation": 1,
+          "parent": 0,
+          "proposal_id": "genesis",
+          "verdict": "pass",
+          "canary": {
+            "n": 200,
+            "metric_delta": -0.03,
+            "ci": 0.95
+          },
+          "kpi": {
+            "p95_latency_regress_pct": 0,
+            "unit_cost_increase_pct": 0,
+            "redline_events": 0
+          },
+          "decision": "promote",
+          "actor": "owner",
+          "ts": 1001,
+          "closure_id": "closure:main",
+          "sandbox_digest": "sandbox:iso",
+          "repro_ticket": "replay:iso-1",
+          "candidate_digests": [
+            "cand-1"
+          ],
+          "hermetic_verdict": true
+        }
+      },
+      "expected": {
+        "active": 1,
+        "events": 1
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-07",
+      "op": "install",
+      "scenario": "同号不同内容冲突：账本只增不覆盖",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ],
+        "duplicate": {
+          "generation": 1,
+          "parent": 0,
+          "proposal_id": "genesis-other",
+          "verdict": "pass",
+          "canary": {
+            "n": 200,
+            "metric_delta": -0.03,
+            "ci": 0.95
+          },
+          "kpi": {
+            "p95_latency_regress_pct": 0,
+            "unit_cost_increase_pct": 0,
+            "redline_events": 0
+          },
+          "decision": "promote",
+          "actor": "owner",
+          "ts": 1001,
+          "closure_id": "closure:main",
+          "sandbox_digest": "sandbox:iso",
+          "repro_ticket": "replay:iso-1",
+          "candidate_digests": [
+            "cand-1"
+          ],
+          "hermetic_verdict": true
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_GENERATION_CONFLICT"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-08",
+      "op": "install",
+      "scenario": "三级验证未过即拒：verdict 非 pass",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "fail",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_LEDGER_UNVERIFIED"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-09",
+      "op": "install",
+      "scenario": "沙箱证据缺一即拒：无 sandbox_digest",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_LEDGER_SANDBOX_EVIDENCE_MISSING"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-10",
+      "op": "install",
+      "scenario": "hermetic 未证明即拒：hermetic_verdict=false",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": false
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_LEDGER_SANDBOX_EVIDENCE_MISSING"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-11",
+      "op": "install",
+      "scenario": "灰度不显著即拒：canary.ci ≤ 0",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_LEDGER_CANARY_NOT_SIGNIFICANT"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-12",
+      "op": "install",
+      "scenario": "进化器不得自装：actor=evolver@v1 即 EVOLUTION_FORBIDDEN",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "evolver@v1",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_SELF_INSTALL_FORBIDDEN"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-13",
+      "op": "install",
+      "scenario": "红线阈值不可放宽：max_redline_events=1 即拒",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 1,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_REDLINE_THRESHOLD_RELAXED"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-14",
+      "op": "thresholds-change",
+      "scenario": "阈值预先声明后不可改（事后划线即拒）",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "declare": {
+          "p95_regress_pct": 9,
+          "cost_increase_pct": 20,
+          "max_redline_events": 0,
+          "retention": 3
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_ROLLBACK_THRESHOLDS_LOCKED"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-15",
+      "op": "evaluate",
+      "scenario": "阈内观测判 promote",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "kpi": {
+          "p95_latency_regress_pct": 1,
+          "unit_cost_increase_pct": 2,
+          "redline_events": 0
+        }
+      },
+      "expected": {
+        "decision": "promote",
+        "reasons": 0
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-16",
+      "op": "evaluate",
+      "scenario": "p95 退化越线判 rollback 并给原因",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "kpi": {
+          "p95_latency_regress_pct": 6,
+          "unit_cost_increase_pct": 0,
+          "redline_events": 0
+        }
+      },
+      "expected": {
+        "decision": "rollback",
+        "reasons": 1
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-17",
+      "op": "evaluate",
+      "scenario": "单位成本越线判 rollback",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "kpi": {
+          "p95_latency_regress_pct": 0,
+          "unit_cost_increase_pct": 11,
+          "redline_events": 0
+        }
+      },
+      "expected": {
+        "decision": "rollback",
+        "reasons": 1
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-18",
+      "op": "evaluate",
+      "scenario": "红线事件零容忍：任一条即 rollback",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "kpi": {
+          "p95_latency_regress_pct": 0,
+          "unit_cost_increase_pct": 0,
+          "redline_events": 1
+        }
+      },
+      "expected": {
+        "decision": "rollback",
+        "reasons": 1
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-19",
+      "op": "auto-rollback",
+      "scenario": "越线自动回滚到父代：active 回到 1，事件累加",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          },
+          {
+            "generation": 2,
+            "parent": 1,
+            "proposal_id": "pp-1",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1002,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ],
+        "kpi": {
+          "p95_latency_regress_pct": 0,
+          "unit_cost_increase_pct": 0,
+          "redline_events": 1
+        }
+      },
+      "expected": {
+        "active": 1,
+        "events": 3,
+        "decision": "rollback"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-20",
+      "op": "auto-rollback",
+      "scenario": "阈内观测不回滚（active 保持 2）",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          },
+          {
+            "generation": 2,
+            "parent": 1,
+            "proposal_id": "pp-1",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1002,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ],
+        "kpi": {
+          "p95_latency_regress_pct": 1,
+          "unit_cost_increase_pct": 0,
+          "redline_events": 0
+        }
+      },
+      "expected": {
+        "active": 2,
+        "events": 2,
+        "decision": "promote"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-21",
+      "op": "rollback",
+      "scenario": "回滚目标不存在即拒（不得凭空造代）",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          },
+          {
+            "generation": 2,
+            "parent": 1,
+            "proposal_id": "pp-1",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1002,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ],
+        "rollback_to": 9,
+        "rollback_actor": "owner"
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_ROLLBACK_TARGET_INVALID",
+        "active": 2
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-22",
+      "op": "rollback",
+      "scenario": "回滚与安装同一条路径：只记 closure/switch 不新增世代",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 3
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          },
+          {
+            "generation": 2,
+            "parent": 1,
+            "proposal_id": "pp-1",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1002,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ],
+        "rollback_to": 1,
+        "rollback_actor": "owner"
+      },
+      "expected": {
+        "active": 1,
+        "events": 3,
+        "generations": 2
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "lg-23",
+      "op": "retention",
+      "scenario": "保留窗口覆盖最近 N 代：四代齐备时成立",
+      "input": {
+        "thresholds": {
+          "p95_regress_pct": 5,
+          "cost_increase_pct": 10,
+          "max_redline_events": 0,
+          "retention": 2
+        },
+        "generations": [
+          {
+            "generation": 1,
+            "parent": 0,
+            "proposal_id": "genesis",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1001,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          },
+          {
+            "generation": 2,
+            "parent": 1,
+            "proposal_id": "pp-1",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1002,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          },
+          {
+            "generation": 3,
+            "parent": 2,
+            "proposal_id": "pp-2",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1003,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          },
+          {
+            "generation": 4,
+            "parent": 3,
+            "proposal_id": "pp-3",
+            "verdict": "pass",
+            "canary": {
+              "n": 200,
+              "metric_delta": -0.03,
+              "ci": 0.95
+            },
+            "kpi": {
+              "p95_latency_regress_pct": 0,
+              "unit_cost_increase_pct": 0,
+              "redline_events": 0
+            },
+            "decision": "promote",
+            "actor": "owner",
+            "ts": 1004,
+            "closure_id": "closure:main",
+            "sandbox_digest": "sandbox:iso",
+            "repro_ticket": "replay:iso-1",
+            "candidate_digests": [
+              "cand-1"
+            ],
+            "hermetic_verdict": true
+          }
+        ]
+      },
+      "expected": {
+        "generations": 4,
+        "complete": true
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    }
+  ]
+}

@@ -1,0 +1,463 @@
+{
+  "batch": "handshake",
+  "group": "orchestration",
+  "generator": "tools/gen_catalog",
+  "note": "握手编排的装配断言（P1.2 剩余动作）。`startup` 断监听前拒绝与拒绝启动的错误码，`handshake` 断 `Start → OnHello → Welcome` 全链（对外码、审计 reason、写入 welcome.security.profile 的档位），`check_welcome` 断 Node 侧先验签后比档位。`expected` 是照 §6.4/§9.4 手写的声明；`welcome.sha256_hex` 是 A 侧产出的字节锚（`SHA256(JCS(welcome_full))`，含 sig），B 侧应逐字节复现。拒连用例不带 messages：拒连发生在 welcome 之前，没有可签的消息。本批次不设 conformance 面：装配的产物（welcome 字节）已由 `signature` 面覆盖（同 D-036/D-038/D-039）。",
+  "hub": {
+    "name": "hub",
+    "seed_hex": "4949494949494949494949494949494949494949494949494949494949494949",
+    "pub_hex": "772c8a442b7db06e166cfbc1ccbcbcde6f3eba76a4e98ef3ffc519502237d6ef"
+  },
+  "node": {
+    "name": "node",
+    "seed_hex": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+    "pub_hex": "6b734a8eff246fe734b38d4046c148eee5f04fe87b3a0a423955a77956de066b"
+  },
+  "cases": [
+    {
+      "id": "orc-01-listener-ok",
+      "scenario": "对外监听 standard、floor standard → 准入",
+      "op": "startup",
+      "config": {
+        "profile": "standard",
+        "floor": "standard",
+        "transport": "wss",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "orc-02-listener-minimal-external",
+      "scenario": "对外监听 minimal、无显式授权 → 拒绝启动（不是拒连）",
+      "op": "startup",
+      "config": {
+        "profile": "minimal",
+        "floor": "minimal",
+        "transport": "wss",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "reason": "minimal_on_external"
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "orc-03-listener-below-floor",
+      "scenario": "本端 standard 低于 floor strict、对外监听 → 拒绝启动",
+      "op": "startup",
+      "config": {
+        "profile": "standard",
+        "floor": "strict",
+        "transport": "wss",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "reason": "below_floor_external"
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」"
+    },
+    {
+      "id": "orc-04-listener-minimal-authorized",
+      "scenario": "同上但带显式授权 → 准入",
+      "op": "startup",
+      "config": {
+        "profile": "minimal",
+        "floor": "minimal",
+        "transport": "wss",
+        "allow_low_external": true
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "orc-05-listener-local-exempt",
+      "scenario": "本地 unix、本端 minimal、floor strict → 准入（floor 只管对外）",
+      "op": "startup",
+      "config": {
+        "profile": "minimal",
+        "floor": "strict",
+        "transport": "unix",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」；§5.1 部署形态表"
+    },
+    {
+      "id": "orc-06-listener-profile-unknown",
+      "scenario": "本端配置写 `std` → CONFIG_INVALID（不是 fail-closed 到 strict）",
+      "op": "startup",
+      "config": {
+        "profile": "std",
+        "floor": "standard",
+        "transport": "wss",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "reason": "unknown_profile"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "orc-07-listener-transport-unknown",
+      "scenario": "监听面未知（`tcp`）→ 无法判定是否对外 → 拒绝启动",
+      "op": "startup",
+      "config": {
+        "profile": "standard",
+        "floor": "standard",
+        "transport": "tcp",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "reason": "unknown_transport"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "orc-08-negotiated-standard",
+      "scenario": "两端 standard、对外监听：协商 standard 并写入 welcome",
+      "op": "handshake",
+      "node_profile": "standard",
+      "config": {
+        "profile": "standard",
+        "floor": "standard",
+        "transport": "wss",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "OK",
+        "welcome_profile": "standard",
+        "floor_applied": true
+      },
+      "welcome": {
+        "sha256_hex": "2284134b42a94d2f5df55149b231428ae0ea5b296451951d72ae6973bbb55da6",
+        "messages": {
+          "auth": {
+            "pairing_code": "12345678",
+            "sig": "xuOkxBxrcX+2zIpdfQXPdQo3lnlyQwbmVW34sBUzMQSgaivSm2EZdyDgg/+wRukWvVAtxsAVTu9iD/wQl+iUCg=="
+          },
+          "challenge": {
+            "chosen": {
+              "aead": "aes256gcm"
+            },
+            "composition_root": "root-orch",
+            "epoch": 1,
+            "hub_pub": "772c8a442b7db06e166cfbc1ccbcbcde6f3eba76a4e98ef3ffc519502237d6ef",
+            "hub_sig": "BMzrpE0BDOX267Q7ljI9I+jn4BvHZaTjXgV2CNGtK3ixx0Hyr38EMAtCJFbRwrd2+SooMqACIEzvQlgCwwLBCQ==",
+            "need": "pair",
+            "nonce_s": "nonce-s-orc-08-negotiated-standard",
+            "session_id": "sess-orc-08-negotiated-standard"
+          },
+          "hello": {
+            "composition_root": "root-orch",
+            "node_pub": "6b734a8eff246fe734b38d4046c148eee5f04fe87b3a0a423955a77956de066b",
+            "nonce_c": "nonce-c-orc-08-negotiated-standard",
+            "security_profile": "standard"
+          }
+        }
+      },
+      "source": "《权威方案》§6.2 hello 字段与 welcome 字段集；《权威方案》§6.4 关键规则「安全 floor」"
+    },
+    {
+      "id": "orc-09-node-minimal-refused",
+      "scenario": "Node minimal 低于 floor standard、对外监听 → 对外只回 AUTH_FAILED，审计记 below_floor_external",
+      "op": "handshake",
+      "node_profile": "minimal",
+      "config": {
+        "profile": "standard",
+        "floor": "standard",
+        "transport": "wss",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "reason": "below_floor_external"
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」；§6.4 失败语义"
+    },
+    {
+      "id": "orc-10-negotiated-minimal-authorized",
+      "scenario": "Hub strict、Node minimal、带显式授权：协商 minimal 并写入 welcome",
+      "op": "handshake",
+      "node_profile": "minimal",
+      "config": {
+        "profile": "strict",
+        "floor": "minimal",
+        "transport": "wss",
+        "allow_low_external": true
+      },
+      "expected": {
+        "code": "OK",
+        "welcome_profile": "minimal",
+        "floor_applied": true
+      },
+      "welcome": {
+        "sha256_hex": "2a9161224265ca09d7d9cf3646ee3737f71d8275947b69d5a432ee10d9afd3f4",
+        "messages": {
+          "auth": {
+            "pairing_code": "12345678",
+            "sig": "80Z35DidjclGADEsu6+kco5LKJYfkkhY6Agabvg2f5mrERupV40OuJ0UIE3OemyQSNrKuuJ67sDhLl8D9WWACQ=="
+          },
+          "challenge": {
+            "chosen": {
+              "aead": "aes256gcm"
+            },
+            "composition_root": "root-orch",
+            "epoch": 1,
+            "hub_pub": "772c8a442b7db06e166cfbc1ccbcbcde6f3eba76a4e98ef3ffc519502237d6ef",
+            "hub_sig": "HAtqYLmotWPKtG5fqudKkbOlX1/Zc08wNA9xYlUkWzLXiSKxnjJPOEKB3gep5wVBNLUI5pn2vyo400sql6FBBQ==",
+            "need": "pair",
+            "nonce_s": "nonce-s-orc-10-negotiated-minimal-authorized",
+            "session_id": "sess-orc-10-negotiated-minimal-authorized"
+          },
+          "hello": {
+            "composition_root": "root-orch",
+            "node_pub": "6b734a8eff246fe734b38d4046c148eee5f04fe87b3a0a423955a77956de066b",
+            "nonce_c": "nonce-c-orc-10-negotiated-minimal-authorized",
+            "security_profile": "minimal"
+          }
+        }
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束；《权威方案》§6.4 关键规则「安全 floor」"
+    },
+    {
+      "id": "orc-11-local-floor-not-applied",
+      "scenario": "本地 unix、floor strict：协商 standard，floor_applied=false",
+      "op": "handshake",
+      "node_profile": "standard",
+      "config": {
+        "profile": "standard",
+        "floor": "strict",
+        "transport": "unix",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "OK",
+        "welcome_profile": "standard",
+        "floor_applied": false
+      },
+      "welcome": {
+        "sha256_hex": "e3c17cac3a964fd8b19f8bfe35660ff81c14b31b9cb7cd9a6fa719479438e774",
+        "messages": {
+          "auth": {
+            "pairing_code": "12345678",
+            "sig": "USWI16DE/FyPQIjB7dilcXp+viGPMXAvMDUTDTLsXT/iGRYkfkUdA036mtz930n74IUcrhKIGR0fORwPTl2uCw=="
+          },
+          "challenge": {
+            "chosen": {
+              "aead": "aes256gcm"
+            },
+            "composition_root": "root-orch",
+            "epoch": 1,
+            "hub_pub": "772c8a442b7db06e166cfbc1ccbcbcde6f3eba76a4e98ef3ffc519502237d6ef",
+            "hub_sig": "e1cSN501HT8noN/R+ELVhS4zq0HrnkCO89KnNXl41guzL6D8NKBrYtA1saGBbuiQo6Rngv6LzJIoMTCKl5FnAQ==",
+            "need": "pair",
+            "nonce_s": "nonce-s-orc-11-local-floor-not-applied",
+            "session_id": "sess-orc-11-local-floor-not-applied"
+          },
+          "hello": {
+            "composition_root": "root-orch",
+            "node_pub": "6b734a8eff246fe734b38d4046c148eee5f04fe87b3a0a423955a77956de066b",
+            "nonce_c": "nonce-c-orc-11-local-floor-not-applied",
+            "security_profile": "standard"
+          }
+        }
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」；§5.1 部署形态表"
+    },
+    {
+      "id": "orc-12-node-profile-unknown",
+      "scenario": "Node 写 `std` → 拒连（不得当 strict 放行）",
+      "op": "handshake",
+      "node_profile": "std",
+      "config": {
+        "profile": "standard",
+        "floor": "standard",
+        "transport": "wss",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "reason": "unknown_profile"
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束；§9.4 的 fail-closed 仅适用本端配置"
+    },
+    {
+      "id": "orc-13-negotiated-below-floor",
+      "scenario": "Hub strict 合规、Node minimal：min 落到 minimal 低于 floor standard → 拒连（min 可以把合规的本端拉到 floor 以下）",
+      "op": "handshake",
+      "node_profile": "minimal",
+      "config": {
+        "profile": "strict",
+        "floor": "standard",
+        "transport": "wss",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "reason": "below_floor_external"
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」"
+    },
+    {
+      "id": "orc-14-node-profile-missing",
+      "scenario": "hello 缺 security_profile → 拒连（§6.2 该字段必带）",
+      "op": "handshake",
+      "config": {
+        "profile": "standard",
+        "floor": "standard",
+        "transport": "wss",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "reason": "unknown_profile"
+      },
+      "source": "《权威方案》§6.2 hello 字段与 welcome 字段集"
+    },
+    {
+      "id": "orc-15-granted-equal",
+      "scenario": "Hub 授予等于 Node 声明 → 通过",
+      "op": "check_welcome",
+      "node_profile": "standard",
+      "granted": "standard",
+      "config": {
+        "profile": "standard",
+        "floor": "standard",
+        "transport": "wss",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "welcome": {
+        "sha256_hex": "1dc8c0d6db2497aa827d9310626c6973b50ff85e56a5dfe8dea2ebfeeff51b3a",
+        "messages": {
+          "auth": {
+            "pairing_code": "12345678",
+            "sig": "dftvpX+JQqfPs/xJ4vtu6WOqhVw1PzkdqfkQb50NgyT4BwtxLqc7yzGJOuLblBLARersDOs4aP1cARAaye64AA=="
+          },
+          "challenge": {
+            "chosen": {
+              "aead": "aes256gcm"
+            },
+            "composition_root": "root-orch",
+            "epoch": 1,
+            "hub_pub": "772c8a442b7db06e166cfbc1ccbcbcde6f3eba76a4e98ef3ffc519502237d6ef",
+            "hub_sig": "bzVANRMh3a7cqcB/QycwBeTN1EI4WcibBE85pivBJ9ICd/2l9/3TQLoHK6lagGle70spuYqYl1VGyUORvWI0Cw==",
+            "need": "pair",
+            "nonce_s": "nonce-s-orc-15-granted-equal",
+            "session_id": "sess-orc-15-granted-equal"
+          },
+          "hello": {
+            "composition_root": "root-orch",
+            "node_pub": "6b734a8eff246fe734b38d4046c148eee5f04fe87b3a0a423955a77956de066b",
+            "nonce_c": "nonce-c-orc-15-granted-equal",
+            "security_profile": "standard"
+          }
+        }
+      },
+      "source": "《权威方案》§6.2 hello 字段与 welcome 字段集"
+    },
+    {
+      "id": "orc-16-granted-below-declared",
+      "scenario": "声明 strict、授予 standard → 拒连（否则 min(rank) 只是单侧约束）",
+      "op": "check_welcome",
+      "node_profile": "strict",
+      "granted": "standard",
+      "config": {
+        "profile": "standard",
+        "floor": "standard",
+        "transport": "wss",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "granted_below_declared"
+      },
+      "welcome": {
+        "sha256_hex": "713bc3a9e3bdcbbe00151a4d2ce1a9e910d012fcee0f4dce66795e39c9537085",
+        "messages": {
+          "auth": {
+            "pairing_code": "12345678",
+            "sig": "HWl/5AdTivEiycY98iJlP88Jx/quUw9GyYI/hhIF2GkP40xbwETmOgKun+TA1olTPAetmsqWw4CVq6oSgCOiAA=="
+          },
+          "challenge": {
+            "chosen": {
+              "aead": "aes256gcm"
+            },
+            "composition_root": "root-orch",
+            "epoch": 1,
+            "hub_pub": "772c8a442b7db06e166cfbc1ccbcbcde6f3eba76a4e98ef3ffc519502237d6ef",
+            "hub_sig": "pkbZqaYHjxEGRDWgJ3VTZhQT6yOhEay1MuXV8U/YQFdE3rwms+ydbl5697ZsC3YrBJul++stgT4yszhlZpTJDQ==",
+            "need": "pair",
+            "nonce_s": "nonce-s-orc-16-granted-below-declared",
+            "session_id": "sess-orc-16-granted-below-declared"
+          },
+          "hello": {
+            "composition_root": "root-orch",
+            "node_pub": "6b734a8eff246fe734b38d4046c148eee5f04fe87b3a0a423955a77956de066b",
+            "nonce_c": "nonce-c-orc-16-granted-below-declared",
+            "security_profile": "strict"
+          }
+        }
+      },
+      "source": "《权威方案》§6.4 抗降级（派生规则，见 decisions.md#D-038）"
+    },
+    {
+      "id": "orc-17-granted-unknown",
+      "scenario": "Hub 授予 `std` → 拒连（未知档位不得当 strict）",
+      "op": "check_welcome",
+      "node_profile": "standard",
+      "granted": "std",
+      "config": {
+        "profile": "standard",
+        "floor": "standard",
+        "transport": "wss",
+        "allow_low_external": false
+      },
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "unknown_profile"
+      },
+      "welcome": {
+        "sha256_hex": "500b257a6636a861daf85e1d2d1329b12b6827d4b24063f3effb85d771bfc643",
+        "messages": {
+          "auth": {
+            "pairing_code": "12345678",
+            "sig": "hJi36Q9uGocmOFmHP4meL/YHGw4PyTWw+W17Y0IUoY8ayey3zyigR75MCLjwS5zrRryWNqG+Ii9GcIMqirSKCw=="
+          },
+          "challenge": {
+            "chosen": {
+              "aead": "aes256gcm"
+            },
+            "composition_root": "root-orch",
+            "epoch": 1,
+            "hub_pub": "772c8a442b7db06e166cfbc1ccbcbcde6f3eba76a4e98ef3ffc519502237d6ef",
+            "hub_sig": "S+w4bXa1IWOn/FuwNd0ldHxGmlgLUdMMeXpzTHZh8tTubPdR49OT+tCY03m6mbUBGfILlToHzGPkPHcxBa+PDA==",
+            "need": "pair",
+            "nonce_s": "nonce-s-orc-17-granted-unknown",
+            "session_id": "sess-orc-17-granted-unknown"
+          },
+          "hello": {
+            "composition_root": "root-orch",
+            "node_pub": "6b734a8eff246fe734b38d4046c148eee5f04fe87b3a0a423955a77956de066b",
+            "nonce_c": "nonce-c-orc-17-granted-unknown",
+            "security_profile": "standard"
+          }
+        }
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    }
+  ]
+}

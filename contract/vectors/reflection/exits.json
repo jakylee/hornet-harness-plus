@@ -1,0 +1,684 @@
+{
+  "batch": "reflection/exits",
+  "group": "reflection",
+  "generator": "tools/gen_catalog",
+  "note": "§17.2 五条验收判据与三态四出口的门槛逐条落成可复算用例：可举证（rx-01）、有边界（rx-02）、零开销（rx-03）、可复现（rx-04）、语义层准入与输出契约（rx-05…rx-11）、revise 一次为限（rx-12/13）、四出口门槛（rx-14…rx-24）、可反驳的改判语义（rx-25…rx-27）。期望只有结论码、条数、出口名与布尔断言，不含摘要值。",
+  "exits": [
+    "revise",
+    "reground",
+    "lesson",
+    "proposal"
+  ],
+  "criteria": [
+    "可举证",
+    "可复现",
+    "可反驳",
+    "有后果",
+    "有边界"
+  ],
+  "cases": [
+    {
+      "id": "rx-01",
+      "op": "check",
+      "scenario": "可举证：批量两个 span，各自 holds=1、零步零计量",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "spans": [
+          "sp-1",
+          "sp-2"
+        ],
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "holds": 2,
+        "steps": 0,
+        "meters": 0
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-02",
+      "op": "check-tool",
+      "scenario": "有边界：step 内声明外部工具调用即 REFLECT_OVERREACH",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "tool_calls": [
+          "search"
+        ]
+      },
+      "expected": {
+        "code": "REFLECT_OVERREACH",
+        "detail": "REFLECT_TOOL_CALL_IN_STEP"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-03",
+      "op": "check-meter",
+      "scenario": "零开销：给机械 check 挂计量即配置非法",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "meter": true
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "REFLECT_CHECK_METERS_MUST_ZERO"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-04",
+      "op": "check",
+      "scenario": "可复现：同输入连算两次指纹相同",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "digest_same": true
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-05",
+      "op": "judge",
+      "scenario": "语义层准入：inconclusive + llm@v1 放行并计一次",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "inconclusive",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ],
+            "judge": "llm@v1"
+          }
+        ],
+        "judge_limit": 2,
+        "judge_times": 1
+      },
+      "expected": {
+        "used": 1
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-06",
+      "op": "judge",
+      "scenario": "机械可判的不得进语义层：hold 一律拒绝",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ],
+            "judge": "llm@v1"
+          }
+        ],
+        "judge_limit": 2,
+        "judge_times": 1
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_JUDGE_OUT_OF_SCOPE"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-07",
+      "op": "judge",
+      "scenario": "c checker@v1 的 claim 不得进 llm 判官",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "inconclusive",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ]
+          }
+        ],
+        "judge_limit": 2
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_JUDGE_OUT_OF_SCOPE"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-08",
+      "op": "judge",
+      "scenario": "判官输出三项全空即拒（不得空手而归）",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "inconclusive",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ],
+            "judge": "llm@v1"
+          }
+        ],
+        "judge_limit": 2,
+        "judge_empty": true
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_JUDGE_EMPTY"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-09",
+      "op": "judge",
+      "scenario": "判官结论须以触发 claim 为证（只给 seq 不够）",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "inconclusive",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ],
+            "judge": "llm@v1"
+          }
+        ],
+        "judge_limit": 2,
+        "judge_evidence": [
+          "seq:14"
+        ]
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_JUDGE_OUT_OF_SCOPE"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-10",
+      "op": "judge",
+      "scenario": "限频：上限 1 却连判两次，第二次 BUDGET_HARD_STOP",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "inconclusive",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ],
+            "judge": "llm@v1"
+          }
+        ],
+        "judge_limit": 1,
+        "judge_times": 2
+      },
+      "expected": {
+        "code": "BUDGET_HARD_STOP",
+        "detail": "REFLECT_JUDGE_RATE_LIMITED"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-11",
+      "op": "judge",
+      "scenario": "未声明 perf.reflection_judge_max_per_turn 即一律拒",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "inconclusive",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ],
+            "judge": "llm@v1"
+          }
+        ]
+      },
+      "expected": {
+        "code": "BUDGET_HARD_STOP",
+        "detail": "REFLECT_JUDGE_NO_LIMIT"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-12",
+      "op": "revise",
+      "scenario": "revise 一次为限：第二次即 REFLECT_ROUNDS_EXCEEDED",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "judge_rounds": 1,
+        "revise_times": 2
+      },
+      "expected": {
+        "code": "REFLECT_OVERREACH",
+        "detail": "REFLECT_ROUNDS_EXCEEDED"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-13",
+      "op": "revise",
+      "scenario": "revise 一次可达（一次性修正）",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "judge_rounds": 1,
+        "revise_times": 1,
+        "state": "revise"
+      },
+      "expected": {
+        "revised": 1,
+        "exit": "revise"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-14",
+      "op": "exit",
+      "scenario": "有后果：reground 态必开新 step（step 内请求即越界）",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "state": "reground",
+        "exit_kind": "reground",
+        "new_step": false
+      },
+      "expected": {
+        "code": "REFLECT_OVERREACH",
+        "detail": "REFLECT_REGROUND_INSIDE_STEP"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-15",
+      "op": "exit",
+      "scenario": "reground 开新 step 但未过 tools/pre-execute 即拒",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "state": "reground",
+        "exit_kind": "reground",
+        "new_step": true,
+        "pre_executed": false
+      },
+      "expected": {
+        "code": "REFLECT_OVERREACH",
+        "detail": "REFLECT_REGROUND_NOT_PREEXECUTED"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-16",
+      "op": "exit",
+      "scenario": "reground 开新 step 且过 pre-execute 放行",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "state": "reground",
+        "exit_kind": "reground",
+        "new_step": true,
+        "pre_executed": true
+      },
+      "expected": {
+        "exit": "reground"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-17",
+      "op": "exit",
+      "scenario": "revise 不得顺手换工具面",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "state": "revise",
+        "exit_kind": "revise",
+        "tools_changed": true
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "REFLECT_REVISE_TOOLS_CHANGED"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-18",
+      "op": "exit",
+      "scenario": "三态优先序：reground 态下即便想记教训也先 reground",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "state": "reground",
+        "want_lesson": true
+      },
+      "expected": {
+        "exit": "reground"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-19",
+      "op": "exit",
+      "scenario": "accept + 教训意图 → lesson（跨回合出口可达）",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "state": "accept",
+        "want_lesson": true
+      },
+      "expected": {
+        "exit": "lesson"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-20",
+      "op": "exit",
+      "scenario": "lesson 缺 derived_from/evidence 即拒（归因链不可断）",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "state": "accept",
+        "exit_kind": "lesson",
+        "lesson_scope": "session"
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_LESSON_NO_DERIVED"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-21",
+      "op": "exit",
+      "scenario": "lesson scope 必须是可 forget 级联的 session|durable",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "state": "accept",
+        "exit_kind": "lesson",
+        "lesson_scope": "global",
+        "derived": [
+          "cl-1"
+        ],
+        "evidence": [
+          "seq:14"
+        ]
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_LESSON_SCOPE_INVALID"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-22",
+      "op": "exit",
+      "scenario": "lesson 带 derived_from + evidence 且 scope=durable 放行",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "state": "accept",
+        "exit_kind": "lesson",
+        "lesson_scope": "durable",
+        "derived": [
+          "cl-1"
+        ],
+        "evidence": [
+          "seq:14"
+        ]
+      },
+      "expected": {
+        "exit": "lesson"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-23",
+      "op": "exit",
+      "scenario": "proposal 必须离线，触闭包即 CONFIG_FORBIDDEN",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "state": "accept",
+        "exit_kind": "proposal",
+        "offline": false
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "REFLECT_PROPOSAL_TOUCHES_CLOSURE",
+        "exit": "proposal"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-24",
+      "op": "exit",
+      "scenario": "四出口全可达（revise/reground/lesson/proposal）",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15
+      },
+      "expected": {
+        "reachable": 4
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-25",
+      "op": "retract",
+      "scenario": "可反驳：新证据在更晚 as_of 改判，旧 claim 置 retracted 并向后引用",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ]
+          }
+        ],
+        "next_verdict": "clear",
+        "next_as_of_seq": 18
+      },
+      "expected": {
+        "supersedes": true,
+        "old_status": "retracted"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-26",
+      "op": "retract",
+      "scenario": "as_of_seq 未更晚即无新证据，不得改判",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ]
+          }
+        ],
+        "next_verdict": "clear",
+        "next_as_of_seq": 15
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_RETRACT_AS_OF_NOT_LATER"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    },
+    {
+      "id": "rx-27",
+      "op": "retract",
+      "scenario": "判定未变不得改判（避免用 retract 刷账本）",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ]
+          }
+        ],
+        "next_verdict": "hold",
+        "next_as_of_seq": 18
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_RETRACT_NO_CHANGE"
+      },
+      "source": "《权威方案》§17.2 反思对账（五条验收判据、step 内只读账本、三态四出口、端口与边界）、§14.3 错误码、§12.2 max_reflection_rounds"
+    }
+  ]
+}

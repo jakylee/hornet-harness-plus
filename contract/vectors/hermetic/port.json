@@ -1,0 +1,270 @@
+{
+  "batch": "hermetic/port",
+  "group": "hermetic",
+  "generator": "tools/gen_catalog",
+  "note": "§17.4 三条件与 fail-closed 逐条落成用例：可重跑同哈希（hm-01/hm-03）、副作用外泄与红线副作用（hm-04/hm-05）、缺位 fail-closed（hm-06/hm-11）、段推进（hm-08…hm-10）、输入形态（hm-07）。期望只有结论码、段名与布尔/条数断言。",
+  "hermetic_conditions": [
+    "同闭包+同输入→同输出",
+    "可重跑且输出哈希一致",
+    "无运行期副作用外泄"
+  ],
+  "stages": [
+    "evidence",
+    "proposal",
+    "generate"
+  ],
+  "cases": [
+    {
+      "id": "hm-01",
+      "op": "judge",
+      "scenario": "条件①②③全成立：真隔离实现同输入两次同哈希且无副作用",
+      "input": {
+        "port": "isolated",
+        "closure_id": "closure:main",
+        "seed": 42,
+        "limits": {
+          "cpu_ms": 500,
+          "mem_mb": 64,
+          "steps": 100
+        },
+        "inputs": {
+          "prompt": "sha256:aa"
+        }
+      },
+      "expected": {
+        "pass": true
+      },
+      "source": "《权威方案》§17.4 沙箱分层裁决（sandbox.port、hermetic 三条件、缺位 fail-closed）、§17.3 闭环五段、§14.3 错误码"
+    },
+    {
+      "id": "hm-02",
+      "op": "judge",
+      "scenario": "占位范围内可证重跑一致（三条件在 echo 范围内成立）",
+      "input": {
+        "port": "placeholder",
+        "closure_id": "closure:main",
+        "seed": 42,
+        "limits": {
+          "cpu_ms": 500,
+          "mem_mb": 64,
+          "steps": 100
+        },
+        "inputs": {
+          "prompt": "sha256:aa"
+        }
+      },
+      "expected": {
+        "pass": true
+      },
+      "source": "《权威方案》§17.4 沙箱分层裁决（sandbox.port、hermetic 三条件、缺位 fail-closed）、§17.3 闭环五段、§14.3 错误码"
+    },
+    {
+      "id": "hm-03",
+      "op": "judge",
+      "scenario": "条件①不成立：重跑哈希漂移即 SANDBOX_HERMETIC_UNPROVEN",
+      "input": {
+        "port": "drift",
+        "closure_id": "closure:main",
+        "seed": 42,
+        "limits": {
+          "cpu_ms": 500,
+          "mem_mb": 64,
+          "steps": 100
+        },
+        "inputs": {
+          "prompt": "sha256:aa"
+        }
+      },
+      "expected": {
+        "code": "SANDBOX_HERMETIC_UNPROVEN",
+        "detail": "SANDBOX_NOT_REPRODUCIBLE"
+      },
+      "source": "《权威方案》§17.4 沙箱分层裁决（sandbox.port、hermetic 三条件、缺位 fail-closed）、§17.3 闭环五段、§14.3 错误码"
+    },
+    {
+      "id": "hm-04",
+      "op": "judge",
+      "scenario": "条件③不成立：观测到副作用外泄",
+      "input": {
+        "port": "isolated",
+        "closure_id": "closure:main",
+        "seed": 42,
+        "limits": {
+          "cpu_ms": 500,
+          "mem_mb": 64,
+          "steps": 100
+        },
+        "inputs": {
+          "prompt": "sha256:aa"
+        },
+        "side_effects": [
+          "log:write"
+        ]
+      },
+      "expected": {
+        "code": "SANDBOX_HERMETIC_UNPROVEN",
+        "detail": "SANDBOX_SIDE_EFFECT_LEAK"
+      },
+      "source": "《权威方案》§17.4 沙箱分层裁决（sandbox.port、hermetic 三条件、缺位 fail-closed）、§17.3 闭环五段、§14.3 错误码"
+    },
+    {
+      "id": "hm-05",
+      "op": "judge",
+      "scenario": "条件③触红线：副作用写会话事实源",
+      "input": {
+        "port": "isolated",
+        "closure_id": "closure:main",
+        "seed": 42,
+        "limits": {
+          "cpu_ms": 500,
+          "mem_mb": 64,
+          "steps": 100
+        },
+        "inputs": {
+          "prompt": "sha256:aa"
+        },
+        "side_effects": [
+          "session:append"
+        ]
+      },
+      "expected": {
+        "code": "SANDBOX_HERMETIC_UNPROVEN",
+        "detail": "SANDBOX_SIDE_EFFECT_REDLINE"
+      },
+      "source": "《权威方案》§17.4 沙箱分层裁决（sandbox.port、hermetic 三条件、缺位 fail-closed）、§17.3 闭环五段、§14.3 错误码"
+    },
+    {
+      "id": "hm-06",
+      "op": "judge",
+      "scenario": "未 pin 实现即 fail-closed（缺位不得当成通过）",
+      "input": {
+        "port": "none",
+        "closure_id": "closure:main",
+        "seed": 42,
+        "limits": {
+          "cpu_ms": 500,
+          "mem_mb": 64,
+          "steps": 100
+        },
+        "inputs": {
+          "prompt": "sha256:aa"
+        }
+      },
+      "expected": {
+        "code": "SANDBOX_NOT_PINNED"
+      },
+      "source": "《权威方案》§17.4 沙箱分层裁决（sandbox.port、hermetic 三条件、缺位 fail-closed）、§17.3 闭环五段、§14.3 错误码"
+    },
+    {
+      "id": "hm-07",
+      "op": "judge",
+      "scenario": "输入形态非法：缺 closure_id 即拒",
+      "input": {
+        "port": "isolated",
+        "closure_id": "",
+        "seed": 42,
+        "limits": {
+          "cpu_ms": 500,
+          "mem_mb": 64,
+          "steps": 100
+        },
+        "inputs": {
+          "prompt": "sha256:aa"
+        }
+      },
+      "expected": {
+        "code": "SANDBOX_HERMETIC_UNPROVEN",
+        "detail": "SANDBOX_INPUT_MALFORMED"
+      },
+      "source": "《权威方案》§17.4 沙箱分层裁决（sandbox.port、hermetic 三条件、缺位 fail-closed）、§17.3 闭环五段、§14.3 错误码"
+    },
+    {
+      "id": "hm-08",
+      "op": "stage",
+      "scenario": "无提案：管线停在证据段",
+      "input": {
+        "port": "",
+        "closure_id": "",
+        "seed": 0,
+        "limits": {
+          "cpu_ms": 0,
+          "mem_mb": 0,
+          "steps": 0
+        },
+        "inputs": null
+      },
+      "expected": {
+        "stage": "evidence"
+      },
+      "source": "《权威方案》§17.4 沙箱分层裁决（sandbox.port、hermetic 三条件、缺位 fail-closed）、§17.3 闭环五段、§14.3 错误码"
+    },
+    {
+      "id": "hm-09",
+      "op": "stage",
+      "scenario": "只有 echo 占位：管线停在提案段，不产候选",
+      "input": {
+        "port": "placeholder",
+        "closure_id": "closure:main",
+        "seed": 42,
+        "limits": {
+          "cpu_ms": 500,
+          "mem_mb": 64,
+          "steps": 100
+        },
+        "inputs": {
+          "prompt": "sha256:aa"
+        },
+        "has_proposal": true
+      },
+      "expected": {
+        "stage": "proposal",
+        "candidates": 0
+      },
+      "source": "《权威方案》§17.4 沙箱分层裁决（sandbox.port、hermetic 三条件、缺位 fail-closed）、§17.3 闭环五段、§14.3 错误码"
+    },
+    {
+      "id": "hm-10",
+      "op": "stage",
+      "scenario": "真隔离已 pin：可推进到生成段",
+      "input": {
+        "port": "isolated",
+        "closure_id": "closure:main",
+        "seed": 42,
+        "limits": {
+          "cpu_ms": 500,
+          "mem_mb": 64,
+          "steps": 100
+        },
+        "inputs": {
+          "prompt": "sha256:aa"
+        },
+        "has_proposal": true
+      },
+      "expected": {
+        "stage": "generate"
+      },
+      "source": "《权威方案》§17.4 沙箱分层裁决（sandbox.port、hermetic 三条件、缺位 fail-closed）、§17.3 闭环五段、§14.3 错误码"
+    },
+    {
+      "id": "hm-11",
+      "op": "gate",
+      "scenario": "场景声明进化产物但未 pin：构建期即 SANDBOX_NOT_PINNED",
+      "input": {
+        "port": "",
+        "closure_id": "",
+        "seed": 0,
+        "limits": {
+          "cpu_ms": 0,
+          "mem_mb": 0,
+          "steps": 0
+        },
+        "inputs": null,
+        "has_proposal": true
+      },
+      "expected": {
+        "code": "SANDBOX_NOT_PINNED"
+      },
+      "source": "《权威方案》§17.4 沙箱分层裁决（sandbox.port、hermetic 三条件、缺位 fail-closed）、§17.3 闭环五段、§14.3 错误码"
+    }
+  ]
+}

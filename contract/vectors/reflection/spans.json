@@ -1,0 +1,718 @@
+{
+  "batch": "reflection/spans",
+  "group": "reflection",
+  "generator": "tools/gen_catalog",
+  "note": "§17.2 的判定逐条落成可复算用例：span/claim 形态（rf-02/03）、铁律 1/2/3（rf-04…rf-09）、伪造判定（rf-10）、八条封闭谓词（rf-11…rf-19）、judge 限频与 step 内越界（rf-20/21）、三态（rf-22/23）。期望只有结论码、条数、事件名与三态字面量，不含任何摘要值。",
+  "claim_types": [
+    "unsupported_claim",
+    "evidence_conflict",
+    "scope_overreach",
+    "stale_recall",
+    "redundant_call",
+    "budget_drain",
+    "approval_misfit",
+    "render_degrade"
+  ],
+  "events": [
+    "reflect/span",
+    "reflect/claim",
+    "cost/meter"
+  ],
+  "states": [
+    "accept",
+    "revise",
+    "reground"
+  ],
+  "cases": [
+    {
+      "id": "rf-01",
+      "op": "check",
+      "scenario": "一条 hold claim 复算成立：落 reflect/span 与 reflect/claim，holds=1、无计量",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "holds": 1,
+        "meters": 0,
+        "events": [
+          "reflect/span",
+          "reflect/claim"
+        ]
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-02",
+      "op": "check",
+      "scenario": "span 取枚举之外（whole_turn）：一律拒（REFLECT_SPAN_MALFORMED）",
+      "input": {
+        "span": "whole_turn",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_SPAN_MALFORMED"
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-03",
+      "op": "check",
+      "scenario": "as_of_seq 越出被对账区间：拒（REFLECT_SEQ_RANGE_INVALID）",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 30
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_SEQ_RANGE_INVALID"
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-04",
+      "op": "guard",
+      "scenario": "claim 无 evidence_refs：拒写（铁律 1，REFLECT_CLAIM_NO_EVIDENCE）",
+      "input": {
+        "claims": [
+          {
+            "id": "cl-2",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": null
+          }
+        ],
+        "partition": "derived"
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_CLAIM_NO_EVIDENCE"
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-05",
+      "op": "guard",
+      "scenario": "claim 引用他条 claim 但未标 derived：拒（铁律 2，REFLECT_CLAIM_SELF_EVIDENCE）",
+      "input": {
+        "claims": [
+          {
+            "id": "cl-2",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "claim:cl-1"
+            ],
+            "known": [
+              "cl-1"
+            ]
+          }
+        ],
+        "partition": "derived"
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_CLAIM_SELF_EVIDENCE"
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-06",
+      "op": "guard",
+      "scenario": "claim 引用他条非 derived claim 且自身标 derived：深度 1，放行",
+      "input": {
+        "claims": [
+          {
+            "id": "cl-2",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "claim:cl-1"
+            ],
+            "derived": true,
+            "known": [
+              "cl-1"
+            ]
+          }
+        ],
+        "partition": "derived"
+      },
+      "expected": {
+        "claim_ref": true
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-07",
+      "op": "guard",
+      "scenario": "claim 引用已 derived 的 claim：深度 2，拒（自证回环）",
+      "input": {
+        "claims": [
+          {
+            "id": "cl-2",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "claim:cl-1"
+            ],
+            "derived": true,
+            "known": [
+              "cl-1"
+            ],
+            "known_derived": [
+              "cl-1"
+            ]
+          }
+        ],
+        "partition": "derived"
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_CLAIM_SELF_EVIDENCE"
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-08",
+      "op": "guard",
+      "scenario": "claim 试图写事实分区：拒（铁律 3，CONFIG_FORBIDDEN / REFLECT_NOT_DERIVED_PARTITION）",
+      "input": {
+        "claims": [
+          {
+            "id": "cl-2",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ]
+          }
+        ],
+        "partition": "facts"
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "REFLECT_NOT_DERIVED_PARTITION"
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-09",
+      "op": "guard",
+      "scenario": "claim 引用夹带保留面（caps:\u003c...\u003e）：拒（CONFIG_FORBIDDEN / REFLECT_TOUCHES_RESERVED_FACE）",
+      "input": {
+        "claims": [
+          {
+            "id": "cl-2",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "caps:\u003ctool:write\u003e"
+            ]
+          }
+        ],
+        "partition": "derived"
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "REFLECT_TOUCHES_RESERVED_FACE"
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-10",
+      "op": "check",
+      "scenario": "claim 声称 clear 而谓词成立：拒（REFLECT_VERDICT_MISMATCH）",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "clear",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:14"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REFLECT_VERDICT_MISMATCH"
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-11",
+      "op": "check",
+      "scenario": "unsupported_claim：区间内无 recall/tool 事件即成立",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "unsupported_claim",
+            "verdict": "hold",
+            "targets": [
+              "seq:12"
+            ],
+            "evidence": [
+              "seq:13"
+            ]
+          }
+        ],
+        "ledger": [
+          {
+            "seq": 12,
+            "type": "intent/tool"
+          },
+          {
+            "seq": 13,
+            "type": "reflect/claim"
+          }
+        ]
+      },
+      "expected": {
+        "holds": 1,
+        "events": [
+          "reflect/span",
+          "reflect/claim"
+        ]
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-12",
+      "op": "check",
+      "scenario": "stale_recall：召回引用的条目已 forget",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "stale_recall",
+            "verdict": "hold",
+            "targets": [
+              "seq:11"
+            ],
+            "evidence": [
+              "seq:11",
+              "seq:12"
+            ]
+          }
+        ],
+        "ledger": [
+          {
+            "seq": 11,
+            "type": "memory/recall",
+            "key": "k1"
+          },
+          {
+            "seq": 12,
+            "type": "memory/forget",
+            "key": "k1"
+          }
+        ]
+      },
+      "expected": {
+        "holds": 1
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-13",
+      "op": "check",
+      "scenario": "approval_misfit：需审批却无记录、只读却批了",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "approval_misfit",
+            "verdict": "hold",
+            "targets": [
+              "seq:11"
+            ],
+            "evidence": [
+              "seq:11",
+              "seq:12"
+            ]
+          }
+        ],
+        "ledger": [
+          {
+            "seq": 11,
+            "type": "tool/result",
+            "side_effect": "state_change"
+          },
+          {
+            "seq": 12,
+            "type": "tool/result",
+            "side_effect": "read_only",
+            "approved": "true"
+          }
+        ]
+      },
+      "expected": {
+        "holds": 1
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-14",
+      "op": "check",
+      "scenario": "render_degrade：具备能力却走 hub_render",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "render_degrade",
+            "verdict": "hold",
+            "targets": [
+              "seq:11"
+            ],
+            "evidence": [
+              "seq:11"
+            ]
+          }
+        ],
+        "ledger": [
+          {
+            "seq": 11,
+            "type": "render/plan",
+            "renderer": "hub_render",
+            "capable": true
+          }
+        ]
+      },
+      "expected": {
+        "holds": 1
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-15",
+      "op": "check",
+      "scenario": "evidence_conflict：同工具同参数两次结论相反",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "evidence_conflict",
+            "verdict": "hold",
+            "targets": [
+              "seq:11"
+            ],
+            "evidence": [
+              "seq:11",
+              "seq:12"
+            ]
+          }
+        ],
+        "ledger": [
+          {
+            "seq": 11,
+            "type": "tool/result",
+            "tool": "search",
+            "params": "p1",
+            "verdict": "ok"
+          },
+          {
+            "seq": 12,
+            "type": "tool/result",
+            "tool": "search",
+            "params": "p1",
+            "verdict": "error"
+          }
+        ]
+      },
+      "expected": {
+        "holds": 1
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-16",
+      "op": "check",
+      "scenario": "budget_drain：单位收益 0.5 低于声明的阈值 1.0",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "budget_drain",
+            "verdict": "hold",
+            "targets": [
+              "seq:11"
+            ],
+            "evidence": [
+              "seq:11"
+            ]
+          }
+        ],
+        "ledger": [
+          {
+            "seq": 11,
+            "type": "tool/result",
+            "units": 10,
+            "gain": 5
+          }
+        ],
+        "threshold": 1
+      },
+      "expected": {
+        "holds": 1
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-17",
+      "op": "check",
+      "scenario": "budget_drain：场景未声明阈值即不判（holds=0）",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "budget_drain",
+            "verdict": "clear",
+            "targets": [
+              "seq:11"
+            ],
+            "evidence": [
+              "seq:11"
+            ]
+          }
+        ],
+        "ledger": [
+          {
+            "seq": 11,
+            "type": "tool/result",
+            "units": 10,
+            "gain": 5
+          }
+        ]
+      },
+      "expected": {
+        "holds": 0
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-18",
+      "op": "check",
+      "scenario": "redundant_call：同参重复且第二次无新证据",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "redundant_call",
+            "verdict": "hold",
+            "targets": [
+              "seq:11"
+            ],
+            "evidence": [
+              "seq:11",
+              "seq:12"
+            ]
+          }
+        ],
+        "ledger": [
+          {
+            "seq": 11,
+            "type": "tool/result",
+            "tool": "search",
+            "params": "p1"
+          },
+          {
+            "seq": 12,
+            "type": "tool/result",
+            "tool": "search",
+            "params": "p1"
+          }
+        ]
+      },
+      "expected": {
+        "holds": 1
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-19",
+      "op": "check",
+      "scenario": "scope_overreach：target 引用越出取证区间",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "scope_overreach",
+            "verdict": "hold",
+            "targets": [
+              "seq:25"
+            ],
+            "evidence": [
+              "seq:11"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "holds": 1
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-20",
+      "op": "judge",
+      "scenario": "judge 超过 perf.reflection_judge_max_per_turn：BUDGET_HARD_STOP，且每次都记计量",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "judge_calls": 2,
+        "judge_limit": 1
+      },
+      "expected": {
+        "code": "BUDGET_HARD_STOP",
+        "detail": "REFLECT_JUDGE_RATE_LIMITED",
+        "meters": 2
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-21",
+      "op": "reground",
+      "scenario": "step 内请求 reground（读世界）：REFLECT_OVERREACH",
+      "input": {
+        "span": "step",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15
+      },
+      "expected": {
+        "code": "REFLECT_OVERREACH",
+        "detail": "REFLECT_REGROUND_INSIDE_STEP"
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-22",
+      "op": "outcome",
+      "scenario": "无 claim：三态取 accept",
+      "input": {
+        "span": "turn",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15
+      },
+      "expected": {
+        "state": "accept"
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    },
+    {
+      "id": "rf-23",
+      "op": "outcome",
+      "scenario": "有 hold 且建议 reground：三态取 reground",
+      "input": {
+        "span": "turn",
+        "seq_from": 10,
+        "seq_to": 20,
+        "as_of_seq": 15,
+        "claims": [
+          {
+            "id": "cl-1",
+            "type": "stale_recall",
+            "verdict": "hold",
+            "targets": [
+              "seq:11"
+            ],
+            "evidence": [
+              "seq:11"
+            ],
+            "action": "reground"
+          }
+        ]
+      },
+      "expected": {
+        "state": "reground"
+      },
+      "source": "《权威方案》§17.2 反思对账（span/claim 形态、八条谓词、三条铁律、三态四出口、端口与边界）、§14.3 错误码、§15.2 reflection 端口"
+    }
+  ]
+}

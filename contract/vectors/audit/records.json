@@ -1,0 +1,321 @@
+{
+  "batch": "audit",
+  "group": "records",
+  "generator": "tools/gen_catalog",
+  "note": "审计事件映射（Hub 单写，I-DOWN）。expected 为手写声明；AUDIT_DEGRADED 与链哈希由 audit 包单测覆盖，不在本批。",
+  "cases": [
+    {
+      "id": "au-01",
+      "scenario": "启动期 floor 拒启：本端配置错，actor=hub",
+      "source_kind": "handshake",
+      "source": "§6.4 装配点表「启动、开始监听前」行",
+      "input": {
+        "actor": "hub",
+        "code": "CONFIG_FORBIDDEN",
+        "phase": "startup",
+        "reason": "minimal_on_external"
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "config/forbidden",
+            "actor": "hub"
+          }
+        ]
+      }
+    },
+    {
+      "id": "au-02",
+      "scenario": "启动期密钥不一致：本端配置错，actor=hub",
+      "source_kind": "handshake",
+      "source": "§6.4 装配点表「启动」行 + handshakeorch.ReasonHubKeyMismatch",
+      "input": {
+        "actor": "hub",
+        "code": "CONFIG_INVALID",
+        "phase": "startup",
+        "reason": "hub_key_mismatch"
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "config/invalid",
+            "actor": "hub"
+          }
+        ]
+      }
+    },
+    {
+      "id": "au-03",
+      "scenario": "握手期档位低于 floor：对外只回 AUTH_FAILED，审计留 reason",
+      "source_kind": "handshake",
+      "source": "§6.4「失败语义」+ §9.4 floor 判定",
+      "input": {
+        "actor": "node",
+        "code": "SEC_POLICY_VIOLATION",
+        "phase": "handshake",
+        "reason": "below_floor_external"
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "handshake/refused",
+            "actor": "node"
+          }
+        ]
+      }
+    },
+    {
+      "id": "au-04",
+      "scenario": "跨用户借用：actor 取签名主体，不取被冒用的声明者",
+      "source_kind": "auth",
+      "source": "§10.2 跨用户拒绝行（actor 为签名主体）",
+      "input": {
+        "actor": "u-alice",
+        "code": "AUTHZ_CROSS_USER",
+        "declared": "u-bob",
+        "detail": ""
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "authz/cross_user",
+            "actor": "u-alice",
+            "user_id": "u-alice"
+          }
+        ]
+      }
+    },
+    {
+      "id": "au-05",
+      "scenario": "设备代签：I-USER 策略违规，actor=device",
+      "source_kind": "auth",
+      "source": "§10.2 设备代签拒绝行",
+      "input": {
+        "actor": "device",
+        "code": "AUTH_FAILED",
+        "declared": "u-alice",
+        "detail": "USER_NOT_SELF_ASSERTED"
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "auth/not_self_asserted",
+            "actor": "device"
+          }
+        ]
+      }
+    },
+    {
+      "id": "au-06",
+      "scenario": "坏签名：损坏/伪造，actor=声明者",
+      "source_kind": "auth",
+      "source": "§10.1 判定链第 3d 步",
+      "input": {
+        "actor": "",
+        "code": "AUTH_FAILED",
+        "declared": "u-alice",
+        "detail": "BAD_SIGNATURE"
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "auth/failed",
+            "actor": "u-alice",
+            "user_id": "u-alice"
+          }
+        ]
+      }
+    },
+    {
+      "id": "au-07",
+      "scenario": "缺声明 user_id：actor 退回 unknown（不落空）",
+      "source_kind": "auth",
+      "source": "§10.1 判定链第 1 步",
+      "input": {
+        "actor": "",
+        "code": "AUTH_FAILED",
+        "declared": "",
+        "detail": "MISSING_USER_ID"
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "auth/failed",
+            "actor": "unknown"
+          }
+        ]
+      }
+    },
+    {
+      "id": "au-08",
+      "scenario": "按 cap 冻结：冻结 + 契约变更两条，drift 不重复落",
+      "source_kind": "freeze",
+      "source": "§7.6「冻结/解冻落 contract/freeze 审计」",
+      "input": {
+        "drifted": [
+          "contract_root"
+        ],
+        "effective": {
+          "cap.a": "read_only",
+          "cap.b": "read_only"
+        },
+        "new_caps": {
+          "cap.a": "read_only",
+          "cap.b": "state_change"
+        },
+        "old_caps": {
+          "cap.a": "read_only",
+          "cap.b": "read_only"
+        },
+        "reason": "heartbeat_drift"
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "contract/freeze",
+            "actor": "hub"
+          },
+          {
+            "type": "contract/change",
+            "actor": "hub"
+          }
+        ]
+      }
+    },
+    {
+      "id": "au-09",
+      "scenario": "capability_drift：只重算 render plan，不冻结 cap",
+      "source_kind": "freeze",
+      "source": "§7.6「不冻结 cap，落 render/fallback」",
+      "input": {
+        "drifted": [],
+        "effective": {
+          "cap.a": "read_only"
+        },
+        "new_caps": {
+          "cap.a": "read_only"
+        },
+        "old_caps": {
+          "cap.a": "read_only"
+        },
+        "reason": "capability_drift"
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "render/fallback",
+            "actor": "hub"
+          }
+        ]
+      }
+    },
+    {
+      "id": "au-10",
+      "scenario": "连续 3 次无 pong：degraded 落 session/degraded",
+      "source_kind": "heartbeat",
+      "source": "§8.4 连续 3 次无 pong 行",
+      "input": {
+        "action": "degraded",
+        "detail": {
+          "action": "degraded",
+          "reason": "heartbeat_timeout"
+        }
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "session/degraded",
+            "actor": "hub"
+          }
+        ]
+      }
+    },
+    {
+      "id": "au-11",
+      "scenario": "degraded 后再超时：断开",
+      "source_kind": "heartbeat",
+      "source": "§8.4 degraded 后再超时行",
+      "input": {
+        "action": "disconnect",
+        "detail": {
+          "action": "disconnect"
+        }
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "session/disconnected",
+            "actor": "hub"
+          }
+        ]
+      }
+    },
+    {
+      "id": "au-12",
+      "scenario": "漂移触发对账：心跳侧只落 drift_detected",
+      "source_kind": "heartbeat",
+      "source": "§8.4 root 漂移行",
+      "input": {
+        "action": "reconcile",
+        "detail": {
+          "action": "reconcile",
+          "drifted": [
+            "contract_root"
+          ]
+        }
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "contract/drift_detected",
+            "actor": "hub"
+          }
+        ]
+      }
+    },
+    {
+      "id": "au-13",
+      "scenario": "限频抑制：同一漂移 5 分钟内不重复落（§8.3）",
+      "source_kind": "heartbeat",
+      "source": "§8.3「CONTRACT_DEGRADED 后对账限频 5min」",
+      "input": {
+        "action": "rate_limited",
+        "detail": {}
+      },
+      "expected": {
+        "landed": false
+      }
+    },
+    {
+      "id": "au-14",
+      "scenario": "时钟漂移超 300s：禁发 deadline 请求并落审计",
+      "source_kind": "clock_skew",
+      "source": "§8.4 时钟漂移行",
+      "input": {
+        "allowed": false,
+        "skew_ms": 301000
+      },
+      "expected": {
+        "landed": true,
+        "records": [
+          {
+            "type": "session/clock_skew",
+            "actor": "hub"
+          }
+        ]
+      }
+    }
+  ]
+}

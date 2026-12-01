@@ -1,0 +1,368 @@
+{
+  "batch": "runtime/dispatch",
+  "group": "runtime",
+  "generator": "tools/gen_catalog",
+  "note": "§5.4/§5.6/§14.4 逐条落成用例：offload 命中单写一条 tool/result（dp-01）、缺能力回退到 hub_render 且回执记 hub（dp-02）、未 pin 不得择优派发并回退两级（dp-03）、必需 slot 落 skip 即拒（dp-04）、无审批即停（dp-05）、有审批引用但本机未接核验器仍不执行（dp-06）、渲染产物占位摘要即拒（dp-07）、未 pin 但有渲染器回退一次（dp-08）。",
+  "decisions": [
+    "dispatch_per_slot_landing",
+    "tool_result_hub_single_write",
+    "fallback_single_direction"
+  ],
+  "events": [
+    "render/plan",
+    "render/fallback",
+    "tool/result"
+  ],
+  "cases": [
+    {
+      "id": "dp-01",
+      "op": "run",
+      "scenario": "offload 命中：派发→执行→Hub 核验→单写 tool/result（一次）",
+      "input": {
+        "slots": {
+          "speak_hint": "hi",
+          "text": "hi"
+        },
+        "required": [
+          "text"
+        ],
+        "node_capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "side_effect": "read_only"
+          }
+        ],
+        "pinned_capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "side_effect": "read_only"
+          }
+        ],
+        "pinned_slots": [
+          "speak_hint"
+        ],
+        "node_executable": [
+          "hbs.dev.speak_tts.echo"
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "events": [
+          "render/plan",
+          "tool/result"
+        ],
+        "tools": 1,
+        "executor": "node"
+      },
+      "source": "《权威方案》§5.4 逐 slot 决策、§5.6 执行与回报单写、§13 result_ir、§14.4 render/plan｜render/fallback｜tool/result"
+    },
+    {
+      "id": "dp-02",
+      "op": "run",
+      "scenario": "Node 缺能力：回退到 hub_render 并真的渲染（tool/result 记 hub）",
+      "input": {
+        "slots": {
+          "speak_hint": "hi",
+          "text": "hi"
+        },
+        "required": [
+          "text"
+        ],
+        "node_capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "side_effect": "read_only"
+          }
+        ],
+        "pinned_capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "side_effect": "read_only"
+          }
+        ],
+        "pinned_slots": [
+          "speak_hint"
+        ],
+        "renderer": "present",
+        "renderer_digest": "digest"
+      },
+      "expected": {
+        "code": "OK",
+        "events": [
+          "render/plan",
+          "render/fallback",
+          "tool/result"
+        ],
+        "tools": 1,
+        "executor": "hub",
+        "fallbacks": 1,
+        "reasons": [
+          "capability_missing"
+        ]
+      },
+      "source": "《权威方案》§5.4 逐 slot 决策、§5.6 执行与回报单写、§13 result_ir、§14.4 render/plan｜render/fallback｜tool/result"
+    },
+    {
+      "id": "dp-03",
+      "op": "run",
+      "scenario": "slot 未 pin：不得按 node 能力择优派发，回退两级到 skip",
+      "input": {
+        "slots": {
+          "speak_hint": "hi",
+          "text": "hi"
+        },
+        "required": [
+          "text"
+        ],
+        "node_capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "side_effect": "read_only"
+          }
+        ],
+        "pinned_capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "side_effect": "read_only"
+          }
+        ],
+        "node_executable": [
+          "hbs.dev.speak_tts.echo"
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "events": [
+          "render/plan",
+          "render/fallback",
+          "render/fallback"
+        ],
+        "fallbacks": 2,
+        "reasons": [
+          "capability_missing",
+          "media_ref_unrendered"
+        ]
+      },
+      "source": "《权威方案》§5.4 逐 slot 决策、§5.6 执行与回报单写、§13 result_ir、§14.4 render/plan｜render/fallback｜tool/result"
+    },
+    {
+      "id": "dp-04",
+      "op": "run",
+      "scenario": "必需 slot 只落 skip：不得静默丢 slot",
+      "input": {
+        "slots": {
+          "speak_hint": "hi",
+          "text": "hi"
+        },
+        "required": [
+          "text",
+          "speak_hint"
+        ],
+        "pinned_capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "side_effect": "read_only"
+          }
+        ],
+        "pinned_slots": [
+          "speak_hint"
+        ]
+      },
+      "expected": {
+        "code": "CAPABILITY_UNAVAILABLE",
+        "detail": "DISPATCH_SLOT_NO_LANDING",
+        "events": [
+          "render/plan"
+        ]
+      },
+      "source": "《权威方案》§5.4 逐 slot 决策、§5.6 执行与回报单写、§13 result_ir、§14.4 render/plan｜render/fallback｜tool/result"
+    },
+    {
+      "id": "dp-05",
+      "op": "run",
+      "scenario": "受控执行无审批：停，不写 tool/result",
+      "input": {
+        "slots": {
+          "actions": "lamp.on",
+          "text": "hi"
+        },
+        "required": [
+          "text"
+        ],
+        "node_capabilities": [
+          {
+            "id": "hbs.dev.actuate.lamp",
+            "kind": "actuate",
+            "side_effect": "state_change"
+          }
+        ],
+        "pinned_capabilities": [
+          {
+            "id": "hbs.dev.actuate.lamp",
+            "kind": "actuate",
+            "side_effect": "state_change"
+          }
+        ],
+        "pinned_slots": [
+          "actions"
+        ],
+        "approval": "deny",
+        "node_executable": [
+          "hbs.dev.actuate.lamp"
+        ]
+      },
+      "expected": {
+        "code": "APPROVAL_UNAVAILABLE",
+        "detail": "DISPATCH_APPROVAL_STATE_CHANGE",
+        "events": [
+          "render/plan"
+        ]
+      },
+      "source": "《权威方案》§5.4 逐 slot 决策、§5.6 执行与回报单写、§13 result_ir、§14.4 render/plan｜render/fallback｜tool/result"
+    },
+    {
+      "id": "dp-06",
+      "op": "run",
+      "scenario": "有审批引用但 Node 未接核验器：actuate 仍不执行（回退带 approval_unavailable）",
+      "input": {
+        "slots": {
+          "actions": "lamp.on",
+          "text": "hi"
+        },
+        "required": [
+          "text"
+        ],
+        "node_capabilities": [
+          {
+            "id": "hbs.dev.actuate.lamp",
+            "kind": "actuate",
+            "side_effect": "state_change"
+          }
+        ],
+        "pinned_capabilities": [
+          {
+            "id": "hbs.dev.actuate.lamp",
+            "kind": "actuate",
+            "side_effect": "state_change"
+          }
+        ],
+        "pinned_slots": [
+          "actions"
+        ],
+        "approval": "ok",
+        "node_executable": [
+          "hbs.dev.actuate.lamp"
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "events": [
+          "render/plan",
+          "render/fallback",
+          "render/fallback"
+        ],
+        "fallbacks": 2,
+        "reasons": [
+          "approval_unavailable",
+          "media_ref_unrendered"
+        ]
+      },
+      "source": "《权威方案》§5.4 逐 slot 决策、§5.6 执行与回报单写、§13 result_ir、§14.4 render/plan｜render/fallback｜tool/result"
+    },
+    {
+      "id": "dp-07",
+      "op": "run",
+      "scenario": "hub_render 产物摘要是占位串：不得冒充产物",
+      "input": {
+        "slots": {
+          "structured": "card",
+          "text": "hi"
+        },
+        "required": [
+          "text"
+        ],
+        "node_capabilities": [
+          {
+            "id": "hbs.dev.display_render.card",
+            "kind": "display_render",
+            "side_effect": "read_only"
+          }
+        ],
+        "pinned_capabilities": [
+          {
+            "id": "hbs.dev.display_render.card",
+            "kind": "display_render",
+            "side_effect": "read_only"
+          }
+        ],
+        "renderer": "present",
+        "renderer_digest": "placeholder"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "DISPATCH_RENDERER_ABSENT",
+        "events": [
+          "render/plan",
+          "render/fallback"
+        ],
+        "fallbacks": 1
+      },
+      "source": "《权威方案》§5.4 逐 slot 决策、§5.6 执行与回报单写、§13 result_ir、§14.4 render/plan｜render/fallback｜tool/result"
+    },
+    {
+      "id": "dp-08",
+      "op": "run",
+      "scenario": "slot 未 pin 但 Hub 有渲染器：回退一次到 hub_render 并单写 tool/result",
+      "input": {
+        "slots": {
+          "speak_hint": "hi",
+          "text": "hi"
+        },
+        "required": [
+          "text"
+        ],
+        "node_capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "side_effect": "read_only"
+          }
+        ],
+        "pinned_capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "side_effect": "read_only"
+          }
+        ],
+        "renderer": "present",
+        "renderer_digest": "digest",
+        "node_executable": [
+          "hbs.dev.speak_tts.echo"
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "events": [
+          "render/plan",
+          "render/fallback",
+          "tool/result"
+        ],
+        "tools": 1,
+        "executor": "hub",
+        "fallbacks": 1,
+        "reasons": [
+          "capability_missing"
+        ]
+      },
+      "source": "《权威方案》§5.4 逐 slot 决策、§5.6 执行与回报单写、§13 result_ir、§14.4 render/plan｜render/fallback｜tool/result"
+    }
+  ]
+}

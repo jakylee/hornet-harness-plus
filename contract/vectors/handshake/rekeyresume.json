@@ -1,0 +1,585 @@
+{
+  "batch": "handshake",
+  "cases": [
+    {
+      "expected": {
+        "code": "OK",
+        "sig_b64": "aEN5zEBWJPgD6uKiaRzLYotlLBpz/RBsPgVpgQA0WHiIZrXOq1U2HYyDJ//Jw7P+zWfG8cvmFL78yBQUp/GOCw=="
+      },
+      "id": "rk-req-sign",
+      "input": {
+        "eph_pub_c": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+        "eph_pub_s": "REREREREREREREREREREREREREREREREREREREREREQ=",
+        "kid_next": 1,
+        "last_seq": 7,
+        "nonce": "rk-1"
+      },
+      "observed": {
+        "code": "OK",
+        "sig_b64": "aEN5zEBWJPgD6uKiaRzLYotlLBpz/RBsPgVpgQA0WHiIZrXOq1U2HYyDJ//Jw7P+zWfG8cvmFL78yBQUp/GOCw=="
+      },
+      "op": "sign_rekey_req",
+      "pass": true,
+      "scenario": "rekey/req 用 node 私钥签，材料为 4 项"
+    },
+    {
+      "expected": {
+        "code": "OK"
+      },
+      "id": "rk-req-verify",
+      "input": {
+        "eph_pub_c": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+        "eph_pub_s": "REREREREREREREREREREREREREREREREREREREREREQ=",
+        "kid_next": 1,
+        "last_seq": 7,
+        "nonce": "rk-1",
+        "sig_b64": "aEN5zEBWJPgD6uKiaRzLYotlLBpz/RBsPgVpgQA0WHiIZrXOq1U2HYyDJ//Jw7P+zWfG8cvmFL78yBQUp/GOCw=="
+      },
+      "observed": {
+        "code": "OK"
+      },
+      "op": "verify_rekey_req",
+      "pass": true,
+      "scenario": "同一签在 node 公钥下成立"
+    },
+    {
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "id": "rk-req-tamper-kid",
+      "input": {
+        "eph_pub_c": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+        "eph_pub_s": "REREREREREREREREREREREREREREREREREREREREREQ=",
+        "kid_next": 2,
+        "last_seq": 7,
+        "nonce": "rk-1",
+        "sig_b64": "aEN5zEBWJPgD6uKiaRzLYotlLBpz/RBsPgVpgQA0WHiIZrXOq1U2HYyDJ//Jw7P+zWfG8cvmFL78yBQUp/GOCw=="
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "op": "verify_rekey_req",
+      "pass": true,
+      "scenario": "改 kid_next 即坏签（代次不可被替换）"
+    },
+    {
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "id": "rk-req-tamper-eph",
+      "input": {
+        "eph_pub_c": "NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU=",
+        "eph_pub_s": "REREREREREREREREREREREREREREREREREREREREREQ=",
+        "kid_next": 1,
+        "last_seq": 7,
+        "nonce": "rk-1",
+        "sig_b64": "aEN5zEBWJPgD6uKiaRzLYotlLBpz/RBsPgVpgQA0WHiIZrXOq1U2HYyDJ//Jw7P+zWfG8cvmFL78yBQUp/GOCw=="
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "op": "verify_rekey_req",
+      "pass": true,
+      "scenario": "换 ephemeral 公钥即坏签（防中间人替换 PFS 输入）"
+    },
+    {
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "id": "rk-req-wrong-key",
+      "input": {
+        "eph_pub_c": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+        "eph_pub_s": "REREREREREREREREREREREREREREREREREREREREREQ=",
+        "kid_next": 1,
+        "last_seq": 7,
+        "nonce": "rk-1",
+        "sig_b64": "aEN5zEBWJPgD6uKiaRzLYotlLBpz/RBsPgVpgQA0WHiIZrXOq1U2HYyDJ//Jw7P+zWfG8cvmFL78yBQUp/GOCw=="
+      },
+      "key": "hub",
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "op": "verify_rekey_req",
+      "pass": true,
+      "scenario": "用 hub 公钥验 node 的签名不成立"
+    },
+    {
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "id": "rk-req-short-sig",
+      "input": {
+        "eph_pub_c": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+        "eph_pub_s": "REREREREREREREREREREREREREREREREREREREREREQ=",
+        "kid_next": 1,
+        "last_seq": 7,
+        "nonce": "rk-1",
+        "sig_b64": "AQID"
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "op": "verify_rekey_req",
+      "pass": true,
+      "scenario": "签名长度不足即坏签"
+    },
+    {
+      "expected": {
+        "code": "OK",
+        "sig_b64": "6ap3WyGDfRiUqjp+qjj9N1J34pSVVWchUFnBrHFP5aiM6cFn0TTyGWfEcmtwA5ulcbui8Lwmjiw0nUd27CAVCg=="
+      },
+      "id": "rk-resp-sign",
+      "input": {
+        "eph_pub_s": "REREREREREREREREREREREREREREREREREREREREREQ=",
+        "kid_next": 1,
+        "nonce": "rk-1"
+      },
+      "observed": {
+        "code": "OK",
+        "sig_b64": "6ap3WyGDfRiUqjp+qjj9N1J34pSVVWchUFnBrHFP5aiM6cFn0TTyGWfEcmtwA5ulcbui8Lwmjiw0nUd27CAVCg=="
+      },
+      "op": "sign_rekey_resp",
+      "pass": true,
+      "scenario": "rekey/resp 用 hub 私钥签，材料为 3 项"
+    },
+    {
+      "expected": {
+        "code": "OK"
+      },
+      "id": "rk-resp-verify",
+      "input": {
+        "eph_pub_s": "REREREREREREREREREREREREREREREREREREREREREQ=",
+        "kid_next": 1,
+        "nonce": "rk-1",
+        "sig_b64": "6ap3WyGDfRiUqjp+qjj9N1J34pSVVWchUFnBrHFP5aiM6cFn0TTyGWfEcmtwA5ulcbui8Lwmjiw0nUd27CAVCg=="
+      },
+      "key": "hub",
+      "observed": {
+        "code": "OK"
+      },
+      "op": "verify_rekey_resp",
+      "pass": true,
+      "scenario": "同一签在 hub 公钥下成立"
+    },
+    {
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "id": "rk-resp-tamper-nonce",
+      "input": {
+        "eph_pub_s": "REREREREREREREREREREREREREREREREREREREREREQ=",
+        "kid_next": 1,
+        "nonce": "rk-2",
+        "sig_b64": "6ap3WyGDfRiUqjp+qjj9N1J34pSVVWchUFnBrHFP5aiM6cFn0TTyGWfEcmtwA5ulcbui8Lwmjiw0nUd27CAVCg=="
+      },
+      "key": "hub",
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "op": "verify_rekey_resp",
+      "pass": true,
+      "scenario": "改 nonce 即坏签（两次 rekey 不可互换）"
+    },
+    {
+      "expected": {
+        "code": "OK",
+        "sig_b64": "i//Eyalu2Kt+1DCX5JvL/QKflWcqgF/XNhec2sq6mHlxv3AJZHyuip4QszznGDFOCwirm+3eze6LE+Q2oYbmDQ=="
+      },
+      "id": "rs-sign",
+      "input": {
+        "composition_root": "root-1",
+        "contract_root": "root-1",
+        "epoch": 1,
+        "last_seq": 5,
+        "nonce": "nc-1",
+        "proto": "hbs/9",
+        "scene_digest": "scene-1",
+        "session_id": "session-1"
+      },
+      "observed": {
+        "code": "OK",
+        "sig_b64": "i//Eyalu2Kt+1DCX5JvL/QKflWcqgF/XNhec2sq6mHlxv3AJZHyuip4QszznGDFOCwirm+3eze6LE+Q2oYbmDQ=="
+      },
+      "op": "sign_resume",
+      "pass": true,
+      "scenario": "resume 用 node 私钥签，材料为 8 项（含 proto/nonce）"
+    },
+    {
+      "expected": {
+        "code": "OK"
+      },
+      "id": "rs-verify",
+      "input": {
+        "composition_root": "root-1",
+        "contract_root": "root-1",
+        "epoch": 1,
+        "last_seq": 5,
+        "nonce": "nc-1",
+        "proto": "hbs/9",
+        "scene_digest": "scene-1",
+        "session_id": "session-1",
+        "sig_b64": "i//Eyalu2Kt+1DCX5JvL/QKflWcqgF/XNhec2sq6mHlxv3AJZHyuip4QszznGDFOCwirm+3eze6LE+Q2oYbmDQ=="
+      },
+      "observed": {
+        "code": "OK"
+      },
+      "op": "verify_resume",
+      "pass": true,
+      "scenario": "同一签在 node 公钥下成立"
+    },
+    {
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "id": "rs-tamper-lastseq",
+      "input": {
+        "composition_root": "root-1",
+        "contract_root": "root-1",
+        "epoch": 1,
+        "last_seq": 6,
+        "nonce": "nc-1",
+        "proto": "hbs/9",
+        "scene_digest": "scene-1",
+        "session_id": "session-1",
+        "sig_b64": "i//Eyalu2Kt+1DCX5JvL/QKflWcqgF/XNhec2sq6mHlxv3AJZHyuip4QszznGDFOCwirm+3eze6LE+Q2oYbmDQ=="
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "op": "verify_resume",
+      "pass": true,
+      "scenario": "改 last_seq 即坏签（水位受保护）"
+    },
+    {
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "id": "rs-tamper-nonce",
+      "input": {
+        "composition_root": "root-1",
+        "contract_root": "root-1",
+        "epoch": 1,
+        "last_seq": 5,
+        "nonce": "nc-2",
+        "proto": "hbs/9",
+        "scene_digest": "scene-1",
+        "session_id": "session-1",
+        "sig_b64": "i//Eyalu2Kt+1DCX5JvL/QKflWcqgF/XNhec2sq6mHlxv3AJZHyuip4QszznGDFOCwirm+3eze6LE+Q2oYbmDQ=="
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "op": "verify_resume",
+      "pass": true,
+      "scenario": "改 nonce 即坏签（防重放字段自己受保护）"
+    },
+    {
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "id": "rs-wrong-key",
+      "input": {
+        "composition_root": "root-1",
+        "contract_root": "root-1",
+        "epoch": 1,
+        "last_seq": 5,
+        "nonce": "nc-1",
+        "proto": "hbs/9",
+        "scene_digest": "scene-1",
+        "session_id": "session-1",
+        "sig_b64": "i//Eyalu2Kt+1DCX5JvL/QKflWcqgF/XNhec2sq6mHlxv3AJZHyuip4QszznGDFOCwirm+3eze6LE+Q2oYbmDQ=="
+      },
+      "key": "hub",
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "op": "verify_resume",
+      "pass": true,
+      "scenario": "用 hub 公钥验 node 的 resume 不成立"
+    },
+    {
+      "expected": {
+        "code": "OK",
+        "sig_b64": "QkcsluD1NyPvlaziLU/MPR1kdw5Q7uMNm2JcMUMpTYAE+zL344uroAQGYLBk7r0gJMlIUxUYT3N8O2PjOrSlAQ=="
+      },
+      "id": "rsok-sign",
+      "input": {
+        "epoch": 1,
+        "seq": 9,
+        "session_id": "session-1"
+      },
+      "observed": {
+        "code": "OK",
+        "sig_b64": "QkcsluD1NyPvlaziLU/MPR1kdw5Q7uMNm2JcMUMpTYAE+zL344uroAQGYLBk7r0gJMlIUxUYT3N8O2PjOrSlAQ=="
+      },
+      "op": "sign_resume_ok",
+      "pass": true,
+      "scenario": "resume/ok 用 hub 私钥签，材料为 3 项"
+    },
+    {
+      "expected": {
+        "code": "OK"
+      },
+      "id": "rsok-verify",
+      "input": {
+        "epoch": 1,
+        "seq": 9,
+        "session_id": "session-1",
+        "sig_b64": "QkcsluD1NyPvlaziLU/MPR1kdw5Q7uMNm2JcMUMpTYAE+zL344uroAQGYLBk7r0gJMlIUxUYT3N8O2PjOrSlAQ=="
+      },
+      "key": "hub",
+      "observed": {
+        "code": "OK"
+      },
+      "op": "verify_resume_ok",
+      "pass": true,
+      "scenario": "同一签在 hub 公钥下成立"
+    },
+    {
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "id": "rsok-tamper-seq",
+      "input": {
+        "epoch": 1,
+        "seq": 10,
+        "session_id": "session-1",
+        "sig_b64": "QkcsluD1NyPvlaziLU/MPR1kdw5Q7uMNm2JcMUMpTYAE+zL344uroAQGYLBk7r0gJMlIUxUYT3N8O2PjOrSlAQ=="
+      },
+      "key": "hub",
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "op": "verify_resume_ok",
+      "pass": true,
+      "scenario": "改 seq 即坏签（发帧水位必须被签）"
+    },
+    {
+      "expected": {
+        "decision": "resume"
+      },
+      "id": "dc-resume",
+      "input": {
+        "composition_root": "root-1",
+        "contract_root": "root-1",
+        "epoch": 1,
+        "hub": {
+          "composition_root": "root-1",
+          "contract_root": "root-1",
+          "epoch": 1,
+          "last_seen_offset_s": 10,
+          "scene_digest": "scene-1"
+        },
+        "last_seq": 5,
+        "nonce": "nc-1",
+        "proto": "hbs/9",
+        "scene_digest": "scene-1",
+        "session_id": "session-1",
+        "sig_b64": "i//Eyalu2Kt+1DCX5JvL/QKflWcqgF/XNhec2sq6mHlxv3AJZHyuip4QszznGDFOCwirm+3eze6LE+Q2oYbmDQ==",
+        "window_s": 120
+      },
+      "observed": {
+        "decision": "resume"
+      },
+      "op": "decide",
+      "pass": true,
+      "scenario": "根全一致且在窗口内 → resume"
+    },
+    {
+      "expected": {
+        "code": "AUTH_FAILED",
+        "decision": "full_handshake",
+        "detail": "BAD_SIGNATURE"
+      },
+      "id": "dc-reconcile",
+      "input": {
+        "composition_root": "root-1",
+        "contract_root": "root-2",
+        "epoch": 1,
+        "hub": {
+          "composition_root": "root-1",
+          "contract_root": "root-1",
+          "epoch": 1,
+          "last_seen_offset_s": 10,
+          "scene_digest": "scene-1"
+        },
+        "last_seq": 5,
+        "nonce": "nc-1",
+        "proto": "hbs/9",
+        "scene_digest": "scene-2",
+        "session_id": "session-1",
+        "sig_b64": "i//Eyalu2Kt+1DCX5JvL/QKflWcqgF/XNhec2sq6mHlxv3AJZHyuip4QszznGDFOCwirm+3eze6LE+Q2oYbmDQ==",
+        "window_s": 120
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "decision": "full_handshake",
+        "detail": "BAD_SIGNATURE"
+      },
+      "op": "decide",
+      "pass": true,
+      "scenario": "contract_root 与 scene_digest 漂移 → resume+reconcile"
+    },
+    {
+      "expected": {
+        "code": "AUTH_FAILED",
+        "decision": "full_handshake",
+        "detail": "BAD_SIGNATURE"
+      },
+      "id": "dc-epoch",
+      "input": {
+        "composition_root": "root-1",
+        "contract_root": "root-1",
+        "epoch": 2,
+        "hub": {
+          "composition_root": "root-1",
+          "contract_root": "root-1",
+          "epoch": 1,
+          "last_seen_offset_s": 10,
+          "scene_digest": "scene-1"
+        },
+        "last_seq": 5,
+        "nonce": "nc-1",
+        "proto": "hbs/9",
+        "scene_digest": "scene-1",
+        "session_id": "session-1",
+        "sig_b64": "i//Eyalu2Kt+1DCX5JvL/QKflWcqgF/XNhec2sq6mHlxv3AJZHyuip4QszznGDFOCwirm+3eze6LE+Q2oYbmDQ==",
+        "window_s": 120
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "decision": "full_handshake",
+        "detail": "BAD_SIGNATURE"
+      },
+      "op": "decide",
+      "pass": true,
+      "scenario": "epoch 不一致（Hub 已重启）→ full_handshake + drifted=[epoch]"
+    },
+    {
+      "expected": {
+        "decision": "full_handshake"
+      },
+      "id": "dc-window",
+      "input": {
+        "composition_root": "root-1",
+        "contract_root": "root-1",
+        "epoch": 1,
+        "hub": {
+          "composition_root": "root-1",
+          "contract_root": "root-1",
+          "epoch": 1,
+          "last_seen_offset_s": 121,
+          "scene_digest": "scene-1"
+        },
+        "last_seq": 5,
+        "nonce": "nc-1",
+        "proto": "hbs/9",
+        "scene_digest": "scene-1",
+        "session_id": "session-1",
+        "sig_b64": "i//Eyalu2Kt+1DCX5JvL/QKflWcqgF/XNhec2sq6mHlxv3AJZHyuip4QszznGDFOCwirm+3eze6LE+Q2oYbmDQ==",
+        "window_s": 120
+      },
+      "observed": {
+        "decision": "full_handshake"
+      },
+      "op": "decide",
+      "pass": true,
+      "scenario": "超窗（offset\u003ewindow）→ full_handshake"
+    },
+    {
+      "expected": {
+        "code": "AUTH_FAILED",
+        "decision": "full_handshake",
+        "detail": "BAD_SIGNATURE"
+      },
+      "id": "dc-bad-sig",
+      "input": {
+        "composition_root": "root-1",
+        "contract_root": "root-1",
+        "epoch": 1,
+        "hub": {
+          "composition_root": "root-1",
+          "contract_root": "root-1",
+          "epoch": 1,
+          "last_seen_offset_s": 10,
+          "scene_digest": "scene-1"
+        },
+        "last_seq": 5,
+        "nonce": "nc-1",
+        "proto": "hbs/9",
+        "scene_digest": "scene-1",
+        "session_id": "session-1",
+        "sig_b64": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "window_s": 120
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "decision": "full_handshake",
+        "detail": "BAD_SIGNATURE"
+      },
+      "op": "decide",
+      "pass": true,
+      "scenario": "签名坏 → full_handshake（验签先于一切）"
+    }
+  ],
+  "generator": "tools/gen_catalog",
+  "group": "rekey-resume",
+  "keys": {
+    "hub": {
+      "composition_root": "root-1",
+      "contract_root": "root-1",
+      "epoch": 1,
+      "scene_digest": "scene-1"
+    },
+    "rekey": {
+      "eph_pub_c": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+      "eph_pub_s": "REREREREREREREREREREREREREREREREREREREREREQ=",
+      "kid_next": 1,
+      "last_seq": 7,
+      "nonce": "rk-1"
+    },
+    "resume": {
+      "composition_root": "root-1",
+      "contract_root": "root-1",
+      "epoch": 1,
+      "last_seq": 5,
+      "nonce": "nc-1",
+      "proto": "hbs/9",
+      "scene_digest": "scene-1",
+      "session_id": "session-1"
+    },
+    "resume_ok": {
+      "epoch": 1,
+      "seq": 9,
+      "session_id": "session-1"
+    },
+    "window_s": 120
+  },
+  "labels": {
+    "rekey": "hbs-rekey",
+    "resume": "hbs-resume"
+  },
+  "note": "rekey/resume 两帧的签名材料、期望签名与三步判定结论；固定 seed 仅用于向量复现，不代表生产密钥策略；两帧不进 transcript_hash，故本组不改变冻结基线",
+  "seeds": {
+    "hub": "1111111111111111111111111111111111111111111111111111111111111111",
+    "node": "2222222222222222222222222222222222222222222222222222222222222222"
+  }
+}

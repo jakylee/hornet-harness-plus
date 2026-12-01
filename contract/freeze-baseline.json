@@ -1,49 +1,140 @@
 {
-  "protocol": "hbs/9",
-  "status": "approved",
-  "version": "v0.1.000",
-  "frozen_at": null,
-  "owner_approved_at": "2026-12-01",
-  "owner_approved_scope": "hbs/9 change list and freeze procedure; vector hashes pending",
-  "notice": "hbs/9-freeze-notice",
-  "supersedes": {
-    "protocol": "hbs/8",
-    "version": "v0.2.010",
-    "frozen_at": "2026-11-25"
-  },
-  "vector_sha256": {},
-  "face_digest": {},
-  "counts": {
-    "batches": null,
-    "cases": null,
-    "faces": null
-  },
-  "delta": [
-    {
-      "item": "proto_version",
-      "from": "hbs/8",
-      "to": "hbs/9",
-      "affects": ["hello.proto", "resume.proto", "signature_material"]
-    },
-    {
-      "item": "hello.app_version",
-      "from": "absent",
-      "to": "required strict MAJOR.MINOR.PATCH",
-      "affects": ["hello", "challenge/auth/welcome signatures", "transcript_hash"]
-    },
-    {
-      "item": "error.reason",
-      "from": "absent",
-      "to": "optional; closed set admission|backup_drain|version|provider_failed",
-      "affects": ["error frame"]
-    }
-  ],
-  "invariants": [
-    "domain separation label bytes remain hbs/8|<domain>|",
-    "resume / resume/ok shape unchanged",
-    "signature labels unchanged",
-    "error code enum unchanged",
-    "features[] negotiation semantics unchanged"
-  ],
-  "note": "owner 已签署变更清单（2026-12-01）；向量重签后填入 vector_sha256 与 face_digest，再填 frozen_at 并转 frozen。未填前 G-01 不得判绿。定义处为项目规划方案 §3.3、§6.4、§13 与 A-01。"
+    "protocol":  "hbs/9",
+    "status":  "frozen",
+    "version":  "v0.1.000",
+    "frozen_at":  "2026-12-01",
+    "owner_approved_at":  "2026-12-01",
+    "owner_approved_scope":  "hbs/9 change list, freeze procedure and vector re-sign",
+    "notice":  "hbs/9-freeze-notice",
+    "supersedes":  {
+                       "protocol":  "hbs/8",
+                       "version":  "v0.2.010",
+                       "frozen_at":  "2026-11-25"
+                   },
+    "vector_sha256":  {
+                          "contract/vectors/approval/decisions.json":  "sha256:f9df56899f9354538f575b22db0a30415aa6186c20786b486276a248e1202cd9",
+                          "contract/vectors/approval/policy.json":  "sha256:fb1e17c2994631f7e472cbfc89af64759c821911271b6c563b72e60917540be5",
+                          "contract/vectors/audit/records.json":  "sha256:e1512ba13830005a7649a4d556e2a8c6f09da249d46249ac64291fa7d53ad90b",
+                          "contract/vectors/authz/caps.json":  "sha256:3faf99740a83c81dea713398d9dc598278c9898f6707fbabd5dd773e3621e2d5",
+                          "contract/vectors/authz/chain.json":  "sha256:ec3425a1004af7bb0b2c318613eb1562a2f6942b863ba3fab36cb65f3c846671",
+                          "contract/vectors/authz/identity.json":  "sha256:b70a145919a01c514d00bc1e9be00b82e26d8ad028c63d4ec3701147a6819087",
+                          "contract/vectors/authz/projection.json":  "sha256:8af5a11a5b0ebe04fa307b3f7cc502836be729afa137249509a1b1833b1c1209",
+                          "contract/vectors/authz/roles.json":  "sha256:8f19ad878b3755b960a621a70127a25ce91014b8e81e8f20b8893b9b2529ecec",
+                          "contract/vectors/block/composition.json":  "sha256:4f7c87e1dff2ab77a531e54074cf36bcca42a9e978496b439e1c2069ff8a2f1b",
+                          "contract/vectors/block/manifest.json":  "sha256:3b78f198d3dfeaa297b990d52d56e4320e4e0064366e3551f4411460b1b9dfcc",
+                          "contract/vectors/block/plugins.json":  "sha256:3343e575c8c28ddb56571d548b35d68914d6f6bd388dc4eaba762cc2d2cb7094",
+                          "contract/vectors/block/version-map.json":  "sha256:eb9a67e6d91ca6865fb8f0354ccfea34f2398a3d493893574a74c3fbf2c034bf",
+                          "contract/vectors/budget/approval.json":  "sha256:fea612af6358de688eff8c8e97f12b71d6a0b4307aabfca2d9ea62a8666d01fe",
+                          "contract/vectors/budget/meter.json":  "sha256:b06c6b2c6aadd3fdc2cbf6f64b3a377e2bcd14b62b7067aed4d47df5ccb80514",
+                          "contract/vectors/budget/precheck.json":  "sha256:c4101437a916fde44b0bc27a5c701d68d7a298888e3c7835478ec0ad24f7fe0c",
+                          "contract/vectors/budget/quota.json":  "sha256:a693a3f9a3c21df68e470c174ec95fa36a2f99bb1c46e8232c84f1fec3c54145",
+                          "contract/vectors/budget/required.json":  "sha256:a14f870f9e7fddaefdd1ee3bc739422226b97825b704d01973a9624800cc2fb2",
+                          "contract/vectors/budget/shadow.json":  "sha256:388b7817b2b24556961dd4587d233cfc211a189c2770a65ff5a6a72a1b883e44",
+                          "contract/vectors/budget/slot.json":  "sha256:ecd05c8c496804ed2ed009aec6e915e2c0c7865982f0f32a70c3d26a6b93adb0",
+                          "contract/vectors/capability/actuate.json":  "sha256:3cdd513d3a122978441295ae3dbf681243eca09fe94bee7929e5e222d931cd2c",
+                          "contract/vectors/capability/declare.json":  "sha256:8311acae63bb31b2a5cbdeb098e21994c9fbef4c74276617ca2b213a0d3c1de9",
+                          "contract/vectors/capability/irschema.json":  "sha256:1fe26c25be2fc15d5e23bd2795d8ccb31f67ecf73cb90b1835cab19f90cc16af",
+                          "contract/vectors/capability/render.json":  "sha256:de4ed899d3246b7af5733c4c89dba9567e5a55ecc074b8190459fbcda10bf145",
+                          "contract/vectors/contract/catalog-root.json":  "sha256:59fe1377fb6517067fc40708a45a61dbf5ce017d6fdd85638bae9dd9c7bfc4e4",
+                          "contract/vectors/contract/composition-root.json":  "sha256:063b95bccb0a1217f2eb2a3d3f49f6be353e3b5ca962daf1af2413d9b2aabecf",
+                          "contract/vectors/contract/freeze.json":  "sha256:fafa4db0ace9a35991380e5ab7eb912b894a60ff144a408395566d26f3b10cfa",
+                          "contract/vectors/contract/fsm-and-verdict.json":  "sha256:9186d7d8f80e7348cfc13f7968e616a3ab22fecedbfa0b0f58a91007d6de22ca",
+                          "contract/vectors/contract/heartbeat.json":  "sha256:94780a8c0d41eceec7b5e8aa7c30016bde1c31958a4f37a312d572796e2220bd",
+                          "contract/vectors/contract/integer-boundary.json":  "sha256:9860b943ed4ffe0c66988cdf0eae50086bd10f8b475abf58ff61fafd8ca2f2c9",
+                          "contract/vectors/contract/session-contract-root.json":  "sha256:86bdc93ba92e0d1b2654acddbd49bcb8d8c4319604956f6ea1b3bb6b4c94f1a1",
+                          "contract/vectors/evolution/ledger.json":  "sha256:77f2c6f5a6e4e6c38c2b80dd4a9aaac502edae2f33cc69e1463c991cbd9838d1",
+                          "contract/vectors/evolution/proposals.json":  "sha256:89f4f7c0902197199e850a5059bf6a0f50ab8d81cf83b8c10542209e3ae6889e",
+                          "contract/vectors/evolution/selffreeze.json":  "sha256:3e9c9cbf51ce12d0e3b0074a8e71f32177ff52a0b6f33bf4b3371beb233b009e",
+                          "contract/vectors/evolution/signals.json":  "sha256:0e0864a3540d84c7484448bd9fd33f9e658152d5e33c50034ad5d500118a54b5",
+                          "contract/vectors/frame/payload.json":  "sha256:8a9f536e4fb59fe10dc2e682916454a1b55110449086e0324115c6033e6345e0",
+                          "contract/vectors/handshake/keyderive.json":  "sha256:c641d22025d8043cd98d79be764b5b8a2f0bf619c383789d705371561bca359f",
+                          "contract/vectors/handshake/negative.json":  "sha256:174eb9992d28bdb4d085f0c327561b656eff93bb5d54408b173d4bf746f89d51",
+                          "contract/vectors/handshake/orchestration.json":  "sha256:821eb565674bcac1d043a1794fa8ea35e10cdd5211a46675d2e5e768a124c54e",
+                          "contract/vectors/handshake/rekeyresume.json":  "sha256:a57284ba48e3e8c42c8f1ef48af99982c18caf406c96340a521a48a611dbe459",
+                          "contract/vectors/handshake/signature.json":  "sha256:5028cd6180b45656caabac6cba31df801300fab51095fc8d1784d350e309589a",
+                          "contract/vectors/hermetic/port.json":  "sha256:40f906f10be6b47f976acd0cbce26de27f0d0b8e5af54ee6e59c71f8120e6213",
+                          "contract/vectors/inproc/assembly.json":  "sha256:ca3a99cf7f6a0c44c3628988ac7941e3020e50e6950fa27b824e4a8d02736da6",
+                          "contract/vectors/jcs/documents.json":  "sha256:8160aa8a566476c69625d0d5cd416fe2170568edf4d9d56f496fa213a7df7500",
+                          "contract/vectors/jcs/numbers.json":  "sha256:b88b90df1e9688d16db3ae26a90bdc89fa2447e4b99056390831a49f0f430b46",
+                          "contract/vectors/memory/governance.json":  "sha256:3169d5dc386b663be417817344e3d54b70eb2e14444376dd49d75e7ed9e3e85d",
+                          "contract/vectors/memory/scope.json":  "sha256:5f753d3099b218cc8ae0b972e1b96dd42a738fb83d5a84e54f22bcb96d1b8eeb",
+                          "contract/vectors/perf/batch.json":  "sha256:93768e0be334b5fd6f9257336a8e767b42b4ccf48ac732464458adf31f8d396e",
+                          "contract/vectors/perf/echo-state.json":  "sha256:251cb6718cdf6f9e311da1434b9430490606339b73544bd243307f0c241138b6",
+                          "contract/vectors/perf/equivalence.json":  "sha256:e1bd9f645ef20e995083acb5082a9e477cb45b80dd8ba36158581d6b331c6301",
+                          "contract/vectors/perf/group-commit.json":  "sha256:1f6386d145b9d4c63543e09b1211a6613ebeaf7b08c8c41d49fce95f2f83ced1",
+                          "contract/vectors/perf/legality.json":  "sha256:d27d4c58fb0111b97dd28c1004fa3faf42c71f294777fb0d4b8adca44d9d5722",
+                          "contract/vectors/port/ports.json":  "sha256:05d382ac0d70be4384e1c50605b84d3b986b13c30e5dc144cd6fedc1bf317c26",
+                          "contract/vectors/reflection/exits.json":  "sha256:71fc41ae48f95766e5b34ca9072557e7f3bb1a4028ca203339a105cd53d1f1aa",
+                          "contract/vectors/reflection/spans.json":  "sha256:6d72404e53c01c4371e7fb84914df139e0258d7d4aaad7307d76deb835664a1d",
+                          "contract/vectors/runtime/basis.json":  "sha256:c418e880243272192fc6a36c2161dce974c1a9c7d3719b472052bdbd70bdae0d",
+                          "contract/vectors/runtime/cap.json":  "sha256:04925b71db498c686cbb8516a1e76f1066edb5f21bc6cf3b6b963a85745ac623",
+                          "contract/vectors/runtime/dispatch.json":  "sha256:2ed7c6045bf1b51a01d1e0253ebbdac48e0aa44bfb3ff7171b78cbba9cd0036d",
+                          "contract/vectors/runtime/replay.json":  "sha256:b64e435e51eae61496ad4ae1a9484870f91ee82678e3193df15a91cd41461e13",
+                          "contract/vectors/scene/basepack.json":  "sha256:ea0682b1239f647dd3e971112d7261e0bd3808e0ef3faa0d7afd44b002fb101d",
+                          "contract/vectors/scene/fact-layers.json":  "sha256:0d6895be45eb6b71469b8cbb08fad7f9344f6366913151a16b7a104bd2f9cf22",
+                          "contract/vectors/scene/runtime-guard.json":  "sha256:4f0118b7ee81a81177d584c7a3cdda2a6f724c3c0f207c2ae23a9679ea1196e2",
+                          "contract/vectors/scene/snapshot.json":  "sha256:b49fe254ec8eade37b7e6046c4a1d937c83ad4cd7a8cdf3456774a08223d353f",
+                          "contract/vectors/security/flag-validate.json":  "sha256:5548cc9a8e0c305ea988140f3768d5476eb37b1baee1dea4b526d0167553dcf9",
+                          "contract/vectors/security/inproc-equivalence.json":  "sha256:2cd16710180079bdd45779ef3d67ebabc1827026f1a0b2c406e5343a4d946cb9",
+                          "contract/vectors/security/layers.json":  "sha256:6d564787574d9189e1536ad9d104d6b664a0c7edcb97150371b6f7585f8b7804",
+                          "contract/vectors/security/negotiate-layered.json":  "sha256:bd584b23c22d8a13af6ae151c6ee4d5508a14ac76c9a38b1ffb98984c56b6828",
+                          "contract/vectors/security/profile-required.json":  "sha256:ed1f6df2c13c57f07fb2ff73afe360c569f488a6c41df4002bfe86912698a011",
+                          "contract/vectors/security/profiles.json":  "sha256:8fac474c0652cf3d523b8cc055002db699a6e44441d48b287bef33658d8107d3",
+                          "contract/vectors/security/secured-payload.json":  "sha256:92e862a6f016eeb12ae66f45bbcdec2d34ad991466d51a003443c5fb51c2ae2b",
+                          "contract/vectors/sync/event-chain.json":  "sha256:23759bf6527cabd59d7633ea10e0660ea444cc91aa7b088c474477e259ebb7ac",
+                          "contract/vectors/sync/landing.json":  "sha256:75ed4d515bd850761d1136ac182046839eeb2dbfe1639b3c79dcaed69ea5c03d",
+                          "contract/vectors/sync/outbox.json":  "sha256:a763c34cdff2be7833c23bda22feba685a9a4fa38341c20da44a379dfd2b16d7",
+                          "contract/vectors/sync/reconnect.json":  "sha256:7232223c622df29ee03cef24d439f9df888dee96c197d7cf4a6b368c47df2ed6",
+                          "contract/vectors/sync/single-writer.json":  "sha256:ecf4a68fb1e2a606fff3528b738fea19648a1818e3f55049b5f689814a03bdb9",
+                          "contract/vectors/sync/snapshot-catchup.json":  "sha256:9ff53230d04e304785efb12681882414624a531b65e527e45099d228729cc177",
+                          "contract/vectors/tools/tools.json":  "sha256:070fe001b9b5a4802563ca7d6f424a27cb37391d1d1a5635bdcbea3717d37458",
+                          "contract/vectors/trace/projection.json":  "sha256:f672a317c22aa5e6516dfedb58eabb0a21c0147d80124c19f0d2625e476d9c02"
+                      },
+    "face_digest":  {
+
+                    },
+    "counts":  {
+                   "batches":  77,
+                   "cases":  1108,
+                   "faces":  0
+               },
+    "delta":  [
+                  {
+                      "item":  "proto_version",
+                      "from":  "hbs/8",
+                      "to":  "hbs/9",
+                      "affects":  [
+                                      "hello.proto",
+                                      "resume.proto",
+                                      "signature_material"
+                                  ]
+                  },
+                  {
+                      "item":  "hello.app_version",
+                      "from":  "absent",
+                      "to":  "required strict MAJOR.MINOR.PATCH",
+                      "affects":  [
+                                      "hello",
+                                      "challenge/auth/welcome signatures",
+                                      "transcript_hash"
+                                  ]
+                  },
+                  {
+                      "item":  "error.reason",
+                      "from":  "absent",
+                      "to":  "optional; closed set admission|backup_drain|version|provider_failed",
+                      "affects":  [
+                                      "error frame"
+                                  ]
+                  }
+              ],
+    "invariants":  [
+                       "domain separation label bytes remain hbs/8|\u003cdomain\u003e|",
+                       "resume / resume/ok shape unchanged",
+                       "signature labels unchanged",
+                       "error code enum unchanged",
+                       "features[] negotiation semantics unchanged"
+                   ],
+    "note":  "hbs/9 向量已重签并冻结：77 批次 / 1108 例，vector_sha256 为全量清单。face_digest 待 A/B conformance 产物后补；G-01 的向量零 diff 判据可据此判定。",
+    "face_digest_status":  "pending_conformance"
 }

@@ -1,0 +1,308 @@
+{
+  "batch": "evolution/selffreeze",
+  "group": "evolution",
+  "generator": "tools/gen_catalog",
+  "note": "§17.3 自我冻结与 §17.4 验证者集合归一的用例：变更审查四条件（sf-01…sf-07）、运行期自改与热替换全拒并留审计（sf-08…sf-14）、验证者集合归一的归类断言（sf-15/sf-16）。期望只有结论码、归类码与布尔断言。",
+  "surfaces": [
+    "conformance 向量",
+    "门禁实现",
+    "evolver",
+    "sandbox 实现"
+  ],
+  "cases": [
+    {
+      "id": "sf-01",
+      "op": "review",
+      "scenario": "验证者集合变更自证即拒（conformance 向量）",
+      "input": {
+        "change": {
+          "path": "contract/vectors/evolution/ledger.json",
+          "self_certified": true,
+          "approvals": [
+            "owner",
+            "qa"
+          ],
+          "separate_build": true
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_VERIFIER_SELF_CERTIFIED"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-02",
+      "op": "review",
+      "scenario": "门禁实现变更必须 owner 审批",
+      "input": {
+        "change": {
+          "path": "tools/checkevolution/main.go",
+          "self_certified": false,
+          "approvals": [
+            "qa",
+            "qa2"
+          ],
+          "separate_build": true
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_VERIFIER_NEEDS_OWNER"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-03",
+      "op": "review",
+      "scenario": "evolver 变更须至少两人审批（防单点污染）",
+      "input": {
+        "change": {
+          "path": "evolver/gen.go",
+          "self_certified": false,
+          "approvals": [
+            "owner"
+          ],
+          "separate_build": true
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_VERIFIER_NEEDS_SECOND_APPROVAL"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-04",
+      "op": "review",
+      "scenario": "sandbox 实现属验证者集合，必须单独构建",
+      "input": {
+        "change": {
+          "path": "internal/l1/sandboxport/sandboxport.go",
+          "self_certified": false,
+          "approvals": [
+            "owner",
+            "qa"
+          ],
+          "separate_build": false
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_VERIFIER_SEPARATE_BUILD_REQUIRED"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-05",
+      "op": "review",
+      "scenario": "验证者集合变更四条件齐备则放行",
+      "input": {
+        "change": {
+          "path": "internal/l1/verifier/verifier.go",
+          "self_certified": false,
+          "approvals": [
+            "owner",
+            "qa"
+          ],
+          "separate_build": true
+        }
+      },
+      "expected": {
+        "approved": true
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-06",
+      "op": "review",
+      "scenario": "非验证者变更允许进化自行提出（L1 策略自调的正当路径）",
+      "input": {
+        "change": {
+          "path": "internal/l1/evidence/evidence.go",
+          "self_certified": true,
+          "separate_build": false
+        }
+      },
+      "expected": {
+        "approved": true
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-07",
+      "op": "review",
+      "scenario": "空路径不可判定即拒",
+      "input": {
+        "change": {
+          "path": "",
+          "self_certified": false,
+          "separate_build": false
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_SELF_FREEZE_MALFORMED"
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-08",
+      "op": "runtime",
+      "scenario": "运行期安装闭包全拒并留审计",
+      "input": {
+        "runtime": {
+          "op": "install",
+          "actor": "user:u1",
+          "ts": 100
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_RUNTIME_SELF_MOD:install",
+        "allowed": false,
+        "audit": true
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-09",
+      "op": "runtime",
+      "scenario": "热替换全拒",
+      "input": {
+        "runtime": {
+          "op": "hotswap",
+          "actor": "user:u1",
+          "ts": 100
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_RUNTIME_SELF_MOD:hotswap",
+        "allowed": false
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-10",
+      "op": "runtime",
+      "scenario": "运行期改 composition_root 全拒",
+      "input": {
+        "runtime": {
+          "op": "patch",
+          "fields": [
+            "composition_root"
+          ],
+          "actor": "user:u1",
+          "ts": 100
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_RUNTIME_SELF_MOD:patch:composition_root",
+        "allowed": false
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-11",
+      "op": "runtime",
+      "scenario": "只读观测触碰闭包字段也拒（观测不读闭包字节）",
+      "input": {
+        "runtime": {
+          "op": "observe",
+          "fields": [
+            "closure_json.blocks"
+          ],
+          "actor": "user:u1",
+          "ts": 100
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_RUNTIME_CLOSURE_TOUCH:closure_json.blocks",
+        "allowed": false
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-12",
+      "op": "runtime",
+      "scenario": "不含闭包字段的只读观测放行",
+      "input": {
+        "runtime": {
+          "op": "observe",
+          "fields": [
+            "visible_caps"
+          ],
+          "actor": "user:u1",
+          "ts": 100
+        }
+      },
+      "expected": {
+        "allowed": true
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-13",
+      "op": "runtime",
+      "scenario": "无 actor 即不可审计：同样拒绝",
+      "input": {
+        "runtime": {
+          "op": "install",
+          "actor": "",
+          "ts": 100
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_SELF_MOD_NO_AUDIT",
+        "allowed": false
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-14",
+      "op": "runtime",
+      "scenario": "未知 op 一律 fail-closed",
+      "input": {
+        "runtime": {
+          "op": "frobnicate",
+          "actor": "user:u1",
+          "ts": 100
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_RUNTIME_SELF_MOD:frobnicate",
+        "allowed": false
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-15",
+      "op": "surface",
+      "scenario": "沙箱实现与 evolver 同属验证者集合",
+      "input": {
+        "path": "internal/l1/sandboxport/sandboxport.go"
+      },
+      "expected": {
+        "verifier": true
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    },
+    {
+      "id": "sf-16",
+      "op": "surface",
+      "scenario": "证据段实现不在验证者集合（可被进化自行改进）",
+      "input": {
+        "path": "internal/l1/evidence/evidence.go"
+      },
+      "expected": {
+        "verifier": false
+      },
+      "source": "《权威方案》§17.3 ⑤上线（世代化、原子安装、阈值预先声明）、§17.3 自我冻结（验证者集合）、§17.4 沙箱证据字段"
+    }
+  ]
+}

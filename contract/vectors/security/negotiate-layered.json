@@ -1,0 +1,174 @@
+{
+  "batch": "security",
+  "group": "negotiate-layered",
+  "generator": "tools/gen_catalog",
+  "note": "三层边界叠加档位协商向量（P4.1）：先校验本端配置层不可降 L1/L3，再复用 P1.2 冻结的 secprofile 判定 min(rank)/floor/监听准入，最后按协商档位重算 L2 能力集。错误码与 reason 沿用 §6.4 两级分层。",
+  "cases": [
+    {
+      "id": "sn-01",
+      "scenario": "配置层试图关 protocol_encryption：先于协商拒绝",
+      "input": {
+        "node_profile": "strict",
+        "hub_profile": "strict",
+        "floor": "standard",
+        "transport": "wss",
+        "app_layer": {
+          "protocol_encryption": false
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "floor_applied": false,
+        "parties": [
+          "app_layer.protocol_encryption"
+        ]
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sn-02",
+      "scenario": "两端 standard、对外 floor standard：协商 standard，L2 为档位全集",
+      "input": {
+        "node_profile": "standard",
+        "hub_profile": "standard",
+        "floor": "standard",
+        "transport": "wss"
+      },
+      "expected": {
+        "code": "OK",
+        "profile": "standard",
+        "floor_applied": true,
+        "l2_caps": [
+          "sensitive_namespace_signature",
+          "credential_field_encryption"
+        ]
+      },
+      "source": "《权威方案》§6.4 抗降级；§9.2 只收紧"
+    },
+    {
+      "id": "sn-03",
+      "scenario": "Node strict / Hub standard：取 min 后关闭一项 L2",
+      "input": {
+        "node_profile": "strict",
+        "hub_profile": "standard",
+        "floor": "standard",
+        "transport": "wss",
+        "app_layer": {
+          "credential_field_encryption": false
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "profile": "standard",
+        "floor_applied": true,
+        "l2_caps": [
+          "sensitive_namespace_signature"
+        ]
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sn-04",
+      "scenario": "min 低于对外 floor：SEC_POLICY_VIOLATION",
+      "input": {
+        "node_profile": "minimal",
+        "hub_profile": "standard",
+        "floor": "standard",
+        "transport": "wss"
+      },
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "below_floor_external",
+        "floor_applied": false
+      },
+      "source": "《权威方案》§6.4 抗降级；§9.2 只收紧"
+    },
+    {
+      "id": "sn-05",
+      "scenario": "本地 npipe 也不得用 app_layer 关审计层",
+      "input": {
+        "node_profile": "standard",
+        "hub_profile": "standard",
+        "floor": "strict",
+        "transport": "npipe",
+        "app_layer": {
+          "audit": false
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "floor_applied": false,
+        "parties": [
+          "app_layer.audit"
+        ]
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sn-06",
+      "scenario": "两端 strict：关闭两项 L2 后仍保留字段级保护",
+      "input": {
+        "node_profile": "strict",
+        "hub_profile": "strict",
+        "floor": "standard",
+        "transport": "wss",
+        "app_layer": {
+          "all_action_signature": false,
+          "payload_encryption": false
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "profile": "strict",
+        "floor_applied": true,
+        "l2_caps": [
+          "field_level_protection",
+          "sensitive_namespace_signature",
+          "credential_field_encryption"
+        ]
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sn-07",
+      "scenario": "本端档位非法：CONFIG_INVALID 先于对端判定",
+      "input": {
+        "node_profile": "strict",
+        "hub_profile": "std",
+        "floor": "standard",
+        "transport": "wss"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "floor_applied": false,
+        "parties": [
+          "security.profile"
+        ]
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sn-08",
+      "scenario": "协商得 minimal 后，app_layer 不得开启 standard 的 L2 能力",
+      "input": {
+        "node_profile": "minimal",
+        "hub_profile": "minimal",
+        "floor": "minimal",
+        "transport": "wss",
+        "allow_low_external": true,
+        "app_layer": {
+          "sensitive_namespace_signature": true
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "floor_applied": false,
+        "parties": [
+          "app_layer.sensitive_namespace_signature",
+          "security.profile#l2_caps"
+        ]
+      },
+      "source": "《权威方案》§6.4 抗降级；§9.2 只收紧"
+    }
+  ]
+}

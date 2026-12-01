@@ -1,0 +1,67 @@
+{
+  "batch": "jcs",
+  "group": "documents",
+  "generator": "tools/gen_catalog",
+  "note": "入参为 JSON 文本、期望为规范化文本，两侧各自解析后复算；`error` 非空的用例要求实现报错（判据为\"是否拒绝\"，不比对错误文案）。期望值转写自 RFC 8785 §3.2.2/§3.2.3 原文，生成器不调用任一实现的 JCS 代码。",
+  "cases": [
+    {
+      "id": "doc-rfc-3-2-2-example",
+      "scenario": "RFC §3.2.2 官方示例：数字重排 + 转义 + 字面量 + 键排序",
+      "input": "{\n  \"numbers\": [333333333.33333329, 1E30, 4.50,\n              2e-3, 0.000000000000000000000000001],\n  \"string\": \"\\u20ac$\\u000F\\u000aA'\\u0042\\u0022\\u005c\\\\\\\"\\/\",\n  \"literals\": [null, true, false]\n}",
+      "expected": "{\"literals\":[null,true,false],\"numbers\":[333333333.3333333,1e+30,4.5,0.002,1e-27],\"string\":\"€$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}",
+      "source": "RFC 8785 §3.2.2（JCS 规范化输出原文）"
+    },
+    {
+      "id": "doc-rfc-3-2-3-key-order",
+      "scenario": "RFC §3.2.3 官方示例：UTF-16 码元序（\\r \u003c 1 \u003c U+0080 \u003c ö \u003c € \u003c 增补平面 \u003c U+FB33）",
+      "input": "{\"\\u20ac\":\"Euro Sign\",\"\\r\":\"Carriage Return\",\"\\ufb33\":\"Hebrew Letter Dalet With Dagesh\",\"1\":\"One\",\"\\ud83d\\ude00\":\"Emoji: Grinning Face\",\"\\u0080\":\"Control\",\"\\u00f6\":\"Latin Small Letter O With Diaeresis\"}",
+      "expected": "{\"\\r\":\"Carriage Return\",\"1\":\"One\",\"\":\"Control\",\"ö\":\"Latin Small Letter O With Diaeresis\",\"€\":\"Euro Sign\",\"😀\":\"Emoji: Grinning Face\",\"דּ\":\"Hebrew Letter Dalet With Dagesh\"}",
+      "source": "RFC 8785 §3.2.3（排序后键序原文）"
+    },
+    {
+      "id": "doc-escapes-control-and-solidus",
+      "scenario": "控制字符按 \\b\\f\\n\\r\\t 与 \\u00xx 区分；'/' 不转义即输出；非控制字符原样输出",
+      "input": "{\"s\":\"\\b\\f\\t\\u0000\\u001f\\/€\\u00a0\"}",
+      "expected": "{\"s\":\"\\b\\f\\t\\u0000\\u001f/€ \"}",
+      "source": "RFC 8785 §3.2.2.2"
+    },
+    {
+      "id": "doc-astral-key-before-bmp",
+      "scenario": "增补平面键的 UTF-16 首码元为 0xD800，须排在 U+E000 之前（按码点序会相反）",
+      "input": "{\"\\ue000\":1,\"\\ud800\\udc00\":2}",
+      "expected": "{\"𐀀\":2,\"\":1}",
+      "source": "RFC 8785 §3.2.3（UTF-16 码元序）"
+    },
+    {
+      "id": "doc-duplicate-key-last-wins",
+      "scenario": "重复成员名取末次出现（与 ECMAScript JSON.parse 一致；RFC 8785 未强制，冻结以免两侧分歧）",
+      "input": "{\"a\":1,\"b\":2,\"a\":3}",
+      "expected": "{\"a\":3,\"b\":2}",
+      "source": "RFC 8785 §3.1（入参须为合法 JSON）+ ECMAScript JSON.parse 语义"
+    },
+    {
+      "id": "doc-lone-high-surrogate",
+      "scenario": "孤立高位代理必须报错（否则签名不可复现）",
+      "input": "{\"a\":\"\\ud800\"}",
+      "expected": null,
+      "error": "LONE_SURROGATE",
+      "source": "RFC 8785 §3.2.2.2 Note"
+    },
+    {
+      "id": "doc-lone-low-surrogate",
+      "scenario": "孤立低位代理必须报错",
+      "input": "{\"a\":\"\\udc00\"}",
+      "expected": null,
+      "error": "LONE_SURROGATE",
+      "source": "RFC 8785 §3.2.2.2 Note"
+    },
+    {
+      "id": "doc-number-out-of-range",
+      "scenario": "1e400 超出双精度取值域，不得静默改写为 Infinity",
+      "input": "{\"n\":1e400}",
+      "expected": null,
+      "error": "NON_FINITE",
+      "source": "RFC 8785 §3.2.2.3（NaN/Infinity 必须报错）"
+    }
+  ]
+}

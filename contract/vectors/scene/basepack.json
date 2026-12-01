@@ -1,0 +1,571 @@
+{
+  "batch": "scene/basepack",
+  "group": "scene",
+  "generator": "tools/gen_catalog",
+  "note": "基础包整体替换准入向量：kernel 零 diff + 同为 L1 + 端口集合相同 + 约束只收紧；期望码与参与方为声明，A/B 两侧独立判定。kernel 实际摘要由 kernelguard 在闭包证据与 check_scene 中核对，不写入本批。",
+  "cases": [
+    {
+      "id": "bp-01",
+      "scenario": "同端口同约束、kernel 零 diff：允许整体替换",
+      "op": "replace",
+      "input": {
+        "from": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.min.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        },
+        "kernel_after": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "kernel_before": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "to": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.alt.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "parties": [
+          "base.alt.cfg",
+          "base.min.cfg"
+        ]
+      },
+      "source": "《权威方案》§2.1/§2.2/§2.6/§2.7；decisions.md#D-051；docs/P3.1-谱系边界表.md §2"
+    },
+    {
+      "id": "bp-02",
+      "scenario": "L0 摘要漂移：L0 不可插拔，替换一律拒绝",
+      "op": "replace",
+      "input": {
+        "from": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.min.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        },
+        "kernel_after": "sha256:cdab3210cdab3210cdab3210cdab3210cdab3210cdab3210cdab3210cdab3210",
+        "kernel_before": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "to": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.alt.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        }
+      },
+      "expected": {
+        "code": "KERNEL_DIFF",
+        "parties": [
+          "kernel:before",
+          "kernel:after"
+        ]
+      },
+      "source": "《权威方案》§2.1/§2.2/§2.6/§2.7；decisions.md#D-051；docs/P3.1-谱系边界表.md §2"
+    },
+    {
+      "id": "bp-03",
+      "scenario": "替换成 L2 场景包：层级错位",
+      "op": "replace",
+      "input": {
+        "from": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.min.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        },
+        "kernel_after": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "kernel_before": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "to": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.alt.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L2",
+          "version": "v0.1.000"
+        }
+      },
+      "expected": {
+        "code": "NOT_L1_BASE_PACK",
+        "parties": [
+          "base.alt.cfg",
+          "base.min.cfg"
+        ]
+      },
+      "source": "《权威方案》§2.1/§2.2/§2.6/§2.7；decisions.md#D-051；docs/P3.1-谱系边界表.md §2"
+    },
+    {
+      "id": "bp-04",
+      "scenario": "少一个端口：依赖边无从解析",
+      "op": "replace",
+      "input": {
+        "from": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.min.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        },
+        "kernel_after": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "kernel_before": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "to": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.alt.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        }
+      },
+      "expected": {
+        "code": "PORT_SET_MISMATCH",
+        "parties": [
+          "event.append@1.0"
+        ]
+      },
+      "source": "《权威方案》§2.1/§2.2/§2.6/§2.7；decisions.md#D-051；docs/P3.1-谱系边界表.md §2"
+    },
+    {
+      "id": "bp-05",
+      "scenario": "多一个端口：新增实现须走场景声明而非偷渡",
+      "op": "replace",
+      "input": {
+        "from": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.min.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        },
+        "kernel_after": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "kernel_before": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "to": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.alt.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "trace.emit@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        }
+      },
+      "expected": {
+        "code": "PORT_SET_MISMATCH",
+        "parties": [
+          "trace.emit@1.0"
+        ]
+      },
+      "source": "《权威方案》§2.1/§2.2/§2.6/§2.7；decisions.md#D-051；docs/P3.1-谱系边界表.md §2"
+    },
+    {
+      "id": "bp-06",
+      "scenario": "同 key 不同 kind：端口集合不等",
+      "op": "replace",
+      "input": {
+        "from": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.min.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        },
+        "kernel_after": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "kernel_before": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "to": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.alt.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "slot"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        }
+      },
+      "expected": {
+        "code": "PORT_SET_MISMATCH",
+        "parties": [
+          "event.append@1.0"
+        ]
+      },
+      "source": "《权威方案》§2.1/§2.2/§2.6/§2.7；decisions.md#D-051；docs/P3.1-谱系边界表.md §2"
+    },
+    {
+      "id": "bp-07",
+      "scenario": "null → standard 属收紧：允许",
+      "op": "replace",
+      "input": {
+        "from": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.min.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        },
+        "kernel_after": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "kernel_before": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "to": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": "standard"
+          },
+          "id": "base.alt.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "parties": [
+          "base.alt.cfg",
+          "base.min.cfg"
+        ]
+      },
+      "source": "《权威方案》§2.1/§2.2/§2.6/§2.7；decisions.md#D-051；docs/P3.1-谱系边界表.md §2"
+    },
+    {
+      "id": "bp-08",
+      "scenario": "已有约束被删改：只收紧违规",
+      "op": "replace",
+      "input": {
+        "from": {
+          "constraints": {
+            "budget": "limited",
+            "perf": null,
+            "security": null
+          },
+          "id": "base.min.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        },
+        "kernel_after": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "kernel_before": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "to": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.alt.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        }
+      },
+      "expected": {
+        "code": "TIGHTEN_ONLY_VIOLATION",
+        "parties": [
+          "base.alt.cfg#budget",
+          "base.min.cfg#budget"
+        ]
+      },
+      "source": "《权威方案》§2.1/§2.2/§2.6/§2.7；decisions.md#D-051；docs/P3.1-谱系边界表.md §2"
+    },
+    {
+      "id": "bp-09",
+      "scenario": "standard → null 属放宽：拒绝",
+      "op": "replace",
+      "input": {
+        "from": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": "standard"
+          },
+          "id": "base.min.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        },
+        "kernel_after": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "kernel_before": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "to": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.alt.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        }
+      },
+      "expected": {
+        "code": "TIGHTEN_ONLY_VIOLATION",
+        "parties": [
+          "base.alt.cfg#security",
+          "base.min.cfg#security"
+        ]
+      },
+      "source": "《权威方案》§2.1/§2.2/§2.6/§2.7；decisions.md#D-051；docs/P3.1-谱系边界表.md §2"
+    },
+    {
+      "id": "bp-10",
+      "scenario": "多处冲突：kernel 判定优先，确定性短路",
+      "op": "replace",
+      "input": {
+        "from": {
+          "constraints": {
+            "budget": null,
+            "perf": null,
+            "security": null
+          },
+          "id": "base.min.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            },
+            {
+              "key": "event.append@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.000"
+        },
+        "kernel_after": "sha256:cdab3210cdab3210cdab3210cdab3210cdab3210cdab3210cdab3210cdab3210",
+        "kernel_before": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "to": {
+          "constraints": {
+            "budget": "unlimited",
+            "perf": null,
+            "security": null
+          },
+          "id": "base.alt.cfg",
+          "provides": [
+            {
+              "key": "cfg.layer@1.0",
+              "kind": "port"
+            }
+          ],
+          "type": "L2",
+          "version": "v0.1.000"
+        }
+      },
+      "expected": {
+        "code": "KERNEL_DIFF",
+        "parties": [
+          "kernel:before",
+          "kernel:after"
+        ]
+      },
+      "source": "《权威方案》§2.1/§2.2/§2.6/§2.7；decisions.md#D-051；docs/P3.1-谱系边界表.md §2"
+    }
+  ]
+}

@@ -1,0 +1,551 @@
+{
+  "batch": "budget",
+  "group": "required",
+  "generator": "tools/gen_catalog",
+  "note": "P8.3 ② 落地：声明任何 `cost/meter` source 则 `budget` 必须给 `unit` 与 `per`，缺一构建失败；无 source 时 `budget` 可为 null 并仍记录 `budget_digest`（D-085 已让 lock 覆盖该摘要）。source 从场景已有机制声明推导，不新增 `budget.sources` 第八键（§11.4 七键唯一视图，D-084）。",
+  "sources": [
+    "《权威方案》§11.4 预算槽位与条件必填表",
+    "《权威方案》§11.2 `cost/meter` source 枚举",
+    "decisions.md#D-086（source 声明从已有机制槽位推导；空 source 允许 null 预算）"
+  ],
+  "labels": {
+    "lock_cover": "closure.lock.budget_digest（P8.3 ① 已落地）",
+    "scope": "conditional_required_unit_per",
+    "shadow_cost": "budget/shadow（P8.3 ② 同批）"
+  },
+  "cases": [
+    {
+      "id": "br-01-no-source-null-budget",
+      "scenario": "无计量 source + budget=null → 合法并记录 null 路径",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1"
+        },
+        "budget": null,
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": []
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "OK",
+        "budget_null": true
+      }
+    },
+    {
+      "id": "br-02-tool-source-null-budget",
+      "scenario": "声明 tool source 但 budget=null → 缺 unit/per",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1"
+        },
+        "budget": null,
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": [
+              "echo.route"
+            ]
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_UNIT_OR_PER_MISSING",
+        "field": "budget",
+        "sources": [
+          "tool"
+        ]
+      }
+    },
+    {
+      "id": "br-03-tool-source-missing-unit",
+      "scenario": "tool source + 只给 per → 缺 unit",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1"
+        },
+        "budget": {
+          "per": "turn"
+        },
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": [
+              "echo.route"
+            ]
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_UNIT_OR_PER_MISSING",
+        "field": "budget.unit/per",
+        "sources": [
+          "tool"
+        ]
+      }
+    },
+    {
+      "id": "br-04-tool-source-missing-per",
+      "scenario": "tool source + 只给 unit → 缺 per",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1"
+        },
+        "budget": {
+          "unit": "token"
+        },
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": [
+              "echo.route"
+            ]
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_UNIT_OR_PER_MISSING",
+        "field": "budget.unit/per",
+        "sources": [
+          "tool"
+        ]
+      }
+    },
+    {
+      "id": "br-05-tool-source-valid",
+      "scenario": "tool source + token/turn → 合法",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1"
+        },
+        "budget": {
+          "per": "turn",
+          "unit": "token"
+        },
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": [
+              "echo.route"
+            ]
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "OK",
+        "sources": [
+          "tool"
+        ]
+      }
+    },
+    {
+      "id": "br-06-memory-source-valid",
+      "scenario": "memory scopes + call/session → 合法",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1"
+        },
+        "budget": {
+          "per": "session",
+          "unit": "call"
+        },
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": [
+              "user"
+            ]
+          },
+          "tools": {
+            "allow": []
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "OK",
+        "sources": [
+          "memory"
+        ]
+      }
+    },
+    {
+      "id": "br-07-reflection-source-valid",
+      "scenario": "max_reflection_rounds\u003e0 → reflection source 齐备",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1"
+        },
+        "budget": {
+          "per": "turn",
+          "unit": "token"
+        },
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 2
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": []
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "OK",
+        "sources": [
+          "reflection"
+        ]
+      }
+    },
+    {
+      "id": "br-08-llm-source-valid",
+      "scenario": "bindings.llm.* → llm source 齐备",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1",
+          "llm.call": "plugin.llm@1"
+        },
+        "budget": {
+          "per": "turn",
+          "unit": "token"
+        },
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": []
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "OK",
+        "sources": [
+          "llm"
+        ]
+      }
+    },
+    {
+      "id": "br-09-multi-sources-dedup",
+      "scenario": "四 source 同时声明 → 去重排序，unit/per 只判一次",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1",
+          "llm.call": "plugin.llm@1"
+        },
+        "budget": {
+          "per": "turn",
+          "unit": "token"
+        },
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 1
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": [
+              "user"
+            ]
+          },
+          "tools": {
+            "allow": [
+              "echo.route"
+            ]
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "OK",
+        "sources": [
+          "llm",
+          "memory",
+          "reflection",
+          "tool"
+        ]
+      }
+    },
+    {
+      "id": "br-10-missing-budget-key",
+      "scenario": "缺 budget 键（不是 null）→ 构建失败",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1"
+        },
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": []
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_SLOT_MISSING",
+        "field": "budget"
+      }
+    },
+    {
+      "id": "br-11-budget-bad-shape",
+      "scenario": "budget 为字符串 → 形状错误",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1"
+        },
+        "budget": "not-an-object",
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": []
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_SLOT_BAD_SHAPE",
+        "field": "budget"
+      }
+    },
+    {
+      "id": "br-12-no-source-with-declaration",
+      "scenario": "无 source 但给了合法声明 → 合法（不强制 null）",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1"
+        },
+        "budget": {
+          "per": "scene",
+          "unit": "ms"
+        },
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": []
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "OK"
+      }
+    },
+    {
+      "id": "br-13-no-source-bad-unit",
+      "scenario": "无 source 仍不得给货币单位（C17 不绑定货币）",
+      "scene": {
+        "bindings": {
+          "cfg.layer": "base@1"
+        },
+        "budget": {
+          "per": "turn",
+          "unit": "usd"
+        },
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": []
+          }
+        }
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_UNIT_OR_PER_MISSING",
+        "field": "budget.unit/per"
+      }
+    },
+    {
+      "id": "br-14-llm-kind-under-non-llm-key",
+      "scenario": "绑定键 `svc.chat` 指向 kind=llm 的插件 + budget=null → 仍缺 unit/per",
+      "scene": {
+        "bindings": {
+          "svc.chat": "plugin.llm@v0.1.000"
+        },
+        "budget": null,
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": []
+          }
+        }
+      },
+      "plugin_kinds": {
+        "plugin.llm@v0.1.000": "llm"
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_UNIT_OR_PER_MISSING",
+        "field": "budget",
+        "sources": [
+          "llm"
+        ]
+      }
+    },
+    {
+      "id": "br-15-non-llm-kind-under-non-llm-key",
+      "scenario": "同一键名指向 kind=tool 的插件 → 不推导 llm source，null 预算合法",
+      "scene": {
+        "bindings": {
+          "svc.chat": "plugin.tts@v0.1.000"
+        },
+        "budget": null,
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": []
+          }
+        }
+      },
+      "plugin_kinds": {
+        "plugin.tts@v0.1.000": "tool"
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "OK",
+        "budget_null": true
+      }
+    },
+    {
+      "id": "br-16-llm-kind-under-non-llm-key-with-declaration",
+      "scenario": "键 `svc.chat` + kind=llm + token/turn → 合法",
+      "scene": {
+        "bindings": {
+          "svc.chat": "plugin.llm@v0.1.000"
+        },
+        "budget": {
+          "per": "turn",
+          "unit": "token"
+        },
+        "settings": {
+          "loop": {
+            "max_reflection_rounds": 0
+          },
+          "memory": {
+            "default_recall": false,
+            "durable_backend": null,
+            "scopes": []
+          },
+          "tools": {
+            "allow": []
+          }
+        }
+      },
+      "plugin_kinds": {
+        "plugin.llm@v0.1.000": "llm"
+      },
+      "source": "《权威方案》§11.4 条件必填表（source → unit/per；无 source 可 null）",
+      "expected": {
+        "code": "OK",
+        "sources": [
+          "llm"
+        ]
+      }
+    }
+  ]
+}

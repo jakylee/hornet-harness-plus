@@ -1,0 +1,388 @@
+{
+  "batch": "memory/governance",
+  "group": "memory",
+  "generator": "tools/gen_catalog",
+  "note": "§17.1 与 §13.3、§18.4 的判定逐条落成可复算用例：默认不召回（mg-01）、durable 需显式声明（mg-02/03）、跨用户零命中且照实留痕（mg-04）、单写者（mg-05）、级联完整性（mg-06/07/08/09）、审计 fail-closed（mg-10）、受控回溯的四道卡口（mr-01…mr-05）与只读性（mr-06）。期望只有结论码、条数、事件名与布尔结论，不含任何摘要值。",
+  "events": [
+    "memory/write",
+    "memory/recall",
+    "memory/forget",
+    "memory/expire",
+    "memory/resolve"
+  ],
+  "cases": [
+    {
+      "id": "mg-01",
+      "op": "session_default_no_recall",
+      "scenario": "默认 session 级、未声明召回：召回空结果且不产生 recall 事件（不是“召回了但不给看”）",
+      "input": {
+        "policy": {
+          "inject": false,
+          "durable_recall": false
+        },
+        "writer_role": "hub",
+        "scope": "session",
+        "write": true,
+        "requester": "u1",
+        "recall": true
+      },
+      "expected": {
+        "hits": 0,
+        "audit_types": [
+          "memory/write"
+        ],
+        "last_audit_type": "memory/write"
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mg-02",
+      "op": "durable_needs_declaration",
+      "scenario": "声明了召回但未声明 durable 召回：durable scope 一律拒（MEMORY_DURABLE_RECALL_NOT_DECLARED）",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": false
+        },
+        "writer_role": "hub",
+        "scope": "durable",
+        "write": true,
+        "requester": "u1",
+        "recall": true
+      },
+      "expected": {
+        "err_code": "CAP_DENIED",
+        "err_detail": "MEMORY_DURABLE_RECALL_NOT_DECLARED",
+        "hits": 0
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mg-03",
+      "op": "durable_declared_recall",
+      "scenario": "场景显式声明 durable 召回且请求者为记忆归属者：命中 1 条，且注入前已落 memory/recall",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "scope": "durable",
+        "write": true,
+        "requester": "u1",
+        "recall": true
+      },
+      "expected": {
+        "hits": 1,
+        "audit_types": [
+          "memory/write",
+          "memory/recall"
+        ],
+        "last_audit_type": "memory/recall"
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mg-04",
+      "op": "cross_user_zero_hits",
+      "scenario": "跨 user 召回：空结果（不是报错后放行），但尝试本身照实落 memory/recall",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "scope": "durable",
+        "write": true,
+        "requester": "u2",
+        "recall": true
+      },
+      "expected": {
+        "hits": 0,
+        "last_audit_type": "memory/recall"
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mg-05",
+      "op": "write_requires_hub",
+      "scenario": "写者角色声明为 node：构造即拒（只有 Hub 可写事实源，C10）",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "node",
+        "scope": "durable"
+      },
+      "expected": {
+        "err_code": "CONFIG_FORBIDDEN",
+        "err_detail": "MEMORY_WRITER_NOT_HUB"
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mg-06",
+      "op": "backend_without_forget",
+      "scenario": "注册一个不支持 forget 的后端：注册即拒（级联不成立就不许上线）",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "backend_forget": false,
+        "scope": "durable"
+      },
+      "expected": {
+        "err_code": "BLOCK_DEP_UNRESOLVED",
+        "err_detail": "MEMORY_FORGET_NO_CASCADE"
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mg-07",
+      "op": "forget_cascade_two_copies",
+      "scenario": "两份副本执行 forget：级联清单含 2 个后端、回读零残留、落 memory/forget",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "backends": 2,
+        "scope": "durable",
+        "write": true,
+        "forget": true,
+        "forget_reason": "user_revoked"
+      },
+      "expected": {
+        "residual": 0,
+        "cascade_len": 2,
+        "audit_types": [
+          "memory/forget"
+        ]
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mg-08",
+      "op": "forget_without_reason",
+      "scenario": "缺 reason 的 forget：一律拒且**不得产生删除动作**（残留仍为 1）",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "scope": "durable",
+        "write": true,
+        "forget": true
+      },
+      "expected": {
+        "err_detail": "MEMORY_FORGET_NO_REASON",
+        "residual": 1
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mg-09",
+      "op": "expire_lands_event",
+      "scenario": "租约到期由 Hub 触发清理：条目清空且落 memory/expire",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "scope": "session",
+        "write": true,
+        "write_ttl": 1,
+        "expire": true
+      },
+      "expected": {
+        "residual": 0,
+        "audit_types": [
+          "memory/expire"
+        ],
+        "last_audit_type": "memory/expire"
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mg-10",
+      "op": "audit_fail_closed",
+      "scenario": "审计链写失败：召回 fail-closed（AUDIT_DEGRADED）且不交出任何命中",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "scope": "durable",
+        "write": true,
+        "requester": "u1",
+        "audit_fail": true
+      },
+      "expected": {
+        "err_code": "AUDIT_DEGRADED",
+        "hits": 0
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mr-01",
+      "op": "resolve_denied",
+      "scenario": "回溯被审批人 deny：不给正文，仍落 memory/resolve 审计",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "scope": "durable",
+        "write": true,
+        "requester": "u1",
+        "resolve": "deny"
+      },
+      "expected": {
+        "denied": "APPROVAL_DENIED",
+        "content": false,
+        "audit_types": [
+          "memory/resolve"
+        ]
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mr-02",
+      "op": "resolve_granted",
+      "scenario": "allow_scope 批了 content 且未过期：给出正文，并落 memory/resolve（审计只记 digest）",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "scope": "durable",
+        "write": true,
+        "requester": "u1",
+        "resolve": "grant",
+        "caps": [
+          "content"
+        ],
+        "ttl": 300
+      },
+      "expected": {
+        "content": true,
+        "audit_types": [
+          "memory/resolve"
+        ]
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mr-03",
+      "op": "resolve_cross_user",
+      "scenario": "跨 user 回溯他人 digest：AUTHZ_CROSS_USER，另落既有 authz/cross_user",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "scope": "durable",
+        "write": true,
+        "requester": "u2",
+        "resolve": "cross_user",
+        "caps": [
+          "content"
+        ],
+        "ttl": 300
+      },
+      "expected": {
+        "err_code": "AUTHZ_CROSS_USER",
+        "content": false,
+        "audit_types": [
+          "memory/resolve",
+          "authz/cross_user"
+        ]
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mr-04",
+      "op": "resolve_caps_empty",
+      "scenario": "allow_scope 的 caps 为空：零能力，不得给正文",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "scope": "durable",
+        "write": true,
+        "requester": "u1",
+        "resolve": "caps_empty",
+        "ttl": 300
+      },
+      "expected": {
+        "content": false,
+        "audit_types": [
+          "memory/resolve"
+        ]
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mr-05",
+      "op": "resolve_scope_expired",
+      "scenario": "allow_scope 有效期已过：按失效拒，不缓存批准",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "scope": "durable",
+        "write": true,
+        "requester": "u1",
+        "resolve": "expired",
+        "caps": [
+          "content"
+        ],
+        "ttl": 10
+      },
+      "expected": {
+        "denied": "APPROVAL_DENIED",
+        "content": false
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    },
+    {
+      "id": "mr-06",
+      "op": "resolve_read_only",
+      "scenario": "回溯不改变事实源：调用前后后端副本数不变",
+      "input": {
+        "policy": {
+          "inject": true,
+          "durable_recall": true
+        },
+        "writer_role": "hub",
+        "scope": "durable",
+        "write": true,
+        "requester": "u1",
+        "resolve": "grant",
+        "caps": [
+          "content"
+        ],
+        "ttl": 300
+      },
+      "expected": {
+        "content": true,
+        "count_unchanged": true
+      },
+      "source": "《权威方案》§17.1 记忆默认口径、§13.3 记忆事件子流与级联、§18.4 受控回溯、§10.3 记忆维"
+    }
+  ]
+}

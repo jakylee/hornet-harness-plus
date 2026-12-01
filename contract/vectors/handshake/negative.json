@@ -1,0 +1,186 @@
+{
+  "batch": "handshake",
+  "group": "hub-auth-negative",
+  "generator": "tools/gen_catalog",
+  "note": "声明式步骤：两侧各自解释 steps 复算，语义只存在于向量里；由 tools/gen_catalog 统一生成（D-032）；detail 字段非契约码，§14.3 九个关键码裁决前不得对外使用",
+  "pubs": {
+    "pub1": "0101010101010101010101010101010101010101010101010101010101010101",
+    "pub2": "0202020202020202020202020202020202020202020202020202020202020202"
+  },
+  "cases": [
+    {
+      "id": "pair-unpinned-allowed",
+      "scenario": "need=pair 允许未 pin 的 hub_pub",
+      "steps": [
+        {
+          "op": "verify_hub",
+          "pub": "pub1",
+          "need": "pair"
+        }
+      ],
+      "expected": {
+        "code": "OK"
+      },
+      "observed": {
+        "code": "OK"
+      },
+      "pass": true
+    },
+    {
+      "id": "auth-unpinned-rejected",
+      "scenario": "need=auth 且未 pin，断链",
+      "steps": [
+        {
+          "op": "verify_hub",
+          "pub": "pub1",
+          "need": "auth"
+        }
+      ],
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "UNPINNED_HUB"
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "UNPINNED_HUB"
+      },
+      "pass": true
+    },
+    {
+      "id": "forged-hub-pub",
+      "scenario": "指纹命中但提交的 hub_pub 与 pin 不符",
+      "steps": [
+        {
+          "op": "pin",
+          "pub": "pub1",
+          "proof": true
+        },
+        {
+          "op": "verify_hub",
+          "pub": "pub2",
+          "fingerprint_from": "pub1",
+          "need": "auth"
+        }
+      ],
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "PIN_MISMATCH"
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "PIN_MISMATCH"
+      },
+      "pass": true
+    },
+    {
+      "id": "pin-without-sas",
+      "scenario": "缺少 SAS 通过证明时写 pin",
+      "steps": [
+        {
+          "op": "pin",
+          "pub": "pub1"
+        }
+      ],
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "PIN_REQUIRES_SAS"
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "PIN_REQUIRES_SAS"
+      },
+      "pass": true
+    },
+    {
+      "id": "pin-fingerprint-mismatch",
+      "scenario": "写入声明的指纹与公钥复算不符",
+      "steps": [
+        {
+          "op": "pin",
+          "pub": "pub1",
+          "fingerprint": "declared-not-match",
+          "proof": true
+        }
+      ],
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "PIN_MISMATCH"
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "PIN_MISMATCH"
+      },
+      "pass": true
+    },
+    {
+      "id": "block-after-consecutive-fails",
+      "scenario": "连续失败达阈值后进入封禁窗口",
+      "steps": [
+        {
+          "op": "verify_hub",
+          "pub": "pub1",
+          "need": "auth",
+          "repeat": 5,
+          "ignore": true
+        },
+        {
+          "op": "verify_hub",
+          "pub": "pub1",
+          "need": "auth"
+        }
+      ],
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BLOCKED_WINDOW"
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BLOCKED_WINDOW"
+      },
+      "pass": true
+    },
+    {
+      "id": "pair-then-auth-ok",
+      "scenario": "SAS 通过写 pin 后 need=auth 命中",
+      "steps": [
+        {
+          "op": "pin",
+          "pub": "pub1",
+          "proof": true
+        },
+        {
+          "op": "verify_hub",
+          "pub": "pub1",
+          "need": "auth"
+        }
+      ],
+      "expected": {
+        "code": "OK"
+      },
+      "observed": {
+        "code": "OK"
+      },
+      "pass": true
+    },
+    {
+      "id": "bad-need-value",
+      "scenario": "need 取值非法",
+      "steps": [
+        {
+          "op": "verify_hub",
+          "pub": "pub1",
+          "need": "whatever"
+        }
+      ],
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "BAD_NEED"
+      },
+      "observed": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "BAD_NEED"
+      },
+      "pass": true
+    }
+  ]
+}

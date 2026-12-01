@@ -1,0 +1,484 @@
+{
+  "batch": "evolution/signals",
+  "group": "evolution",
+  "generator": "tools/gen_catalog",
+  "note": "§17.3 ①证据段的可判定门槛逐条落成用例：可归因不可伪造（ev-01…ev-03）、取值域与证据指针（ev-04…ev-06）、账本冲突（ev-07）、可用例的三条件（可复跑/1-minimal/可归因，ev-08…ev-13）、失败最小化（ev-14/ev-15）。期望只有结论码、归类码、条数与布尔断言。",
+  "labels": [
+    "accepted",
+    "corrected",
+    "rejected",
+    "abandoned",
+    "regressed"
+  ],
+  "kinds": [
+    "explicit",
+    "implicit"
+  ],
+  "cases": [
+    {
+      "id": "ev-01",
+      "op": "signal",
+      "scenario": "可归因：显式改口由用户本人签发，落账一条",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-1",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "explicit",
+            "label": "corrected",
+            "evidence_digest": "seq:42",
+            "ts": 1764000000
+          }
+        ]
+      },
+      "expected": {
+        "recorded": 1,
+        "signals_exported": 1
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-02",
+      "op": "signal",
+      "scenario": "不可伪造：node/evolver 代签即拒",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-2",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "evolver@v1",
+            "kind": "explicit",
+            "label": "corrected",
+            "evidence_digest": "seq:42",
+            "ts": 1764000000
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_SIGNAL_NOT_ATTRIBUTABLE"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-03",
+      "op": "signal",
+      "scenario": "隐式不得标 accepted（否则进化自我恭维）",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-3",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "implicit",
+            "label": "accepted",
+            "evidence_digest": "seq:43",
+            "ts": 1764000000
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_SIGNAL_IMPLICIT_NO_ACCEPT"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-04",
+      "op": "signal",
+      "scenario": "标签越域即拒（取值域唯一）",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-4",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "explicit",
+            "label": "happy",
+            "evidence_digest": "seq:44",
+            "ts": 1764000000
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_SIGNAL_BAD_LABEL"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-05",
+      "op": "signal",
+      "scenario": "无证据指针即拒（label 必须指回事件）",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-5",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "explicit",
+            "label": "rejected",
+            "evidence_digest": "",
+            "ts": 1764000000
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_SIGNAL_NO_EVIDENCE"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-06",
+      "op": "signal",
+      "scenario": "引用形态非法即拒（只认 seq:\u003cn\u003e 与 sha256:\u003c64hex\u003e）",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-6",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "explicit",
+            "label": "rejected",
+            "evidence_digest": "seq:0",
+            "ts": 1764000000
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_SIGNAL_BAD_EVIDENCE_DIGEST"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-07",
+      "op": "signal",
+      "scenario": "同 id 不同内容即冲突（不得用后写的系统事件抹掉用户否定）",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-1",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "explicit",
+            "label": "corrected",
+            "evidence_digest": "seq:42",
+            "ts": 1764000000
+          },
+          {
+            "signal_id": "sg-1",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "explicit",
+            "label": "rejected",
+            "evidence_digest": "seq:45",
+            "ts": 1764000000
+          }
+        ]
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_SIGNAL_DUPLICATE_CONFLICT"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-08",
+      "op": "case",
+      "scenario": "可复跑：minimal_repro 重跑复现 actual 且 1-minimal",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-1",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "implicit",
+            "label": "corrected",
+            "evidence_digest": "seq:42",
+            "ts": 1764000000
+          }
+        ],
+        "case": {
+          "case_id": "cs-1",
+          "intent_digest": "sha256:aa",
+          "closure_id": "closure:main",
+          "expected": "ok",
+          "actual": "boom",
+          "ttl": 1000,
+          "minimal_repro": [
+            "step:boom"
+          ],
+          "derived_from": [
+            "sg-1"
+          ]
+        }
+      },
+      "expected": {
+        "cases": 1
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-09",
+      "op": "case",
+      "scenario": "失败最小化：带冗余步骤即拒（先做最小化再入账）",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-1",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "implicit",
+            "label": "corrected",
+            "evidence_digest": "seq:42",
+            "ts": 1764000000
+          }
+        ],
+        "case": {
+          "case_id": "cs-1",
+          "intent_digest": "sha256:aa",
+          "closure_id": "closure:main",
+          "expected": "ok",
+          "actual": "boom",
+          "ttl": 1000,
+          "minimal_repro": [
+            "step:read",
+            "step:boom"
+          ],
+          "derived_from": [
+            "sg-1"
+          ]
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_CASE_NOT_MINIMAL"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-10",
+      "op": "case",
+      "scenario": "重跑观察与 actual 不符即不可复跑",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-1",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "implicit",
+            "label": "corrected",
+            "evidence_digest": "seq:42",
+            "ts": 1764000000
+          }
+        ],
+        "case": {
+          "case_id": "cs-1",
+          "intent_digest": "sha256:aa",
+          "closure_id": "closure:main",
+          "expected": "ok",
+          "actual": "different",
+          "ttl": 1000,
+          "minimal_repro": [
+            "step:boom"
+          ],
+          "derived_from": [
+            "sg-1"
+          ]
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_CASE_NOT_REPLAYABLE"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-11",
+      "op": "case",
+      "scenario": "derived_from 引用账本外信号即拒",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-1",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "implicit",
+            "label": "corrected",
+            "evidence_digest": "seq:42",
+            "ts": 1764000000
+          }
+        ],
+        "case": {
+          "case_id": "cs-1",
+          "intent_digest": "sha256:aa",
+          "closure_id": "closure:main",
+          "expected": "ok",
+          "actual": "boom",
+          "ttl": 1000,
+          "minimal_repro": [
+            "step:boom"
+          ],
+          "derived_from": [
+            "sg-missing"
+          ]
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_CASE_UNKNOWN_SIGNAL"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-12",
+      "op": "case",
+      "scenario": "无 derived_from 即拒（无 label 的用例不可归因）",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-1",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "implicit",
+            "label": "corrected",
+            "evidence_digest": "seq:42",
+            "ts": 1764000000
+          }
+        ],
+        "case": {
+          "case_id": "cs-1",
+          "intent_digest": "sha256:aa",
+          "closure_id": "closure:main",
+          "expected": "ok",
+          "actual": "boom",
+          "ttl": 1000,
+          "minimal_repro": [
+            "step:boom"
+          ],
+          "derived_from": null
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_CASE_NO_SIGNAL"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-13",
+      "op": "case",
+      "scenario": "ttl 非正即拒（用例不得无限期占位）",
+      "input": {
+        "signals": [
+          {
+            "signal_id": "sg-1",
+            "turn_id": "t-1",
+            "user_id": "u1",
+            "scene_ref": "scene:echo",
+            "closure_id": "closure:main",
+            "actor": "u1",
+            "kind": "implicit",
+            "label": "corrected",
+            "evidence_digest": "seq:42",
+            "ts": 1764000000
+          }
+        ],
+        "case": {
+          "case_id": "cs-1",
+          "intent_digest": "sha256:aa",
+          "closure_id": "closure:main",
+          "expected": "ok",
+          "actual": "boom",
+          "ttl": 0,
+          "minimal_repro": [
+            "step:boom"
+          ],
+          "derived_from": [
+            "sg-1"
+          ]
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_CASE_BAD_TTL"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-14",
+      "op": "minimize",
+      "scenario": "最小化收敛到单步且为 1-minimal",
+      "input": {
+        "steps": [
+          "step:read",
+          "step:noise",
+          "step:boom",
+          "step:log"
+        ]
+      },
+      "expected": {
+        "min_steps": 1,
+        "one_minimal": true
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "ev-15",
+      "op": "minimize",
+      "scenario": "不失败的序列不可最小化（返回空）",
+      "input": {
+        "steps": [
+          "step:read",
+          "step:log"
+        ]
+      },
+      "expected": {
+        "min_steps": 0
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    }
+  ]
+}

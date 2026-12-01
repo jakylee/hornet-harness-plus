@@ -1,0 +1,222 @@
+{
+  "batch": "security",
+  "group": "inproc-equivalence",
+  "generator": "tools/gen_catalog",
+  "note": "P4.2 in-proc 零序列化借用与 F1 等价（《权威方案》§5.2/§12.3）。每条用例两侧都要跑：`inproc` 直接借用载荷（`zero_copy=true`、`serialized=false`），`wss` 走一次 `hbs/8` 明文帧往返（`serialized=true`）。等价判据为「步骤序列 + 状态摘要」，`transport` 只出现在审计里，不参与摘要，否则等价永不成立。失败用例固定 in-proc，用于证明本地路径同样逐项经过握手/授权/审批/对账。",
+  "cases": [
+    {
+      "id": "f1-01",
+      "scenario": "in-proc 与 wss 的五步与状态摘要相同",
+      "input": {
+        "transport": "inproc",
+        "user_id": "user-1",
+        "intent_id": "intent-42",
+        "contract_root": "sha256:aa11bb22",
+        "transcript_hex": "000102030405060708090a0b0c0d0e0f",
+        "payload_hex": "7b22736c6f74223a22616e73776572222c2274657874223a22686f726e6574227d",
+        "ports": {
+          "handshake": "ok",
+          "authz": "ok",
+          "approval": "ok",
+          "contract": "ok"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "steps": [
+          "handshake_verify",
+          "authz",
+          "approval",
+          "contract",
+          "deliver"
+        ],
+        "equivalent": true,
+        "inproc": {
+          "serialized": false,
+          "zero_copy": true,
+          "audit_transport": "inproc"
+        },
+        "remote": {
+          "serialized": true,
+          "zero_copy": false,
+          "audit_transport": "wss"
+        }
+      },
+      "source": "《权威方案》§12.3 F1；§5.2 in-proc 一项不减"
+    },
+    {
+      "id": "f1-02",
+      "scenario": "大载荷下仍同摘要（借用不改变内容）",
+      "input": {
+        "transport": "wss",
+        "user_id": "user-1",
+        "intent_id": "intent-42",
+        "contract_root": "sha256:aa11bb22",
+        "transcript_hex": "000102030405060708090a0b0c0d0e0f",
+        "payload_hex": "a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4",
+        "ports": {
+          "handshake": "ok",
+          "authz": "ok",
+          "approval": "ok",
+          "contract": "ok"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "steps": [
+          "handshake_verify",
+          "authz",
+          "approval",
+          "contract",
+          "deliver"
+        ],
+        "equivalent": true,
+        "inproc": {
+          "serialized": false,
+          "zero_copy": true,
+          "audit_transport": "inproc"
+        },
+        "remote": {
+          "serialized": true,
+          "zero_copy": false,
+          "audit_transport": "wss"
+        }
+      },
+      "source": "《权威方案》§12.3 F1；§5.2 in-proc 一项不减"
+    },
+    {
+      "id": "f1-03",
+      "scenario": "握手验签失败：in-proc 不得跳过",
+      "input": {
+        "transport": "inproc",
+        "user_id": "user-1",
+        "intent_id": "intent-42",
+        "contract_root": "sha256:aa11bb22",
+        "transcript_hex": "000102030405060708090a0b0c0d0e0f",
+        "payload_hex": "7b22736c6f74223a22616e73776572222c2274657874223a22686f726e6574227d",
+        "ports": {
+          "handshake": "deny",
+          "authz": "ok",
+          "approval": "ok",
+          "contract": "ok"
+        }
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "steps": [
+          "handshake_verify"
+        ],
+        "equivalent": false
+      },
+      "source": "《权威方案》§12.3 F1；§5.2 in-proc 一项不减"
+    },
+    {
+      "id": "f1-04",
+      "scenario": "授权失败：步骤止于 authz",
+      "input": {
+        "transport": "inproc",
+        "user_id": "user-1",
+        "intent_id": "intent-42",
+        "contract_root": "sha256:aa11bb22",
+        "transcript_hex": "000102030405060708090a0b0c0d0e0f",
+        "payload_hex": "7b22736c6f74223a22616e73776572222c2274657874223a22686f726e6574227d",
+        "ports": {
+          "handshake": "ok",
+          "authz": "deny",
+          "approval": "ok",
+          "contract": "ok"
+        }
+      },
+      "expected": {
+        "code": "CAP_DENIED",
+        "steps": [
+          "handshake_verify",
+          "authz"
+        ],
+        "equivalent": false
+      },
+      "source": "《权威方案》§12.3 F1；§5.2 in-proc 一项不减"
+    },
+    {
+      "id": "f1-05",
+      "scenario": "审批拒绝：红线 R2 不可跳过",
+      "input": {
+        "transport": "inproc",
+        "user_id": "user-1",
+        "intent_id": "intent-42",
+        "contract_root": "sha256:aa11bb22",
+        "transcript_hex": "000102030405060708090a0b0c0d0e0f",
+        "payload_hex": "7b22736c6f74223a22616e73776572222c2274657874223a22686f726e6574227d",
+        "ports": {
+          "handshake": "ok",
+          "authz": "ok",
+          "approval": "deny",
+          "contract": "ok"
+        }
+      },
+      "expected": {
+        "code": "APPROVAL_UNAVAILABLE",
+        "steps": [
+          "handshake_verify",
+          "authz",
+          "approval"
+        ],
+        "equivalent": false
+      },
+      "source": "《权威方案》§12.3 F1；§5.2 in-proc 一项不减"
+    },
+    {
+      "id": "f1-06",
+      "scenario": "契约漂移：F1 红线不可跳过",
+      "input": {
+        "transport": "inproc",
+        "user_id": "user-1",
+        "intent_id": "intent-42",
+        "contract_root": "sha256:aa11bb22",
+        "transcript_hex": "000102030405060708090a0b0c0d0e0f",
+        "payload_hex": "7b22736c6f74223a22616e73776572222c2274657874223a22686f726e6574227d",
+        "ports": {
+          "handshake": "ok",
+          "authz": "ok",
+          "approval": "ok",
+          "contract": "deny"
+        }
+      },
+      "expected": {
+        "code": "CONTRACT_MISMATCH",
+        "steps": [
+          "handshake_verify",
+          "authz",
+          "approval",
+          "contract"
+        ],
+        "equivalent": false
+      },
+      "source": "《权威方案》§12.3 F1；§5.2 in-proc 一项不减"
+    },
+    {
+      "id": "f1-07",
+      "scenario": "未知传输不得默认成本地",
+      "input": {
+        "transport": "unix",
+        "user_id": "user-1",
+        "intent_id": "intent-42",
+        "contract_root": "sha256:aa11bb22",
+        "transcript_hex": "000102030405060708090a0b0c0d0e0f",
+        "payload_hex": "7b22736c6f74223a22616e73776572222c2274657874223a22686f726e6574227d",
+        "ports": {
+          "handshake": "ok",
+          "authz": "ok",
+          "approval": "ok",
+          "contract": "ok"
+        }
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "steps": [],
+        "equivalent": false
+      },
+      "source": "§5.2 本地连接判定；§6.4 未知传输不默认本地"
+    }
+  ]
+}

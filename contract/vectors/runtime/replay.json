@@ -1,0 +1,129 @@
+{
+  "batch": "runtime/replay",
+  "group": "runtime",
+  "generator": "tools/gen_catalog",
+  "note": "P12.4 出口判据逐条落成用例：正常落盘-读回三点一致（rp-01/rp-02）、盘上首条被删即断链（rp-03）、事件名越界即拒（rp-04）、正文进链即拒（rp-05）、空批不得冒充落盘成功（rp-06）。",
+  "event_closed_set": [
+    "render/plan",
+    "render/fallback",
+    "capture/plan",
+    "node/capability",
+    "tool/result",
+    "cost/meter",
+    "contract/reconcile"
+  ],
+  "cases": [
+    {
+      "id": "rp-01",
+      "op": "roundtrip",
+      "scenario": "落盘-读回-校验三点一致：条数、类型序、末条 seq 全接",
+      "input": {
+        "entry": "roundtrip",
+        "event_types": [
+          "render/plan",
+          "capture/plan",
+          "tool/result"
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "events": 3,
+        "types": [
+          "render/plan",
+          "capture/plan",
+          "tool/result"
+        ]
+      },
+      "source": "《权威方案》§4.1 链代数、§13.1 payload_digest、§14.4 事件名闭集、I6 落盘后读回一致"
+    },
+    {
+      "id": "rp-02",
+      "op": "roundtrip",
+      "scenario": "七条事件闭集全覆盖：闭集外的名字落不进链，闭集内的都能落",
+      "input": {
+        "entry": "roundtrip",
+        "event_types": [
+          "render/plan",
+          "render/fallback",
+          "capture/plan",
+          "node/capability",
+          "tool/result",
+          "cost/meter",
+          "contract/reconcile"
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "events": 7,
+        "types": [
+          "render/plan",
+          "render/fallback",
+          "capture/plan",
+          "node/capability",
+          "tool/result",
+          "cost/meter",
+          "contract/reconcile"
+        ]
+      },
+      "source": "《权威方案》§4.1 链代数、§13.1 payload_digest、§14.4 事件名闭集、I6 落盘后读回一致"
+    },
+    {
+      "id": "rp-03",
+      "op": "roundtrip",
+      "scenario": "盘上首条被删：读回按 FACT_COMMIT_FAILED(FACT_CHAIN_BREAK) 拒，不静默从中间续写",
+      "input": {
+        "entry": "roundtrip",
+        "event_types": [
+          "render/plan",
+          "capture/plan",
+          "tool/result"
+        ],
+        "tamper": "drop-first"
+      },
+      "expected": {
+        "code": "FACT_COMMIT_FAILED",
+        "detail": "FACT_CHAIN_BREAK"
+      },
+      "source": "《权威方案》§4.1 链代数、§13.1 payload_digest、§14.4 事件名闭集、I6 落盘后读回一致"
+    },
+    {
+      "id": "rp-04",
+      "op": "roundtrip",
+      "scenario": "链结构完好但事件名在闭集外：落盘端仍必须拒（写入期就该拦，读回期再兜一次）",
+      "input": {
+        "entry": "raw-type"
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REPLAY_TYPE_UNKNOWN"
+      },
+      "source": "《权威方案》§4.1 链代数、§13.1 payload_digest、§14.4 事件名闭集、I6 落盘后读回一致"
+    },
+    {
+      "id": "rp-05",
+      "op": "roundtrip",
+      "scenario": "盘上载荷被换成正文字面：正文不进链",
+      "input": {
+        "entry": "raw-body"
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REPLAY_BODY_IN_CHAIN"
+      },
+      "source": "《权威方案》§4.1 链代数、§13.1 payload_digest、§14.4 事件名闭集、I6 落盘后读回一致"
+    },
+    {
+      "id": "rp-06",
+      "op": "roundtrip",
+      "scenario": "空批落盘：没发生的事不得写成一次成功的落盘",
+      "input": {
+        "entry": "persist-empty"
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "REPLAY_EMPTY"
+      },
+      "source": "《权威方案》§4.1 链代数、§13.1 payload_digest、§14.4 事件名闭集、I6 落盘后读回一致"
+    }
+  ]
+}

@@ -1,0 +1,344 @@
+{
+  "batch": "authz",
+  "group": "caps",
+  "generator": "tools/gen_catalog",
+  "note": "P7.1 授权面条目：逐 intent 求交、跨用户拒绝、required 拒第二用户、optional 隔离、角色默认拒绝、契约不扩授权面、revoke 即时、authz-change 必须带 user_scope。`expected` 是声明而非算出值；`--check` 逐条比对实现与声明。`labels.user_binding_default` 记录 S9 裁决值，供门禁核对默认未被改回 `optional`。本批次不设 conformance 面——输出是判定而非新字节契约。",
+  "sources": [
+    "《权威方案》§10.2 授权面向量表",
+    "《权威方案》§10.3 授权维（granted_caps_by_user / authz-change 带 user_scope）",
+    "《权威方案》§22 S9（`session.user_binding` 默认 `required`，D-069）"
+  ],
+  "labels": {
+    "user_binding_default": "required"
+  },
+  "cases": [
+    {
+      "id": "ac-01-per-intent-projection",
+      "scenario": "alice 的 intent 只投影 alice 的授权切片（visible 有 admin 也不给）",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo",
+          "read",
+          "admin"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo",
+            "read"
+          ],
+          "u-bob": [
+            "admin"
+          ]
+        },
+        "bound_user": "u-alice"
+      },
+      "user": "u-alice",
+      "role_caps": [
+        "echo",
+        "read",
+        "admin"
+      ],
+      "expected": {
+        "code": "OK",
+        "caps": [
+          "echo",
+          "read"
+        ]
+      },
+      "source": "《权威方案》§10.2 授权面向量表（P7.1 授权面四行）「逐 intent 求交」"
+    },
+    {
+      "id": "ac-02-no-slice-is-cross-user",
+      "scenario": "u-carol 在会话授权面无切片 → AUTHZ_CROSS_USER（不是“无权限”）",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ]
+        },
+        "bound_user": "u-alice"
+      },
+      "user": "u-carol",
+      "role_caps": [
+        "echo"
+      ],
+      "expected": {
+        "code": "AUTHZ_CROSS_USER",
+        "actor": "u-carol"
+      },
+      "source": "《权威方案》§10.2 授权面向量表（P7.1 授权面四行）「跨用户拒绝」"
+    },
+    {
+      "id": "ac-03-required-rejects-second-user",
+      "scenario": "required 模式下第二用户 intent 一律 AUTHZ_CROSS_USER，且不与首用户结果串扰",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ],
+          "u-bob": [
+            "echo"
+          ]
+        },
+        "binding": "required",
+        "bound_user": "u-alice"
+      },
+      "user": "u-bob",
+      "role_caps": [
+        "echo"
+      ],
+      "expected": {
+        "code": "AUTHZ_CROSS_USER",
+        "actor": "u-bob"
+      },
+      "source": "《权威方案》§22 S9（默认 `required`，见 decisions.md#D-069）"
+    },
+    {
+      "id": "ac-04-required-bound-user-ok",
+      "scenario": "required 模式下绑定用户正常（对照，证明拒绝不是无差别）",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ],
+          "u-bob": [
+            "echo"
+          ]
+        },
+        "binding": "required",
+        "bound_user": "u-alice"
+      },
+      "user": "u-alice",
+      "role_caps": [
+        "echo"
+      ],
+      "expected": {
+        "code": "OK",
+        "caps": [
+          "echo"
+        ]
+      },
+      "source": "《权威方案》§22 S9（默认 `required`，见 decisions.md#D-069）"
+    },
+    {
+      "id": "ac-05-optional-isolated",
+      "scenario": "显式 optional 下 A/B 各用自身切片：alice→echo、bob→read",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo",
+          "read"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ],
+          "u-bob": [
+            "read"
+          ]
+        },
+        "binding": "optional"
+      },
+      "user": "u-bob",
+      "role_caps": [
+        "echo",
+        "read"
+      ],
+      "expected": {
+        "code": "OK",
+        "caps": [
+          "read"
+        ]
+      },
+      "source": "《权威方案》§22 S9（默认 `required`，见 decisions.md#D-069）（场景显式放宽项）"
+    },
+    {
+      "id": "ac-06-role-default-deny",
+      "scenario": "角色求值未给出能力（默认拒绝）→ CAP_DENIED(ROLE_DENY)，不退化为全放行",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ]
+        },
+        "bound_user": "u-alice"
+      },
+      "user": "u-alice",
+      "expected": {
+        "code": "CAP_DENIED",
+        "detail": "ROLE_DENY"
+      },
+      "source": "《权威方案》§10.2「角色不是基座契约」+ §10.3 授权维"
+    },
+    {
+      "id": "ac-07-contract-cannot-widen",
+      "scenario": "visible_caps 不含 admin：即使 granted 与 role 都给 admin，有效面仍只有 echo",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo",
+            "admin"
+          ]
+        },
+        "bound_user": "u-alice"
+      },
+      "user": "u-alice",
+      "role_caps": [
+        "echo",
+        "admin"
+      ],
+      "expected": {
+        "code": "OK",
+        "caps": [
+          "echo"
+        ]
+      },
+      "source": "《权威方案》§10.2「与契约自洽关系」"
+    },
+    {
+      "id": "ac-08-revoke-immediate",
+      "scenario": "能力 revoke 后下一帧同一 intent 即 CAP_DENIED(CAP_REVOKED)，不等回签、不靠缓存过期",
+      "op": "check",
+      "session": {
+        "visible": [
+          "echo"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ]
+        },
+        "bound_user": "u-alice",
+        "revoked": [
+          "echo"
+        ]
+      },
+      "user": "u-alice",
+      "prior_caps": [
+        "echo"
+      ],
+      "cap": "echo",
+      "expected": {
+        "code": "CAP_DENIED",
+        "detail": "CAP_REVOKED",
+        "actor": "u-alice"
+      },
+      "source": "《权威方案》§10.2 授权面向量表（P7.1 授权面四行）「revoke 即时」（C19 红线）"
+    },
+    {
+      "id": "ac-09-step-order-caps-projected",
+      "scenario": "无可召回能力时求交为空 → CAP_DENIED(CAP_NOT_EFFECTIVE)（不返回空结果放行）",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ]
+        },
+        "bound_user": "u-alice"
+      },
+      "user": "u-alice",
+      "role_caps": [
+        "read"
+      ],
+      "expected": {
+        "code": "CAP_DENIED",
+        "detail": "CAP_NOT_EFFECTIVE"
+      },
+      "source": "《权威方案》§10.2 授权面向量表（P7.1 授权面四行）「逐 intent 求交」"
+    },
+    {
+      "id": "ac-10-change-requires-user-scope",
+      "scenario": "authz-change 带 user_scope 才生效：给 alice 加 read 后 read 可用",
+      "op": "change",
+      "session": {
+        "visible": [
+          "echo",
+          "read"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ]
+        },
+        "bound_user": "u-alice"
+      },
+      "user": "u-alice",
+      "role_caps": [
+        "echo",
+        "read"
+      ],
+      "change": {
+        "user_scope": "u-alice",
+        "added": [
+          "read"
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "caps": [
+          "echo",
+          "read"
+        ]
+      },
+      "source": "《权威方案》§10.3（`authz-change` 带 `user_scope`）"
+    },
+    {
+      "id": "ac-11-change-without-scope-rejected",
+      "scenario": "缺 user_scope 的变更必须拒绝（否则等于改别人的授权面）",
+      "op": "change",
+      "session": {
+        "visible": [
+          "echo",
+          "read"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ]
+        },
+        "bound_user": "u-alice"
+      },
+      "user": "u-alice",
+      "role_caps": [
+        "echo",
+        "read"
+      ],
+      "change": {
+        "user_scope": "",
+        "added": [
+          "read"
+        ]
+      },
+      "expected": {
+        "code": "AUTHZ_CROSS_USER",
+        "detail": "AUTHZ_CHANGE_SCOPE_MISMATCH"
+      },
+      "source": "《权威方案》§10.3（`authz-change` 带 `user_scope`）"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "batch": "contract",
+  "group": "session-contract-root",
+  "generator": "tools/gen_catalog",
+  "note": "由 tools/gen_catalog 统一生成（D-032）",
+  "cases": [
+    {
+      "id": "session-root-triple",
+      "scenario": "去重排序后 JCS 进摘要",
+      "input": [
+        "cap.c",
+        "cap.a",
+        "cap.b",
+        "cap.a"
+      ],
+      "expected": "sha256:5892a62eb786d08ad11dd48b7f05846d00e6f3b5a99dbf0a6623a0beb35607fc"
+    },
+    {
+      "id": "session-root-empty",
+      "scenario": "空能力面",
+      "input": null,
+      "expected": "sha256:7520c92b2e4b1d69cde3c0b82f165c596389be66e3d0bbec2caddecaaee040b0"
+    },
+    {
+      "id": "session-root-echo",
+      "scenario": "P13 最小闭环的能力面（`visible_caps=[echo]`）",
+      "input": [
+        "echo"
+      ],
+      "expected": "sha256:72db3ef6c95548bd3d4589ce13ef8315e4ad8c935b1d0c228cb7fb2ccecee4c9"
+    }
+  ]
+}

@@ -1,0 +1,719 @@
+{
+  "batch": "budget",
+  "group": "approval",
+  "generator": "tools/gen_catalog",
+  "note": "P8.2 ② 落地：硬停之后经 `approval` 端口在 `budget/pre-call` 裁决点申请放行；`allow_scope.max_amount` 是**追加额度**，覆盖上限为 `hard_limit + max_amount`，按**累计用量**核销，因此重放不多扣、用量增长后超额即失效（`SCOPE_AMOUNT_EXCEEDED`）、TTL 到点即失效（`SCOPE_EXPIRED`）；`allow_scope` 缺 `max_amount` 一律拒（否则一次批准等于 TTL 内无限超限）；审批只决定放行，不改写 `used`。**不含**预算条件必填与 lock 覆盖：前者见 P8.3 ② `budget/required`（D-086），后者见 P8.3 ① `closure.lock`（D-085）。",
+  "sources": [
+    "《权威方案》§11.3 末段（超限审批复用同一契约、挂 budget/pre-call、allow_scope{max_amount} 到期/超额失效）",
+    "《权威方案》§10.4（裁决入口唯一、挂载点分离、自审拦截、请求与响应入链）",
+    "《权威方案》§11.2（账本只由已落事实驱动，审批不改写 used）"
+  ],
+  "labels": {
+    "required_done": "P8.3 ② D-086（budget/required）",
+    "scope": "budget_over_limit_reuse_approval"
+  },
+  "cases": [
+    {
+      "id": "ba-01-under-limit-no-approval",
+      "scenario": "未超硬限 → 直接放行，不产生审批请求",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 10
+        }
+      ],
+      "expected": {
+        "allowed": true,
+        "code": "OK",
+        "used": 900
+      },
+      "source": "《权威方案》§11.3 末段（超限审批复用同一审批契约、挂 `budget/pre-call`、`allow_scope{max_amount}` 到期/超额失效）"
+    },
+    {
+      "id": "ba-02-over-limit-blocked",
+      "scenario": "累计 900、本次 200、hard=1000 → 阻断回 BUDGET_HARD_STOP，未取得回执则不登记审批（pending 0）",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba02",
+          "deadline_after_s": 30
+        }
+      ],
+      "expected": {
+        "allowed": false,
+        "code": "BUDGET_HARD_STOP",
+        "detail": "BUDGET_APPROVAL_REQUIRED",
+        "tier": "hard_stop",
+        "overrun": 100,
+        "used": 900
+      },
+      "source": "《权威方案》§11.3 末段（超限审批复用同一审批契约、挂 `budget/pre-call`、`allow_scope{max_amount}` 到期/超额失效）"
+    },
+    {
+      "id": "ba-03-allow-once",
+      "scenario": "审批人 allow_once → 本次放行；请求与响应入链；账本不变（审批不改写 used）",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba03",
+          "decision": "allow_once",
+          "approver": "u-bob",
+          "decided_after_s": 1
+        }
+      ],
+      "expected": {
+        "allowed": true,
+        "code": "OK",
+        "detail": "BUDGET_APPROVAL_ALLOWED",
+        "tier": "hard_stop",
+        "overrun": 100,
+        "used": 900,
+        "asks": 1,
+        "events": [
+          "approval/requested",
+          "approval/decided"
+        ]
+      },
+      "source": "《权威方案》§11.2–§11.3（账本只由已落事实驱动，审批只决定放行、不改写 used）"
+    },
+    {
+      "id": "ba-04-scope-reused",
+      "scenario": "allow_scope(ttl=600,max=500) 批准后，TTL 内第二次超限不再打扰审批人（asks 仍为 1）",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba04",
+          "decision": "allow_scope",
+          "approver": "u-bob",
+          "ttl": 600,
+          "max_amount": 500,
+          "decided_after_s": 1
+        },
+        {
+          "op": "call",
+          "at_s": 60,
+          "delta": 200
+        }
+      ],
+      "expected": {
+        "allowed": true,
+        "code": "OK",
+        "detail": "BUDGET_SCOPE_REUSED",
+        "tier": "hard_stop",
+        "overrun": 100,
+        "used": 900,
+        "asks": 1,
+        "events": [
+          "approval/requested",
+          "approval/decided"
+        ]
+      },
+      "source": "《权威方案》§11.3 末段（超限审批复用同一审批契约、挂 `budget/pre-call`、`allow_scope{max_amount}` 到期/超额失效）"
+    },
+    {
+      "id": "ba-05-scope-expired",
+      "scenario": "TTL 从裁决时刻起算：到点后再超限 → 授权失效，须重新审批",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba05",
+          "decision": "allow_scope",
+          "approver": "u-bob",
+          "ttl": 60,
+          "max_amount": 500,
+          "decided_after_s": 1
+        },
+        {
+          "op": "call",
+          "at_s": 61,
+          "delta": 200
+        }
+      ],
+      "expected": {
+        "allowed": false,
+        "code": "BUDGET_HARD_STOP",
+        "detail": "BUDGET_APPROVAL_REQUIRED",
+        "tier": "hard_stop",
+        "grant_detail": "SCOPE_EXPIRED",
+        "overrun": 100,
+        "used": 900,
+        "asks": 1,
+        "events": [
+          "approval/requested",
+          "approval/decided"
+        ]
+      },
+      "source": "《权威方案》§10.4 授权有效期（`allow_scope` 从裁决时刻起算，到期自动失效）"
+    },
+    {
+      "id": "ba-06-scope-amount-too-small",
+      "scenario": "批了 max_amount=50 但本次超 100 → 额度盖不住，仍阻断（批准不等于无限放行）",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba06",
+          "decision": "allow_scope",
+          "approver": "u-bob",
+          "ttl": 600,
+          "max_amount": 50,
+          "decided_after_s": 1
+        }
+      ],
+      "expected": {
+        "allowed": false,
+        "code": "BUDGET_HARD_STOP",
+        "detail": "BUDGET_APPROVAL_REQUIRED",
+        "tier": "hard_stop",
+        "grant_detail": "SCOPE_AMOUNT_EXCEEDED",
+        "overrun": 100,
+        "used": 900,
+        "asks": 1,
+        "events": [
+          "approval/requested",
+          "approval/decided"
+        ]
+      },
+      "source": "《权威方案》§11.3 末段（超限审批复用同一审批契约、挂 `budget/pre-call`、`allow_scope{max_amount}` 到期/超额失效）"
+    },
+    {
+      "id": "ba-07-scope-exhausted-by-usage",
+      "scenario": "批了 max=150（覆盖 100），实际用量涨到 1150，再要 100 即超出覆盖上限 → 超额失效",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba07",
+          "decision": "allow_scope",
+          "approver": "u-bob",
+          "ttl": 600,
+          "max_amount": 150,
+          "decided_after_s": 1
+        },
+        {
+          "op": "meter",
+          "amount": 250
+        },
+        {
+          "op": "call",
+          "at_s": 1,
+          "delta": 100
+        }
+      ],
+      "expected": {
+        "allowed": false,
+        "code": "BUDGET_HARD_STOP",
+        "detail": "BUDGET_APPROVAL_REQUIRED",
+        "tier": "hard_stop",
+        "grant_detail": "SCOPE_AMOUNT_EXCEEDED",
+        "overrun": 250,
+        "used": 1150,
+        "asks": 1,
+        "events": [
+          "approval/requested",
+          "approval/decided"
+        ]
+      },
+      "source": "《权威方案》§11.3 末段（超限审批复用同一审批契约、挂 `budget/pre-call`、`allow_scope{max_amount}` 到期/超额失效）"
+    },
+    {
+      "id": "ba-08-deny",
+      "scenario": "审批人 deny → APPROVAL_DENIED(APPROVER_DENY)，不放行",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba08",
+          "decision": "deny",
+          "approver": "u-bob",
+          "decided_after_s": 1
+        }
+      ],
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_DENIED",
+        "detail": "APPROVER_DENY",
+        "tier": "hard_stop",
+        "overrun": 100,
+        "used": 900,
+        "asks": 1,
+        "events": [
+          "approval/requested",
+          "approval/denied"
+        ]
+      },
+      "source": "《权威方案》§10.4（审批裁决入口唯一、绕过即拒绝并审计）"
+    },
+    {
+      "id": "ba-09-self-approval",
+      "scenario": "发起人自批 → APPROVAL_SELF_DENIED(SELF_APPROVAL)，不放行",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba09",
+          "decision": "allow_once",
+          "approver": "u-alice",
+          "decided_after_s": 1
+        }
+      ],
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_SELF_DENIED",
+        "detail": "SELF_APPROVAL",
+        "tier": "hard_stop",
+        "overrun": 100,
+        "used": 900,
+        "asks": 1,
+        "events": [
+          "approval/requested",
+          "approval/denied"
+        ]
+      },
+      "source": "《权威方案》§10.4（审批裁决入口唯一、绕过即拒绝并审计）"
+    },
+    {
+      "id": "ba-10-wrong-mount",
+      "scenario": "把超限审批挂到 tools/pre-execute → PROTO_BAD_REQUEST(MOUNT_KIND_MISMATCH)，且不登记",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba10",
+          "mount": "tools/pre-execute",
+          "decision": "allow_once",
+          "approver": "u-bob",
+          "decided_after_s": 1
+        }
+      ],
+      "expected": {
+        "allowed": false,
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "MOUNT_KIND_MISMATCH",
+        "tier": "hard_stop",
+        "overrun": 100,
+        "used": 900
+      },
+      "source": "《权威方案》§10.4 挂载点分离（预算超限 → budget/pre-call，不经 tools/pre-execute）"
+    },
+    {
+      "id": "ba-11-scope-without-max",
+      "scenario": "allow_scope 未带 max_amount（=TTL 内无限超限）→ APPROVAL_REF_INVALID(SCOPE_AMOUNT_MISSING)",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba11",
+          "decision": "allow_scope",
+          "approver": "u-bob",
+          "ttl": 600,
+          "decided_after_s": 1
+        }
+      ],
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_REF_INVALID",
+        "detail": "SCOPE_AMOUNT_MISSING",
+        "tier": "hard_stop",
+        "overrun": 100,
+        "used": 900,
+        "asks": 1,
+        "events": [
+          "approval/requested",
+          "approval/decided"
+        ]
+      },
+      "source": "《权威方案》§11.3 末段（超限审批复用同一审批契约、挂 `budget/pre-call`、`allow_scope{max_amount}` 到期/超额失效）"
+    },
+    {
+      "id": "ba-12-grant-not-shared-across-sessions",
+      "scenario": "per=user 共用累计窗口，但 s-1 的批准不能给 s-2 用（授权按会话隔离）",
+      "ledger": {
+        "per": "user",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba12",
+          "decision": "allow_scope",
+          "approver": "u-bob",
+          "ttl": 600,
+          "max_amount": 500,
+          "decided_after_s": 1
+        },
+        {
+          "op": "call",
+          "at_s": 60,
+          "delta": 200,
+          "request_id": "r-ba12b"
+        }
+      ],
+      "expected": {
+        "allowed": false,
+        "code": "BUDGET_HARD_STOP",
+        "detail": "BUDGET_APPROVAL_REQUIRED",
+        "tier": "hard_stop",
+        "overrun": 100,
+        "used": 900,
+        "asks": 1,
+        "events": [
+          "approval/requested",
+          "approval/decided"
+        ]
+      },
+      "source": "《权威方案》§11.3 末段（超限审批复用同一审批契约、挂 `budget/pre-call`、`allow_scope{max_amount}` 到期/超额失效）"
+    },
+    {
+      "id": "ba-13-ask-expired",
+      "scenario": "审批请求的 deadline 已过 → APPROVAL_TIMEOUT(ASK_EXPIRED)，不登记待裁决",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba13",
+          "deadline_after_s": -1,
+          "decision": "allow_once",
+          "approver": "u-bob",
+          "decided_after_s": 1
+        }
+      ],
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_TIMEOUT",
+        "detail": "ASK_EXPIRED",
+        "tier": "hard_stop",
+        "overrun": 100,
+        "used": 900,
+        "events": [
+          "approval/timed_out"
+        ]
+      },
+      "source": "《权威方案》§10.4（审批裁决入口唯一、绕过即拒绝并审计）"
+    },
+    {
+      "id": "ba-14-negative-delta",
+      "scenario": "负预扣 → CONFIG_INVALID(BUDGET_NEGATIVE_DELTA)，不进入审批",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": -10
+        }
+      ],
+      "expected": {
+        "allowed": false,
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_NEGATIVE_DELTA",
+        "used": 900
+      },
+      "source": "《权威方案》§11.2–§11.3（账本只由已落事实驱动，审批只决定放行、不改写 used）"
+    },
+    {
+      "id": "ba-15-grant-not-shared-across-users",
+      "scenario": "同窗口内 u-alice 的批准不能给 u-carol 用（授权按用户隔离）",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "steps": [
+        {
+          "op": "call",
+          "delta": 200,
+          "request_id": "r-ba15",
+          "decision": "allow_scope",
+          "approver": "u-bob",
+          "ttl": 600,
+          "max_amount": 500,
+          "decided_after_s": 1
+        },
+        {
+          "op": "call",
+          "at_s": 1,
+          "delta": 200,
+          "request_id": "r-ba15b",
+          "approver": "u-bob"
+        }
+      ],
+      "expected": {
+        "allowed": false,
+        "code": "BUDGET_HARD_STOP",
+        "detail": "BUDGET_APPROVAL_REQUIRED",
+        "tier": "hard_stop",
+        "overrun": 100,
+        "used": 900,
+        "asks": 1,
+        "events": [
+          "approval/requested",
+          "approval/decided"
+        ]
+      },
+      "source": "《权威方案》§11.3 末段（超限审批复用同一审批契约、挂 `budget/pre-call`、`allow_scope{max_amount}` 到期/超额失效）"
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "batch": "contract",
+  "group": "catalog-root",
+  "generator": "tools/gen_catalog",
+  "note": "由 tools/gen_catalog 统一生成（D-032）；样例条目仅示例，非契约",
+  "cases": [
+    {
+      "id": "catalog-root-empty",
+      "scenario": "空集取域标签常量",
+      "input": null,
+      "expected": "sha256:f7c88f6fcf1d641531c7fbfc76cefb78aa0a0ed93db94036ef9b9b672d554768"
+    },
+    {
+      "id": "catalog-root-single",
+      "scenario": "单叶按 merge(leaf,leaf)",
+      "input": [
+        {
+          "caps": [
+            "read"
+          ],
+          "id": "cap.a",
+          "schema": "s1",
+          "version": 1
+        }
+      ],
+      "expected": "sha256:16c51a35d9d74f5eb5c637b305999fd5ac8b81ca3324309881b29ec36d888e71",
+      "leafs": [
+        "sha256:ef11d281b205324d225689bf8ef2744bc5f7893bcc883a906404254d00f16720"
+      ]
+    },
+    {
+      "id": "catalog-root-double",
+      "scenario": "双叶相邻归并",
+      "input": [
+        {
+          "caps": [
+            "read"
+          ],
+          "id": "cap.a",
+          "schema": "s1",
+          "version": 1
+        },
+        {
+          "caps": [
+            "write"
+          ],
+          "id": "cap.b",
+          "schema": "s1",
+          "version": 1
+        }
+      ],
+      "expected": "sha256:13b099746f36e8e7d8a3da54bf90e844c8b48263195d02d9f765b2e7f4961a03",
+      "leafs": [
+        "sha256:ef11d281b205324d225689bf8ef2744bc5f7893bcc883a906404254d00f16720",
+        "sha256:51c4178782039628ad19022e82be5416b5457f2722c7aebb48220b8f2af0ca8e"
+      ]
+    },
+    {
+      "id": "catalog-root-triple",
+      "scenario": "三叶奇数复制补足",
+      "input": [
+        {
+          "caps": [
+            "read"
+          ],
+          "id": "cap.a",
+          "schema": "s1",
+          "version": 1
+        },
+        {
+          "caps": [
+            "write"
+          ],
+          "id": "cap.b",
+          "schema": "s1",
+          "version": 1
+        },
+        {
+          "caps": [
+            "read"
+          ],
+          "id": "cap.c",
+          "schema": "s1",
+          "version": 1
+        }
+      ],
+      "expected": "sha256:592b5d322809e3848e3d918bf567a32b786f098201e27dddd18d621b598c55c9",
+      "leafs": [
+        "sha256:ef11d281b205324d225689bf8ef2744bc5f7893bcc883a906404254d00f16720",
+        "sha256:51c4178782039628ad19022e82be5416b5457f2722c7aebb48220b8f2af0ca8e",
+        "sha256:495c7c5b082c151f1c3ac56ed10c0a0489f14064e52dce4c05573403b17cc58f"
+      ]
+    }
+  ]
+}

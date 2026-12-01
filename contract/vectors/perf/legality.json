@@ -1,0 +1,193 @@
+{
+  "batch_id": "perf-legality-p0.5",
+  "generated_by": "tools/gen_catalog",
+  "schema": "build/perf-schema.json",
+  "note": "本批次只含槽位合法性用例，不含任何量值字节；期望值为规则实例化，非手写契约值。",
+  "cases": [
+    {
+      "id": "perf-legality-01",
+      "rule": "accept_full",
+      "kind": "validate",
+      "perf": {
+        "budget_probe": "sampled",
+        "cold_start_ms": 1500,
+        "echo_round_ms": 200,
+        "max_blocks_loaded": 16,
+        "max_fanout": 8,
+        "peak_rss_mb": 512,
+        "reflection_judge_max_per_turn": 2,
+        "step_p95_ms": 9000
+      },
+      "expect": "accept",
+      "why": "§12.2 八槽齐备且类型正确，应接受"
+    },
+    {
+      "id": "perf-legality-02",
+      "rule": "scene_required",
+      "kind": "validate",
+      "expect": "reject",
+      "why": "§12.2 槽位必填：未声明 perf 即构建失败"
+    },
+    {
+      "id": "perf-legality-03",
+      "rule": "slot_required",
+      "kind": "validate",
+      "perf": {
+        "budget_probe": "sampled",
+        "echo_round_ms": 200,
+        "max_blocks_loaded": 16,
+        "max_fanout": 8,
+        "peak_rss_mb": 512,
+        "reflection_judge_max_per_turn": 2,
+        "step_p95_ms": 9000
+      },
+      "expect": "reject",
+      "why": "缺 cold_start_ms，必填不齐"
+    },
+    {
+      "id": "perf-legality-04",
+      "rule": "slot_type",
+      "kind": "validate",
+      "perf": {
+        "budget_probe": "sampled",
+        "cold_start_ms": "1500",
+        "echo_round_ms": 200,
+        "max_blocks_loaded": 16,
+        "max_fanout": 8,
+        "peak_rss_mb": 512,
+        "reflection_judge_max_per_turn": 2,
+        "step_p95_ms": 9000
+      },
+      "expect": "reject",
+      "why": "cold_start_ms 声明为字符串，类型不符"
+    },
+    {
+      "id": "perf-legality-05",
+      "rule": "slot_range",
+      "kind": "validate",
+      "perf": {
+        "budget_probe": "sampled",
+        "cold_start_ms": 0,
+        "echo_round_ms": 200,
+        "max_blocks_loaded": 16,
+        "max_fanout": 8,
+        "peak_rss_mb": 512,
+        "reflection_judge_max_per_turn": 2,
+        "step_p95_ms": 9000
+      },
+      "expect": "reject",
+      "why": "cold_start_ms 必须 \u003e 0"
+    },
+    {
+      "id": "perf-legality-06",
+      "rule": "forbidden_slot",
+      "kind": "validate",
+      "perf": {
+        "budget_probe": "sampled",
+        "cold_start_ms": 1500,
+        "echo_round_ms": 200,
+        "max_blocks_loaded": 16,
+        "max_fanout": 8,
+        "peak_rss_mb": 512,
+        "reflection_judge_max_per_turn": 2,
+        "reflection_rate": 0.1,
+        "step_p95_ms": 9000
+      },
+      "expect": "reject",
+      "why": "§12.2 明确不存在 perf.reflection_rate 槽位"
+    },
+    {
+      "id": "perf-legality-07",
+      "rule": "slot_enum",
+      "kind": "validate",
+      "perf": {
+        "budget_probe": "lazy",
+        "cold_start_ms": 1500,
+        "echo_round_ms": 200,
+        "max_blocks_loaded": 16,
+        "max_fanout": 8,
+        "peak_rss_mb": 512,
+        "reflection_judge_max_per_turn": 2,
+        "step_p95_ms": 9000
+      },
+      "expect": "reject",
+      "why": "budget_probe 枚举仅 off|sampled|full"
+    },
+    {
+      "id": "perf-legality-08",
+      "rule": "slot_integer",
+      "kind": "validate",
+      "perf": {
+        "budget_probe": "sampled",
+        "cold_start_ms": 1500,
+        "echo_round_ms": 200,
+        "max_blocks_loaded": 16,
+        "max_fanout": 1.5,
+        "peak_rss_mb": 512,
+        "reflection_judge_max_per_turn": 2,
+        "step_p95_ms": 9000
+      },
+      "expect": "reject",
+      "why": "max_fanout 为整数槽，小数不接受"
+    },
+    {
+      "id": "perf-legality-09",
+      "rule": "unknown_slot",
+      "kind": "validate",
+      "perf": {
+        "budget_probe": "sampled",
+        "cold_start_ms": 1500,
+        "echo_round_ms": 200,
+        "max_blocks_loaded": 16,
+        "max_fanout": 8,
+        "peak_rss_mb": 512,
+        "reflection_judge_max_per_turn": 2,
+        "step_p95_ms": 9000,
+        "unknown_slot": 1
+      },
+      "expect": "reject",
+      "why": "声明出现 schema 未定义槽位，不得静默接受"
+    },
+    {
+      "id": "perf-legality-10",
+      "rule": "tighten_only_accept",
+      "kind": "tighten",
+      "parent": {
+        "budget_probe": "sampled",
+        "cold_start_ms": 1500,
+        "echo_round_ms": 200,
+        "max_blocks_loaded": 16,
+        "max_fanout": 8,
+        "peak_rss_mb": 512,
+        "reflection_judge_max_per_turn": 2,
+        "step_p95_ms": 9000
+      },
+      "child": {
+        "cold_start_ms": 1000,
+        "max_fanout": 4
+      },
+      "expect": "accept",
+      "why": "子包逐键不大于父包，符合只收紧"
+    },
+    {
+      "id": "perf-legality-11",
+      "rule": "tighten_only_reject",
+      "kind": "tighten",
+      "parent": {
+        "budget_probe": "sampled",
+        "cold_start_ms": 1500,
+        "echo_round_ms": 200,
+        "max_blocks_loaded": 16,
+        "max_fanout": 8,
+        "peak_rss_mb": 512,
+        "reflection_judge_max_per_turn": 2,
+        "step_p95_ms": 9000
+      },
+      "child": {
+        "cold_start_ms": 2000
+      },
+      "expect": "reject",
+      "why": "子包放宽父包预算，违反只收紧"
+    }
+  ]
+}

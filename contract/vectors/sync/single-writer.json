@@ -1,0 +1,468 @@
+{
+  "batch": "sync/single-writer",
+  "group": "sync",
+  "generator": "tools/gen_catalog",
+  "note": "唯一写者向量（P5.2）：会话由首次声明它的 Hub 打开，换 Hub 写即 FACT_SECOND_WRITER；同会话内 seq 依次 +1（声明序即锁序），不同会话各自从 1 起互不推进；事件 user_id 只能取自 intent（发起者），会话本身无 owner 字段；空 intent 列表与缺必填字段一律拒且不落事件。",
+  "cases": [
+    {
+      "id": "sw-01",
+      "scenario": "两用户三 intent 交错：seq 1..3、user_id 只作发起者",
+      "op": "submit",
+      "input": {
+        "sessions": [
+          {
+            "hub": "hub-a",
+            "session": "sess-1",
+            "scene_ref": "cl-fixture",
+            "intents": [
+              {
+                "intent_id": "i-1",
+                "user_id": "user-a",
+                "type": "intent/echo"
+              },
+              {
+                "intent_id": "i-2",
+                "user_id": "user-b",
+                "type": "intent/echo"
+              },
+              {
+                "intent_id": "i-3",
+                "user_id": "user-a",
+                "type": "intent/echo"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "sessions": [
+          {
+            "code": "OK",
+            "accepted": 3,
+            "results": [
+              {
+                "intent_id": "i-1",
+                "user_id": "user-a",
+                "seq": 1
+              },
+              {
+                "intent_id": "i-2",
+                "user_id": "user-b",
+                "seq": 2
+              },
+              {
+                "intent_id": "i-3",
+                "user_id": "user-a",
+                "seq": 3
+              }
+            ],
+            "digest": "sha256:47ee17320dbf7e8177ee4eda0c8b7252237f46b5a3c38e1e2d25d21bcad652d8"
+          }
+        ]
+      },
+      "source": "《权威方案》§10 C10 单写者、§13.1 Hub 唯一 append、§4.1 user_id 五维横切"
+    },
+    {
+      "id": "sw-02",
+      "scenario": "同一会话第二个 Hub 写入：FACT_SECOND_WRITER，链不变",
+      "op": "submit",
+      "input": {
+        "sessions": [
+          {
+            "hub": "hub-a",
+            "session": "sess-1",
+            "scene_ref": "cl-fixture",
+            "intents": [
+              {
+                "intent_id": "i-1",
+                "user_id": "user-a",
+                "type": "intent/echo"
+              }
+            ]
+          },
+          {
+            "hub": "hub-b",
+            "session": "sess-1",
+            "scene_ref": "cl-fixture",
+            "intents": [
+              {
+                "intent_id": "i-2",
+                "user_id": "user-b",
+                "type": "intent/echo"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "sessions": [
+          {
+            "code": "OK",
+            "accepted": 1,
+            "results": [
+              {
+                "intent_id": "i-1",
+                "user_id": "user-a",
+                "seq": 1
+              }
+            ],
+            "digest": "sha256:65a4907aa7bb505b8825c0f8af250bf1f4f2f70929b1503cea43129a3a2a19d7"
+          },
+          {
+            "code": "FACT_SECOND_WRITER",
+            "accepted": 0
+          }
+        ]
+      },
+      "source": "《权威方案》§10 C10 单写者、§13.1 Hub 唯一 append、§4.1 user_id 五维横切"
+    },
+    {
+      "id": "sw-03",
+      "scenario": "两会话各持一把锁：seq 各自从 1 起，互不推进",
+      "op": "submit",
+      "input": {
+        "sessions": [
+          {
+            "hub": "hub-a",
+            "session": "sess-1",
+            "scene_ref": "cl-fixture",
+            "intents": [
+              {
+                "intent_id": "a-1",
+                "user_id": "user-a",
+                "type": "intent/echo"
+              },
+              {
+                "intent_id": "a-2",
+                "user_id": "user-a",
+                "type": "intent/echo"
+              }
+            ]
+          },
+          {
+            "hub": "hub-a",
+            "session": "sess-2",
+            "scene_ref": "cl-fixture",
+            "intents": [
+              {
+                "intent_id": "b-1",
+                "user_id": "user-b",
+                "type": "intent/echo"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "sessions": [
+          {
+            "code": "OK",
+            "accepted": 2,
+            "results": [
+              {
+                "intent_id": "a-1",
+                "user_id": "user-a",
+                "seq": 1
+              },
+              {
+                "intent_id": "a-2",
+                "user_id": "user-a",
+                "seq": 2
+              }
+            ],
+            "digest": "sha256:34b8671b632c1eed17781ae583d2b04b6790a033a394df2697d62f70d3382ad3"
+          },
+          {
+            "code": "OK",
+            "accepted": 1,
+            "results": [
+              {
+                "intent_id": "b-1",
+                "user_id": "user-b",
+                "seq": 1
+              }
+            ],
+            "digest": "sha256:a90590a029328ba95a7b6821ab021b9eaec57dd80dde988fe35f88688ed4d1ec"
+          }
+        ]
+      },
+      "source": "《权威方案》§10 C10 单写者、§13.1 Hub 唯一 append、§4.1 user_id 五维横切"
+    },
+    {
+      "id": "sw-04",
+      "scenario": "intent 缺 user_id：PROTO_BAD_REQUEST，不落事件",
+      "op": "submit",
+      "input": {
+        "sessions": [
+          {
+            "hub": "hub-a",
+            "session": "sess-1",
+            "scene_ref": "cl-fixture",
+            "intents": [
+              {
+                "intent_id": "i-1",
+                "user_id": "",
+                "type": "intent/echo"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "sessions": [
+          {
+            "code": "PROTO_BAD_REQUEST",
+            "accepted": 0
+          }
+        ]
+      },
+      "source": "《权威方案》§10 C10 单写者、§13.1 Hub 唯一 append、§4.1 user_id 五维横切"
+    },
+    {
+      "id": "sw-05",
+      "scenario": "第二条缺 intent_id：已接受 1 条后拒，不给出链摘要",
+      "op": "submit",
+      "input": {
+        "sessions": [
+          {
+            "hub": "hub-a",
+            "session": "sess-1",
+            "scene_ref": "cl-fixture",
+            "intents": [
+              {
+                "intent_id": "i-1",
+                "user_id": "user-a",
+                "type": "intent/echo"
+              },
+              {
+                "intent_id": "",
+                "user_id": "user-a",
+                "type": "intent/echo"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "sessions": [
+          {
+            "code": "PROTO_BAD_REQUEST",
+            "accepted": 1,
+            "results": [
+              {
+                "intent_id": "i-1",
+                "user_id": "user-a",
+                "seq": 1
+              }
+            ]
+          }
+        ]
+      },
+      "source": "《权威方案》§10 C10 单写者、§13.1 Hub 唯一 append、§4.1 user_id 五维横切"
+    },
+    {
+      "id": "sw-06",
+      "scenario": "两用户六条交替：结果逐条回各自 intent（不串扰）",
+      "op": "submit",
+      "input": {
+        "sessions": [
+          {
+            "hub": "hub-a",
+            "session": "sess-1",
+            "scene_ref": "cl-fixture",
+            "intents": [
+              {
+                "intent_id": "i-01",
+                "user_id": "user-a",
+                "type": "intent/echo"
+              },
+              {
+                "intent_id": "i-02",
+                "user_id": "user-b",
+                "type": "tool/result"
+              },
+              {
+                "intent_id": "i-03",
+                "user_id": "user-a",
+                "type": "cost/meter"
+              },
+              {
+                "intent_id": "i-04",
+                "user_id": "user-b",
+                "type": "intent/echo"
+              },
+              {
+                "intent_id": "i-05",
+                "user_id": "user-a",
+                "type": "approval/request"
+              },
+              {
+                "intent_id": "i-06",
+                "user_id": "user-b",
+                "type": "memory/recall"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "sessions": [
+          {
+            "code": "OK",
+            "accepted": 6,
+            "results": [
+              {
+                "intent_id": "i-01",
+                "user_id": "user-a",
+                "seq": 1
+              },
+              {
+                "intent_id": "i-02",
+                "user_id": "user-b",
+                "seq": 2
+              },
+              {
+                "intent_id": "i-03",
+                "user_id": "user-a",
+                "seq": 3
+              },
+              {
+                "intent_id": "i-04",
+                "user_id": "user-b",
+                "seq": 4
+              },
+              {
+                "intent_id": "i-05",
+                "user_id": "user-a",
+                "seq": 5
+              },
+              {
+                "intent_id": "i-06",
+                "user_id": "user-b",
+                "seq": 6
+              }
+            ],
+            "digest": "sha256:fb5fca7df52ea1f535b3dfe721889e351c68fca6285e68bc7f409fc5ed16f0ef"
+          }
+        ]
+      },
+      "source": "《权威方案》§10 C10 单写者、§13.1 Hub 唯一 append、§4.1 user_id 五维横切"
+    },
+    {
+      "id": "sw-07",
+      "scenario": "intent 缺 type：PROTO_BAD_REQUEST，不落事件",
+      "op": "submit",
+      "input": {
+        "sessions": [
+          {
+            "hub": "hub-a",
+            "session": "sess-1",
+            "scene_ref": "cl-fixture",
+            "intents": [
+              {
+                "intent_id": "i-1",
+                "user_id": "user-a",
+                "type": ""
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "sessions": [
+          {
+            "code": "PROTO_BAD_REQUEST",
+            "accepted": 0
+          }
+        ]
+      },
+      "source": "《权威方案》§10 C10 单写者、§13.1 Hub 唯一 append、§4.1 user_id 五维横切"
+    },
+    {
+      "id": "sw-08",
+      "scenario": "三会话交错（sess-1 → sess-2 → sess-1）：跨会话不互相推进",
+      "op": "submit",
+      "input": {
+        "sessions": [
+          {
+            "hub": "hub-a",
+            "session": "sess-1",
+            "scene_ref": "cl-fixture",
+            "intents": [
+              {
+                "intent_id": "a-1",
+                "user_id": "user-a",
+                "type": "intent/echo"
+              }
+            ]
+          },
+          {
+            "hub": "hub-a",
+            "session": "sess-2",
+            "scene_ref": "cl-fixture",
+            "intents": [
+              {
+                "intent_id": "b-1",
+                "user_id": "user-b",
+                "type": "intent/echo"
+              }
+            ]
+          },
+          {
+            "hub": "hub-a",
+            "session": "sess-1",
+            "scene_ref": "cl-fixture",
+            "intents": [
+              {
+                "intent_id": "a-2",
+                "user_id": "user-a",
+                "type": "intent/echo"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "sessions": [
+          {
+            "code": "OK",
+            "accepted": 1,
+            "results": [
+              {
+                "intent_id": "a-1",
+                "user_id": "user-a",
+                "seq": 1
+              }
+            ],
+            "digest": "sha256:65a4907aa7bb505b8825c0f8af250bf1f4f2f70929b1503cea43129a3a2a19d7"
+          },
+          {
+            "code": "OK",
+            "accepted": 1,
+            "results": [
+              {
+                "intent_id": "b-1",
+                "user_id": "user-b",
+                "seq": 1
+              }
+            ],
+            "digest": "sha256:a90590a029328ba95a7b6821ab021b9eaec57dd80dde988fe35f88688ed4d1ec"
+          },
+          {
+            "code": "OK",
+            "accepted": 1,
+            "results": [
+              {
+                "intent_id": "a-2",
+                "user_id": "user-a",
+                "seq": 2
+              }
+            ],
+            "digest": "sha256:34b8671b632c1eed17781ae583d2b04b6790a033a394df2697d62f70d3382ad3"
+          }
+        ]
+      },
+      "source": "《权威方案》§10 C10 单写者、§13.1 Hub 唯一 append、§4.1 user_id 五维横切"
+    }
+  ]
+}

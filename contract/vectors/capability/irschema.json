@@ -1,0 +1,1196 @@
+{
+  "batch": "capability/irschema",
+  "group": "capability",
+  "generator": "tools/gen_catalog",
+  "note": "§5.4 / §16.1 / §14.4 / §9.3 逐条落成用例：schema 形状与五类 slot（ir-01…ir-05）、正文摘要可复算与缺失 fail-closed（ir-06/ir-07）、场景声明与固化（ir-08…ir-10）、render_plan_basis 准入（ir-11…ir-14）、审计只记摘要与 slot 名（ir-15/ir-20）、Hub 越界（媒体字节/厂商指令/音频字节）三条红线（ir-17…ir-19）。期望不含任何摘要字面量。",
+  "decisions": [
+    "ir_schema_lock",
+    "ir_ref_verify",
+    "ir_audit"
+  ],
+  "events": [
+    "result/ir",
+    "render/plan"
+  ],
+  "slots": [
+    "text",
+    "structured",
+    "media_ref",
+    "actions",
+    "speak_hint"
+  ],
+  "cases": [
+    {
+      "id": "ir-01",
+      "op": "parse",
+      "scenario": "五类 slot 齐备、三条边界全 forbidden 的 schema 通过",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        }
+      },
+      "expected": {
+        "valid": true,
+        "ref": "ir.minimal@1.0"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-02",
+      "op": "parse",
+      "scenario": "缺任一类 slot 即拒（五类 slot 恒在）",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "IR_SCHEMA_SLOT_MISSING"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-03",
+      "op": "parse",
+      "scenario": "声明五类之外的 slot 即拒（schema 之外没有合法 slot）",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "audio": {
+              "type": "bytes"
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "IR_SCHEMA_SLOT_UNKNOWN"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-04",
+      "op": "parse",
+      "scenario": "Hub 边界未写成 forbidden 即拒（边界写成约定就会变成可以）",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "allowed",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "IR_SCHEMA_BOUNDARY_OPEN"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-05",
+      "op": "parse",
+      "scenario": "text 标成非必需即拒（text 是降级底线）",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "IR_SCHEMA_MALFORMED"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-06",
+      "op": "digest-stable",
+      "scenario": "同一 schema 正文两次求摘要相同（摘要可复算）",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        }
+      },
+      "expected": {
+        "valid": true
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-07",
+      "op": "digest-declared",
+      "scenario": "宣称摘要缺失即 fail-closed（正文未被锚定）",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        }
+      },
+      "expected": {
+        "code": "COMPOSITION_MISMATCH",
+        "detail": "IR_SCHEMA_DIGEST_MISMATCH"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-08",
+      "op": "lock",
+      "scenario": "场景 result_ir.schema 与 schema 的 id@version 一致则固化成功",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "result_ir": {
+          "required_slots": [
+            "text"
+          ],
+          "schema": "ir.minimal@1.0"
+        }
+      },
+      "expected": {
+        "valid": true,
+        "ref": "ir.minimal@1.0"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-09",
+      "op": "lock",
+      "scenario": "场景声明别的 schema 即拒（场景不能声明本地没有的 schema）",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "result_ir": {
+          "schema": "ir.other@2.0"
+        }
+      },
+      "expected": {
+        "code": "COMPOSITION_MISMATCH",
+        "detail": "IR_SCHEMA_DECL_MISMATCH"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-10",
+      "op": "lock",
+      "scenario": "required_slots 含未声明 slot 即拒",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "result_ir": {
+          "required_slots": [
+            "audio"
+          ],
+          "schema": "ir.minimal@1.0"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "IR_SCHEMA_REQUIRED_UNKNOWN"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-11",
+      "op": "gate",
+      "scenario": "ir_schema_ref 命中本地闭包即可进入 CONTRACT_READY",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "result_ir": {
+          "required_slots": [
+            "text"
+          ],
+          "schema": "ir.minimal@1.0"
+        },
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0"
+        }
+      },
+      "expected": {
+        "contract_ready": true,
+        "phase": "CONTRACT_READY"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-12",
+      "op": "gate",
+      "scenario": "缺 ir_schema_ref 即不得进入 CONTRACT_READY",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "result_ir": {
+          "required_slots": [
+            "text"
+          ],
+          "schema": "ir.minimal@1.0"
+        },
+        "render_plan_basis": {}
+      },
+      "expected": {
+        "code": "COMPOSITION_MISMATCH",
+        "detail": "IR_SCHEMA_REF_MISSING",
+        "contract_ready": false
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-13",
+      "op": "gate",
+      "scenario": "ir_schema_ref 未命中本地闭包即 COMPOSITION_MISMATCH、不进入 CONTRACT_READY",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "result_ir": {
+          "required_slots": [
+            "text"
+          ],
+          "schema": "ir.minimal@1.0"
+        },
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.other@2.0"
+        }
+      },
+      "expected": {
+        "code": "COMPOSITION_MISMATCH",
+        "detail": "IR_SCHEMA_REF_MISMATCH",
+        "contract_ready": false
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-14",
+      "op": "gate",
+      "scenario": "上报摘要与本地闭包不符即不得进入 CONTRACT_READY",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "result_ir": {
+          "required_slots": [
+            "text"
+          ],
+          "schema": "ir.minimal@1.0"
+        },
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "ir_schema_digest": "sha256:tampered"
+        }
+      },
+      "expected": {
+        "code": "COMPOSITION_MISMATCH",
+        "detail": "IR_SCHEMA_DIGEST_MISMATCH",
+        "contract_ready": false
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-15",
+      "op": "audit",
+      "scenario": "合法 IR 只记 result_ir_digest 与 slot 名，正文不入审计",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "ir": {
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "scene_ref": "scene.minimal.echo",
+          "schema_ref": "ir.minimal@1.0",
+          "slots": {
+            "speak_hint": {
+              "lang": "zh",
+              "rate_hint": "fast"
+            },
+            "text": "你好，今天有三条待办。"
+          }
+        }
+      },
+      "expected": {
+        "valid": true,
+        "digest_present": true,
+        "has_body": false,
+        "slots": [
+          "speak_hint",
+          "text"
+        ]
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-16",
+      "op": "audit",
+      "scenario": "缺 schema 标 required 的 slot 即拒",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "ir": {
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "scene_ref": "scene.minimal.echo",
+          "schema_ref": "ir.minimal@1.0",
+          "slots": {
+            "speak_hint": {
+              "lang": "zh",
+              "rate_hint": "fast"
+            }
+          }
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "IR_REQUIRED_SLOT_ABSENT"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-17",
+      "op": "audit",
+      "scenario": "media_ref 放字节而非 blob 摘要即越界（Hub 不产媒体字节）",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "ir": {
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "scene_ref": "scene.minimal.echo",
+          "schema_ref": "ir.minimal@1.0",
+          "slots": {
+            "media_ref": [
+              "raw-audio-bytes"
+            ],
+            "speak_hint": {
+              "lang": "zh",
+              "rate_hint": "fast"
+            },
+            "text": "你好，今天有三条待办。"
+          }
+        }
+      },
+      "expected": {
+        "code": "OFFLOAD_REDLINE_VIOLATION",
+        "detail": "IR_MEDIA_REF_NOT_DIGEST"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-18",
+      "op": "audit",
+      "scenario": "actions 出现厂商私有指令字段即越界",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "ir": {
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "scene_ref": "scene.minimal.echo",
+          "schema_ref": "ir.minimal@1.0",
+          "slots": {
+            "actions": [
+              {
+                "id": "act-1",
+                "method": "light.set",
+                "params_digest": "sha256:x",
+                "side_effect": "state_change",
+                "vendor_command": "0x7f 0x01"
+              }
+            ],
+            "speak_hint": {
+              "lang": "zh",
+              "rate_hint": "fast"
+            },
+            "text": "你好，今天有三条待办。"
+          }
+        }
+      },
+      "expected": {
+        "code": "OFFLOAD_REDLINE_VIOLATION",
+        "detail": "IR_ACTION_FIELD_UNKNOWN"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-19",
+      "op": "audit",
+      "scenario": "正文任何一层出现音频字节类键即越界（Hub 不合成音频）",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "ir": {
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "scene_ref": "scene.minimal.echo",
+          "schema_ref": "ir.minimal@1.0",
+          "slots": {
+            "speak_hint": {
+              "audio_bytes": "AAAA",
+              "lang": "zh"
+            },
+            "text": "你好，今天有三条待办。"
+          }
+        }
+      },
+      "expected": {
+        "code": "OFFLOAD_REDLINE_VIOLATION",
+        "detail": "IR_AUDIO_BYTES_IN_BODY"
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    },
+    {
+      "id": "ir-20",
+      "op": "audit",
+      "scenario": "L2 受保护 slot 只记名不记值",
+      "input": {
+        "schema_doc": {
+          "schema": "hornet/ir-schema/v1",
+          "id": "ir.minimal",
+          "version": "1.0",
+          "hub_boundaries": {
+            "audio_bytes": "forbidden",
+            "layout": "forbidden",
+            "vendor_commands": "forbidden"
+          },
+          "slots": {
+            "actions": {
+              "type": "array\u003caction-ref\u003e",
+              "fields": [
+                "id",
+                "method",
+                "params_digest",
+                "side_effect"
+              ]
+            },
+            "media_ref": {
+              "type": "array\u003cblob-digest\u003e"
+            },
+            "speak_hint": {
+              "type": "object|null",
+              "fields": [
+                "lang",
+                "voice_hint",
+                "rate_hint"
+              ]
+            },
+            "structured": {
+              "type": "object"
+            },
+            "text": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "ir": {
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "scene_ref": "scene.minimal.echo",
+          "schema_ref": "ir.minimal@1.0",
+          "slots": {
+            "speak_hint": {
+              "lang": "zh",
+              "rate_hint": "fast"
+            },
+            "text": "你好，今天有三条待办。"
+          }
+        },
+        "protected": [
+          "text",
+          "budget"
+        ]
+      },
+      "expected": {
+        "valid": true,
+        "has_body": false,
+        "protected_slots": [
+          "text"
+        ]
+      },
+      "source": "《权威方案》§5.4 能力无关 IR 与 slot 集合、§16.1 result_ir.schema 声明、§14.4 render/plan 与 result/ir 帧、§9.3 L2 字段保护"
+    }
+  ]
+}

@@ -1,0 +1,748 @@
+{
+  "batch": "capability/declare",
+  "group": "capability",
+  "generator": "tools/gen_catalog",
+  "note": "§5.3 / §6.2–§6.3 / §7.6 / §14.4 逐条落成用例：形状与四类 kind 示例（cap-01…cap-08）、摘要规范化与 node_pub 锚定（cap-09…cap-11）、重算不符与缺失 fail-closed（cap-12/cap-13）、announce 必须签名（cap-14）、场景只声明允许 kind 与 pin（cap-15…cap-17）、能力与目录口径分离（cap-18/cap-19）、漂移只 reconcile 不冻结（cap-20…cap-22）、transcript 覆盖与不进 composition_root（cap-23）。期望不含任何摘要字面量。",
+  "decisions": [
+    "capability_declare",
+    "capability_digest",
+    "capability_announce"
+  ],
+  "events": [
+    "node/capability",
+    "contract/reconcile"
+  ],
+  "example_kinds": [
+    "speak_tts",
+    "display_render",
+    "actuate",
+    "voice_input_asr"
+  ],
+  "example_kinds_not_closed_enum": true,
+  "cases": [
+    {
+      "id": "cap-01",
+      "op": "validate",
+      "scenario": "四类 kind 示例全部成立（kind 是类型维度、不是封闭枚举）",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          },
+          {
+            "id": "hbs.dev.display_render.screen",
+            "kind": "display_render",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          },
+          {
+            "id": "hbs.dev.actuate.light",
+            "kind": "actuate",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "state_change",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          },
+          {
+            "id": "hbs.dev.voice_input_asr.mic",
+            "kind": "voice_input_asr",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ]
+      },
+      "expected": {
+        "valid": true
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-02",
+      "op": "validate",
+      "scenario": "id 不是 \u003cnamespace\u003e.\u003ckind\u003e.\u003cname\u003e 三段式即拒",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_ID_FORMAT"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-03",
+      "op": "validate",
+      "scenario": "id 的 kind 段与 kind 字段不一致即拒（防「命名一套、声明另一套」）",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.display_render.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_KIND_MISMATCH"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-04",
+      "op": "validate",
+      "scenario": "input_types 为空即拒（render plan 靠 slot 类型匹配）",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": null,
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_TYPES_EMPTY"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-05",
+      "op": "validate",
+      "scenario": "side_effect 缺省即拒：不得默认按 read_only 绕过审批（D-104）",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.actuate.light",
+            "kind": "actuate",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_SIDE_EFFECT_INVALID"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-06",
+      "op": "validate",
+      "scenario": "executor 非 node 即拒：能力清单只描述端侧执行手段",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "hub"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_EXECUTOR_NOT_NODE"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-07",
+      "op": "validate",
+      "scenario": "cost_hint 非中性单位即拒（不绑货币）",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "usd",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_COST_HINT_INVALID"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-08",
+      "op": "validate",
+      "scenario": "同一 id 重复声明即拒",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          },
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_DUPLICATE_ID"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-09",
+      "op": "digest-order",
+      "scenario": "清单顺序与类型列表顺序不改变摘要（规范化后同一清单恒同摘要）",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text",
+              "structured"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          },
+          {
+            "id": "hbs.dev.display_render.screen",
+            "kind": "display_render",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "capabilities_alt": [
+          {
+            "id": "hbs.dev.display_render.screen",
+            "kind": "display_render",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          },
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "structured",
+              "text",
+              "text"
+            ],
+            "output_types": [
+              "media_ref",
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ]
+      },
+      "expected": {
+        "digest_same": true
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-10",
+      "op": "digest-anchor",
+      "scenario": "同一清单挂不同 node_pub 得到不同摘要（摘要绑定设备身份）",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "node_pub_alt": "node-b"
+      },
+      "expected": {
+        "digest_bound": true
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-11",
+      "op": "digest-anchor",
+      "scenario": "node_pub 缺失即拒：无锚点的摘要无法证明归属",
+      "input": {
+        "node_pub": " ",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_DIGEST_MISSING"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-12",
+      "op": "verify",
+      "scenario": "声明摘要与按清单重算不一致 → AUTH_FAILED(CAPABILITY_DIGEST_MISMATCH)",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "claimed_digest": "sha256:tampered"
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "CAPABILITY_DIGEST_MISMATCH"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-13",
+      "op": "verify",
+      "scenario": "宣称摘要缺失即 fail-closed（不「先连上再对账」）",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ]
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "CAPABILITY_DIGEST_MISSING"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-14",
+      "op": "announce",
+      "scenario": "announce 帧缺 sig 即拒：无签名的能力声明不可信",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.actuate.light",
+            "kind": "actuate",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "state_change",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ]
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "CAPABILITY_ANNOUNCE_UNSIGNED"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-15",
+      "op": "session-allow",
+      "scenario": "场景只声明允许 kind 与 pin 配对：齐备则成立",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "scene_allow": {
+          "kinds": [
+            "speak_tts",
+            "display_render"
+          ],
+          "pin_ids": [
+            "hbs.dev.speak_tts.voice"
+          ]
+        }
+      },
+      "expected": {
+        "valid": true
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-16",
+      "op": "session-allow",
+      "scenario": "kind 未在场景允许集内即拒（能力面不由端侧单方面扩大）",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "scene_allow": {
+          "kinds": null,
+          "pin_ids": [
+            "hbs.dev.speak_tts.voice"
+          ]
+        }
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_SCENE_KIND_NOT_ALLOWED"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-17",
+      "op": "session-allow",
+      "scenario": "id 未被场景 pin 锁定即拒",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "scene_allow": {
+          "kinds": [
+            "speak_tts"
+          ],
+          "pin_ids": null
+        }
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_SCENE_PIN_MISMATCH"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-18",
+      "op": "separate",
+      "scenario": "同一 id 同时出现在 node.capabilities[] 与 catalog_entries 即拒",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "catalog_ids": [
+          "hbs.dev.speak_tts.voice"
+        ]
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_CATALOG_MIXED"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-19",
+      "op": "separate",
+      "scenario": "能力清单与目录条目不相交则成立（两者都进摘要但不相混）",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "catalog_ids": [
+          "catalog.tts.voice"
+        ]
+      },
+      "expected": {
+        "valid": true
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-20",
+      "op": "drift",
+      "scenario": "摘要变化 → capability_drift，且只 reconcile、不冻结 cap",
+      "input": {
+        "old_digest": "sha256:old",
+        "new_digest": "sha256:new"
+      },
+      "expected": {
+        "changed": true,
+        "reason": "capability_drift",
+        "reconcile": true,
+        "freeze_caps": false
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-21",
+      "op": "drift",
+      "scenario": "摘要相同即无漂移、不触发 reconcile",
+      "input": {
+        "old_digest": "sha256:same",
+        "new_digest": "sha256:same"
+      },
+      "expected": {
+        "changed": false,
+        "reconcile": false
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-22",
+      "op": "apply-drift",
+      "scenario": "调用方要求「漂移即冻结 cap」直接拒（漂移不是降权的别名）",
+      "input": {
+        "old_digest": "sha256:a",
+        "new_digest": "sha256:b",
+        "freeze_caps": true
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_DRIFT_FREEZES_CAPS"
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    },
+    {
+      "id": "cap-23",
+      "op": "transcript",
+      "scenario": "能力三字段进 transcript，摘要不进 composition_root",
+      "input": {},
+      "expected": {
+        "fields": [
+          "node_pub",
+          "capabilities",
+          "capability_digest"
+        ],
+        "in_composition_root": false
+      },
+      "source": "《权威方案》§5.3 能力模型、§6.2–§6.3 hello 双覆盖与 fail-closed、§7.6 capability_drift 只触发 reconcile、§14.4 capability/announce、S13/D-104 审批归属"
+    }
+  ]
+}

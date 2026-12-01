@@ -1,0 +1,328 @@
+{
+  "batch": "security",
+  "group": "secured-payload",
+  "generator": "tools/gen_catalog",
+  "note": "P4.2 分标签派生与应用/字段载荷加密（《权威方案》§14.1.1、§9.3）。`material` 仅用于向量复现；期望的 key/envelope 由生成器用 kdf 原语与 crypto/aes 独立算出，不调用 `securedpayload`。`counter` 与 `turn_id_hash` 由调用方给出：turn_id_hash 的产生在 §14.1.1 未定义（Q-P42-2），本批只固化 4 字节输入。`SEC_SUITE_UNDECLARED` 同时用于未声明套件、未声明 L2 能力与未定义方向；`app_layer` 关闭能力后对应派生同样拒绝（生效能力集 = 档位声明减 `app_layer` 关闭项）。",
+  "material": {
+    "transcript_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "shared_hex": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc"
+  },
+  "cases": [
+    {
+      "id": "sp4-01",
+      "scenario": "minimal 无 L2：k_app 不得派生",
+      "op": "derive",
+      "profile": "minimal",
+      "kid": 0,
+      "usage": "hbs/8|app|c2s",
+      "counter": 0,
+      "expected": {
+        "code": "SEC_SUITE_UNDECLARED"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-02",
+      "scenario": "minimal 无 L2：k_field 不得派生",
+      "op": "derive",
+      "profile": "minimal",
+      "kid": 0,
+      "usage": "hbs/8|field",
+      "counter": 0,
+      "expected": {
+        "code": "SEC_SUITE_UNDECLARED"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-03",
+      "scenario": "standard 未声明 payload_encryption：k_app 拒",
+      "op": "derive",
+      "profile": "standard",
+      "kid": 0,
+      "usage": "hbs/8|app|c2s",
+      "counter": 0,
+      "expected": {
+        "code": "SEC_SUITE_UNDECLARED"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-04",
+      "scenario": "standard 声明 credential_field_encryption：k_field 允许",
+      "op": "derive",
+      "profile": "standard",
+      "kid": 0,
+      "usage": "hbs/8|field",
+      "counter": 0,
+      "expected": {
+        "code": "OK",
+        "key_hex": "dfde4a515b120c55432195d89e64c67a4400eaf6b64a9acb65248a5fe0150a06"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-05",
+      "scenario": "strict 派生 k_app（kid=0）",
+      "op": "derive",
+      "profile": "strict",
+      "kid": 0,
+      "usage": "hbs/8|app|c2s",
+      "counter": 0,
+      "expected": {
+        "code": "OK",
+        "key_hex": "6fd316f5f0419b396dabc9d0ec6759d7544de775e12076dacc834c5f3be432a1"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-06",
+      "scenario": "strict 派生 k_field（kid=3）",
+      "op": "derive",
+      "profile": "strict",
+      "kid": 3,
+      "usage": "hbs/8|field",
+      "counter": 0,
+      "expected": {
+        "code": "OK",
+        "key_hex": "b9779bc555fec5c2d0ed08e517c01a2bdd14431b9682afccb836fa4e139191ac"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-07",
+      "scenario": "kid 变化改变派生结果",
+      "op": "derive",
+      "profile": "strict",
+      "kid": 1,
+      "usage": "hbs/8|app|c2s",
+      "counter": 0,
+      "expected": {
+        "code": "OK",
+        "key_hex": "b4bb4e4b8b92a15fa539f00630c577227fd04d1cb8799b52819afc176bc35fbf"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-08",
+      "scenario": "未知档位不得派生",
+      "op": "derive",
+      "profile": "paranoid",
+      "kid": 0,
+      "usage": "hbs/8|app|c2s",
+      "counter": 0,
+      "expected": {
+        "code": "CONFIG_INVALID"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-09",
+      "scenario": "未定义的 s2c 应用方向一律拒绝",
+      "op": "derive",
+      "profile": "strict",
+      "kid": 0,
+      "usage": "hbs/8|app|s2c",
+      "counter": 0,
+      "expected": {
+        "code": "SEC_SUITE_UNDECLARED"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-10",
+      "scenario": "k_app 加密往返（nonce=turn_id_hash‖counter）",
+      "op": "app_seal",
+      "profile": "strict",
+      "kid": 0,
+      "turn_id_hash_hex": "deadbeef",
+      "counter": 0,
+      "aad_hex": "696e74656e742d3432",
+      "plaintext_hex": "7b22736c6f74223a22616e73776572222c2274657874223a22686f726e6574227d",
+      "expected": {
+        "code": "OK",
+        "envelope_hex": "00000000000000000000000083b9de9ab2ddb1c22f8c9aeadcfe46f7d613e2e2fad780bc7eb7ac160aa86745b8ad2ea62e401e9cbe380c4fef829bf58c",
+        "plaintext_hex": "7b22736c6f74223a22616e73776572222c2274657874223a22686f726e6574227d"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-11",
+      "scenario": "k_app 同一 turn 的下一计数 nonce 不同",
+      "op": "app_seal",
+      "profile": "strict",
+      "kid": 0,
+      "turn_id_hash_hex": "deadbeef",
+      "counter": 1,
+      "aad_hex": "696e74656e742d3432",
+      "plaintext_hex": "7b22736c6f74223a22616e73776572222c2274657874223a22686f726e6574227d",
+      "expected": {
+        "code": "OK",
+        "plaintext_hex": "7b22736c6f74223a22616e73776572222c2274657874223a22686f726e6574227d"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-12",
+      "scenario": "k_app 解密还原明文",
+      "op": "app_open",
+      "profile": "strict",
+      "kid": 0,
+      "turn_id_hash_hex": "deadbeef",
+      "counter": 0,
+      "aad_hex": "696e74656e742d3432",
+      "envelope_hex": "00000000000000000000000083b9de9ab2ddb1c22f8c9aeadcfe46f7d613e2e2fad780bc7eb7ac160aa86745b8ad2ea62e401e9cbe380c4fef829bf58c",
+      "expected": {
+        "code": "OK",
+        "plaintext_hex": "7b22736c6f74223a22616e73776572222c2274657874223a22686f726e6574227d"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-13",
+      "scenario": "k_app 篡改 tag 一律认证失败",
+      "op": "app_open",
+      "profile": "strict",
+      "kid": 0,
+      "turn_id_hash_hex": "deadbeef",
+      "counter": 0,
+      "aad_hex": "696e74656e742d3432",
+      "envelope_hex": "00000000000000000000000083b9de9ab2ddb1c22f8c9aeadcfe46f7d613e2e2fad780bc7eb7ac160aa86745b8ad2ea62e401e9cbe380c4fef829bf58d",
+      "expected": {
+        "code": "AUTH_FAILED"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-14",
+      "scenario": "k_app 换 turn_id_hash 认证失败（nonce 绑定）",
+      "op": "app_open",
+      "profile": "strict",
+      "kid": 0,
+      "turn_id_hash_hex": "01020304",
+      "counter": 0,
+      "aad_hex": "696e74656e742d3432",
+      "envelope_hex": "00000000000000000000000083b9de9ab2ddb1c22f8c9aeadcfe46f7d613e2e2fad780bc7eb7ac160aa86745b8ad2ea62e401e9cbe380c4fef829bf58c",
+      "expected": {
+        "code": "AUTH_FAILED"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-15",
+      "scenario": "k_field 每字段独立 nonce 加密",
+      "op": "field_seal",
+      "profile": "strict",
+      "kid": 3,
+      "counter": 0,
+      "field_id": "id_card",
+      "aad_hex": "696e74656e742d3432",
+      "plaintext_hex": "333330312e2e2e",
+      "expected": {
+        "code": "OK",
+        "envelope_hex": "00000003000769645f63617264523b6a5fcbbfc57a4578f8e6cadf375f6b9c1c64b1f69a89c26c63e4eda40d01e17c80",
+        "field_id": "id_card"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-16",
+      "scenario": "k_field 解密还原字段与名称",
+      "op": "field_open",
+      "profile": "strict",
+      "kid": 3,
+      "counter": 0,
+      "field_id": "id_card",
+      "aad_hex": "696e74656e742d3432",
+      "envelope_hex": "00000003000769645f63617264523b6a5fcbbfc57a4578f8e6cadf375f6b9c1c64b1f69a89c26c63e4eda40d01e17c80",
+      "expected": {
+        "code": "OK",
+        "plaintext_hex": "333330312e2e2e",
+        "field_id": "id_card"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-17",
+      "scenario": "k_field 改 kid 认证失败（kid 进 AAD）",
+      "op": "field_open",
+      "profile": "strict",
+      "kid": 3,
+      "counter": 0,
+      "field_id": "id_card",
+      "aad_hex": "696e74656e742d3432",
+      "envelope_hex": "01000003000769645f63617264523b6a5fcbbfc57a4578f8e6cadf375f6b9c1c64b1f69a89c26c63e4eda40d01e17c80",
+      "expected": {
+        "code": "AUTH_FAILED"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-18",
+      "scenario": "k_field 换字段名解出的是原字段（AAD 绑定）",
+      "op": "field_open",
+      "profile": "strict",
+      "kid": 3,
+      "counter": 0,
+      "field_id": "phone",
+      "aad_hex": "696e74656e742d3432",
+      "envelope_hex": "00000003000769645f63617264523b6a5fcbbfc57a4578f8e6cadf375f6b9c1c64b1f69a89c26c63e4eda40d01e17c80",
+      "expected": {
+        "code": "OK",
+        "plaintext_hex": "333330312e2e2e",
+        "field_id": "id_card"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    },
+    {
+      "id": "sp4-19",
+      "scenario": "app_layer 关闭 payload_encryption：k_app 不得派生",
+      "op": "derive",
+      "profile": "strict",
+      "kid": 0,
+      "usage": "hbs/8|app|c2s",
+      "counter": 0,
+      "app_layer": {
+        "payload_encryption": false
+      },
+      "expected": {
+        "code": "SEC_SUITE_UNDECLARED"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）；§9.3 关闭时不派生"
+    },
+    {
+      "id": "sp4-20",
+      "scenario": "app_layer 关掉全部字段保护：k_field 不得派生",
+      "op": "derive",
+      "profile": "strict",
+      "kid": 0,
+      "usage": "hbs/8|field",
+      "counter": 0,
+      "app_layer": {
+        "credential_field_encryption": false,
+        "field_level_protection": false
+      },
+      "expected": {
+        "code": "SEC_SUITE_UNDECLARED"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）；§9.3 关闭时不派生"
+    },
+    {
+      "id": "sp4-21",
+      "scenario": "只关字段级保护、保留凭据字段加密：k_field 仍允许",
+      "op": "derive",
+      "profile": "strict",
+      "kid": 0,
+      "usage": "hbs/8|field",
+      "counter": 0,
+      "app_layer": {
+        "field_level_protection": false
+      },
+      "expected": {
+        "code": "OK",
+        "key_hex": "dfde4a515b120c55432195d89e64c67a4400eaf6b64a9acb65248a5fe0150a06"
+      },
+      "source": "《权威方案》§14.1.1 密码套件；§9.3 密钥分层（分标签派生）"
+    }
+  ]
+}

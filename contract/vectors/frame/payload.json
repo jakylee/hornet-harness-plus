@@ -1,0 +1,203 @@
+{
+  "batch": "frame",
+  "group": "payload",
+  "generator": "tools/gen_catalog",
+  "note": "由 tools/gen_catalog 统一生成（D-032）；key_hex 与 payload 仅示例，非契约；12 字节 nonce 与 AAD 口径见《权威方案》§14.1",
+  "cases": [
+    {
+      "id": "frame-cleartext",
+      "scenario": "明文帧往返：tag 全零、载荷原样",
+      "kind": "encoded",
+      "ver": 1,
+      "frame_kind": 2,
+      "flags": 0,
+      "chan": 3,
+      "seq": 7,
+      "sid_tag": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "key_hex": "05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a",
+      "payload_hex": "68656c6c6f20686f726e6574",
+      "expected": {
+        "encoded_hex": "484253310102000300000007010203040000000c00000007000000010102030468656c6c6f20686f726e657400000000000000000000000000000000",
+        "decoded_payload_hex": "68656c6c6f20686f726e6574",
+        "error": "none"
+      }
+    },
+    {
+      "id": "frame-aead",
+      "scenario": "AES-256-GCM 往返，tag 16 字节",
+      "kind": "encoded",
+      "ver": 1,
+      "frame_kind": 2,
+      "flags": 2,
+      "chan": 3,
+      "seq": 7,
+      "sid_tag": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "key_hex": "05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a",
+      "payload_hex": "68656c6c6f20686f726e6574",
+      "expected": {
+        "encoded_hex": "484253310102020300000007010203040000000c000000070000000101020304b3f7794e51c7d3ed8e4dcc9fb458a5cfd472d4d7a9efdda3d8dccc2c",
+        "decoded_payload_hex": "68656c6c6f20686f726e6574",
+        "error": "none"
+      }
+    },
+    {
+      "id": "frame-aead-tamper",
+      "scenario": "篡改密文首字节 → 认证失败",
+      "kind": "reject",
+      "ver": 1,
+      "frame_kind": 2,
+      "flags": 2,
+      "chan": 3,
+      "seq": 7,
+      "sid_tag": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "key_hex": "05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a",
+      "payload_hex": "68656c6c6f20686f726e6574",
+      "mutate": {
+        "offset": 32,
+        "xor": 1
+      },
+      "expected": {
+        "encoded_hex": "484253310102020300000007010203040000000c000000070000000101020304b2f7794e51c7d3ed8e4dcc9fb458a5cfd472d4d7a9efdda3d8dccc2c",
+        "error": "AUTH_FAILED"
+      }
+    },
+    {
+      "id": "frame-hmac",
+      "scenario": "HMAC-SHA256 截断 16B，载荷明文传输",
+      "kind": "encoded",
+      "ver": 1,
+      "frame_kind": 2,
+      "flags": 1,
+      "chan": 3,
+      "seq": 7,
+      "sid_tag": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "key_hex": "05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a",
+      "payload_hex": "68656c6c6f20686f726e6574",
+      "expected": {
+        "encoded_hex": "484253310102010300000007010203040000000c00000007000000010102030468656c6c6f20686f726e6574890b6db4dc1e9d6414a4873b4b5fd414",
+        "decoded_payload_hex": "68656c6c6f20686f726e6574",
+        "error": "none"
+      }
+    },
+    {
+      "id": "frame-hmac-tamper",
+      "scenario": "篡改 tag 末字节 → 认证失败",
+      "kind": "reject",
+      "ver": 1,
+      "frame_kind": 2,
+      "flags": 1,
+      "chan": 3,
+      "seq": 7,
+      "sid_tag": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "key_hex": "05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a",
+      "payload_hex": "68656c6c6f20686f726e6574",
+      "mutate": {
+        "offset": -1,
+        "xor": 1
+      },
+      "expected": {
+        "encoded_hex": "484253310102010300000007010203040000000c00000007000000010102030468656c6c6f20686f726e6574890b6db4dc1e9d6414a4873b4b5fd415",
+        "error": "AUTH_FAILED"
+      }
+    },
+    {
+      "id": "frame-bad-magic",
+      "scenario": "魔数不符 → MAGIC",
+      "kind": "reject",
+      "ver": 1,
+      "frame_kind": 2,
+      "flags": 0,
+      "chan": 3,
+      "seq": 7,
+      "sid_tag": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "key_hex": "05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a",
+      "payload_hex": "68656c6c6f20686f726e6574",
+      "mutate": {
+        "offset": 0,
+        "xor": 32
+      },
+      "expected": {
+        "encoded_hex": "684253310102000300000007010203040000000c00000007000000010102030468656c6c6f20686f726e657400000000000000000000000000000000",
+        "error": "MAGIC"
+      }
+    },
+    {
+      "id": "frame-payload-len-mismatch",
+      "scenario": "payload_len 篡改 → 与实际字节数不符",
+      "kind": "reject",
+      "ver": 1,
+      "frame_kind": 2,
+      "flags": 0,
+      "chan": 3,
+      "seq": 7,
+      "sid_tag": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "key_hex": "05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a",
+      "payload_hex": "68656c6c6f20686f726e6574",
+      "mutate": {
+        "offset": 19,
+        "xor": 1
+      },
+      "expected": {
+        "encoded_hex": "484253310102000300000007010203040000000d00000007000000010102030468656c6c6f20686f726e657400000000000000000000000000000000",
+        "error": "PAYLOAD_LEN"
+      }
+    },
+    {
+      "id": "frame-nonce",
+      "scenario": "nonce = seq(4)‖kid(4)‖sid_tag(4)",
+      "kind": "nonce",
+      "ver": 1,
+      "frame_kind": 2,
+      "flags": 0,
+      "chan": 3,
+      "seq": 7,
+      "sid_tag": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "key_hex": "05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a",
+      "payload_hex": "68656c6c6f20686f726e6574",
+      "expected": {
+        "nonce_hex": "000000070000000101020304",
+        "error": "none"
+      }
+    }
+  ]
+}

@@ -1,0 +1,489 @@
+{
+  "batch": "security",
+  "group": "profiles",
+  "generator": "tools/gen_catalog",
+  "note": "安全档位与 security_floor 判定向量（P1.2 行为面）。四类 op 对应四层判定：`negotiate`（§6.4 握手期，拒连用 SEC_POLICY_VIOLATION）、`listener`（§9.4 启动期准入，拒绝启动用 CONFIG_FORBIDDEN）、`tighten`（§9.2 只收紧，放宽用 CONFIG_FORBIDDEN）、`granted`（Node 侧降级校验，派生规则见 D-038）。`expected` 是**声明**而非算出值——生成器不调用任一实现的判定代码，两侧各自判定。`reason` 只进审计、不外发：外发等于把 floor 值告诉对端（§6.4 失败语义）。本地连接（inproc/unix/npipe）不看 floor（§6.4「且对外监听」），未知传输不得默认成本地。本批次不设 conformance 面：它输出的是判定而非字节，产生的字节（welcome.security.profile）由 `signature` 面覆盖。",
+  "cases": [
+    {
+      "id": "sp-01-floor-equal",
+      "scenario": "两端 standard、floor standard、对外监听：等于 floor 即放行",
+      "op": "negotiate",
+      "node_profile": "standard",
+      "hub_profile": "standard",
+      "floor": "standard",
+      "transport": "wss",
+      "expected": {
+        "code": "OK",
+        "profile": "standard",
+        "floor_applied": true
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」"
+    },
+    {
+      "id": "sp-02-node-stricter",
+      "scenario": "Node 更强、Hub 较弱：取 min，不得抬到 Node 档",
+      "op": "negotiate",
+      "node_profile": "strict",
+      "hub_profile": "standard",
+      "floor": "standard",
+      "transport": "wss",
+      "expected": {
+        "code": "OK",
+        "profile": "standard",
+        "floor_applied": true
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」"
+    },
+    {
+      "id": "sp-03-hub-stricter",
+      "scenario": "Hub 更强、Node 较弱：取 min，由 Node 声明压住",
+      "op": "negotiate",
+      "node_profile": "standard",
+      "hub_profile": "strict",
+      "floor": "standard",
+      "transport": "wss",
+      "expected": {
+        "code": "OK",
+        "profile": "standard",
+        "floor_applied": true
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」"
+    },
+    {
+      "id": "sp-04-both-strict",
+      "scenario": "两端 strict、floor standard：协商结果 strict",
+      "op": "negotiate",
+      "node_profile": "strict",
+      "hub_profile": "strict",
+      "floor": "standard",
+      "transport": "wss",
+      "expected": {
+        "code": "OK",
+        "profile": "strict",
+        "floor_applied": true
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」"
+    },
+    {
+      "id": "sp-05-below-floor-external",
+      "scenario": "min 落到 minimal 且低于 floor，对外监听 → 拒连 SEC_POLICY_VIOLATION",
+      "op": "negotiate",
+      "node_profile": "minimal",
+      "hub_profile": "standard",
+      "floor": "standard",
+      "transport": "wss",
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "below_floor_external"
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」"
+    },
+    {
+      "id": "sp-06-both-standard-floor-strict",
+      "scenario": "两端都 standard 但 floor strict，对外监听 → 拒连（floor 高于可达档）",
+      "op": "negotiate",
+      "node_profile": "standard",
+      "hub_profile": "standard",
+      "floor": "strict",
+      "transport": "wss",
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "below_floor_external"
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」"
+    },
+    {
+      "id": "sp-07-local-unix-exempt",
+      "scenario": "本地 unix：不看 floor（§6.4「且对外监听」；§5.1 单机 local_trust），记 floor_applied=false",
+      "op": "negotiate",
+      "node_profile": "minimal",
+      "hub_profile": "standard",
+      "floor": "strict",
+      "transport": "unix",
+      "expected": {
+        "code": "OK",
+        "profile": "minimal",
+        "floor_applied": false
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」；§5.1 部署形态表"
+    },
+    {
+      "id": "sp-08-local-npipe-exempt",
+      "scenario": "本地 npipe：同上，floor strict 不阻断本机多进程",
+      "op": "negotiate",
+      "node_profile": "standard",
+      "hub_profile": "standard",
+      "floor": "strict",
+      "transport": "npipe",
+      "expected": {
+        "code": "OK",
+        "profile": "standard",
+        "floor_applied": false
+      },
+      "source": "《权威方案》§6.4 关键规则「安全 floor」；§5.1 部署形态表"
+    },
+    {
+      "id": "sp-09-minimal-external-unauthorized",
+      "scenario": "协商得 minimal、对外监听、无显式授权 → 拒连",
+      "op": "negotiate",
+      "node_profile": "minimal",
+      "hub_profile": "minimal",
+      "floor": "minimal",
+      "transport": "wss",
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "minimal_on_external"
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sp-10-minimal-external-authorized",
+      "scenario": "同上但带显式授权开关 → 放行（floor=minimal 是下限声明，不等于监听授权）",
+      "op": "negotiate",
+      "node_profile": "minimal",
+      "hub_profile": "minimal",
+      "floor": "minimal",
+      "transport": "wss",
+      "allow_low_external": true,
+      "expected": {
+        "code": "OK",
+        "profile": "minimal",
+        "floor_applied": true
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sp-11-minimal-external-floor-low",
+      "scenario": "floor 已降到 minimal 也不豁免授权：授权是独立开关，不得由 floor 推断",
+      "op": "negotiate",
+      "node_profile": "minimal",
+      "hub_profile": "standard",
+      "floor": "minimal",
+      "transport": "wss",
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "minimal_on_external"
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sp-12-node-profile-std-rejected",
+      "scenario": "Node 声明 `std`（定义处无此值）→ 拒连；不得按 fail-closed 当 strict 放行",
+      "op": "negotiate",
+      "node_profile": "std",
+      "hub_profile": "standard",
+      "floor": "standard",
+      "transport": "wss",
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "unknown_profile"
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束；§9.4 的 fail-closed 仅适用本端配置"
+    },
+    {
+      "id": "sp-13-node-profile-missing",
+      "scenario": "Node 未声明档位 → 拒连（§6.2 hello 该字段必带）",
+      "op": "negotiate",
+      "hub_profile": "standard",
+      "floor": "standard",
+      "transport": "wss",
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "unknown_profile"
+      },
+      "source": "《权威方案》§6.2 hello 字段"
+    },
+    {
+      "id": "sp-14-transport-unknown",
+      "scenario": "传输名未知（`quic`）→ 拒连；不得默认成本地而绕过 floor",
+      "op": "negotiate",
+      "node_profile": "standard",
+      "hub_profile": "standard",
+      "floor": "standard",
+      "transport": "quic",
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "unknown_transport"
+      },
+      "source": "《权威方案》§5.1 监听面"
+    },
+    {
+      "id": "sp-15-transport-missing",
+      "scenario": "传输缺失 → 同上，缺省不得视为本地",
+      "op": "negotiate",
+      "node_profile": "standard",
+      "hub_profile": "standard",
+      "floor": "standard",
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "unknown_transport"
+      },
+      "source": "《权威方案》§5.1 监听面"
+    },
+    {
+      "id": "sp-16-hub-profile-unknown",
+      "scenario": "本端 profile 写 `std`：配置错 → CONFIG_INVALID（不是拒连，也不是 fail-closed 到 strict）",
+      "op": "negotiate",
+      "node_profile": "strict",
+      "hub_profile": "std",
+      "floor": "standard",
+      "transport": "wss",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "reason": "unknown_profile"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sp-17-floor-unknown",
+      "scenario": "floor 写作 `nope`：本端配置非法 → CONFIG_INVALID（不是拒连）",
+      "op": "negotiate",
+      "node_profile": "standard",
+      "hub_profile": "standard",
+      "floor": "nope",
+      "transport": "wss",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "reason": "unknown_profile"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sp-18-listener-standard-external",
+      "scenario": "本端 standard、floor standard、对外监听 → 准入",
+      "op": "listener",
+      "floor": "standard",
+      "transport": "wss",
+      "profile": "standard",
+      "expected": {
+        "code": "OK",
+        "profile": "standard"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sp-19-listener-strict-external",
+      "scenario": "本端 strict、floor standard、对外监听 → 准入",
+      "op": "listener",
+      "floor": "standard",
+      "transport": "wss",
+      "profile": "strict",
+      "expected": {
+        "code": "OK",
+        "profile": "strict"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sp-20-listener-minimal-external",
+      "scenario": "本端 minimal、对外监听、无显式授权 → 拒绝启动",
+      "op": "listener",
+      "floor": "minimal",
+      "transport": "wss",
+      "profile": "minimal",
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "reason": "minimal_on_external"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sp-21-listener-minimal-authorized",
+      "scenario": "本端 minimal、对外监听、带显式授权 → 准入",
+      "op": "listener",
+      "floor": "minimal",
+      "transport": "wss",
+      "allow_low_external": true,
+      "profile": "minimal",
+      "expected": {
+        "code": "OK",
+        "profile": "minimal"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sp-22-listener-below-floor",
+      "scenario": "本端 standard 低于 floor strict、对外监听 → 拒绝启动",
+      "op": "listener",
+      "floor": "strict",
+      "transport": "wss",
+      "profile": "standard",
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "reason": "below_floor_external"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sp-23-listener-local-exempt",
+      "scenario": "本地 unix、本端 minimal、floor strict → 准入（floor 只管对外）",
+      "op": "listener",
+      "floor": "strict",
+      "transport": "unix",
+      "profile": "minimal",
+      "expected": {
+        "code": "OK",
+        "profile": "minimal"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sp-24-listener-profile-std",
+      "scenario": "本端配置写 `std`：配置错 → CONFIG_INVALID（不是 fail-closed 到 strict）",
+      "op": "listener",
+      "floor": "standard",
+      "transport": "wss",
+      "profile": "std",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "reason": "unknown_profile"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sp-25-listener-transport-unknown",
+      "scenario": "监听面未知：无法判定是否对外 → 拒绝启动",
+      "op": "listener",
+      "floor": "standard",
+      "transport": "quic",
+      "profile": "standard",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "reason": "unknown_transport"
+      },
+      "source": "《权威方案》§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sp-26-tighten-minimal-to-strict",
+      "scenario": "扩展把 minimal 收到 strict → 允许",
+      "op": "tighten",
+      "base": "minimal",
+      "extend": "strict",
+      "expected": {
+        "code": "OK",
+        "profile": "strict"
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sp-27-tighten-standard-to-strict",
+      "scenario": "standard → strict → 允许",
+      "op": "tighten",
+      "base": "standard",
+      "extend": "strict",
+      "expected": {
+        "code": "OK",
+        "profile": "strict"
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sp-28-tighten-equal",
+      "scenario": "同档 → 允许（幂等）",
+      "op": "tighten",
+      "base": "strict",
+      "extend": "strict",
+      "expected": {
+        "code": "OK",
+        "profile": "strict"
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sp-29-tighten-strict-to-standard",
+      "scenario": "strict → standard 属放宽 → CONFIG_FORBIDDEN",
+      "op": "tighten",
+      "base": "strict",
+      "extend": "standard",
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "reason": "tighten_downgrade"
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sp-30-tighten-standard-to-minimal",
+      "scenario": "standard → minimal 属放宽 → CONFIG_FORBIDDEN",
+      "op": "tighten",
+      "base": "standard",
+      "extend": "minimal",
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "reason": "tighten_downgrade"
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sp-31-tighten-unknown",
+      "scenario": "扩展写 `std`：无法判定强弱 → CONFIG_INVALID（不得猜）",
+      "op": "tighten",
+      "base": "standard",
+      "extend": "std",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "reason": "unknown_profile"
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sp-32-granted-equal",
+      "scenario": "Hub 授予档位等于 Node 声明 → 通过",
+      "op": "granted",
+      "declared": "standard",
+      "granted": "standard",
+      "expected": {
+        "code": "OK",
+        "profile": "standard"
+      },
+      "source": "《权威方案》§6.4 抗降级（派生规则，见 decisions.md#D-038）"
+    },
+    {
+      "id": "sp-33-granted-stricter",
+      "scenario": "Hub 授予更严 → 通过（收紧不是降级）",
+      "op": "granted",
+      "declared": "standard",
+      "granted": "strict",
+      "expected": {
+        "code": "OK",
+        "profile": "strict"
+      },
+      "source": "《权威方案》§6.4 抗降级（派生规则，见 decisions.md#D-038）"
+    },
+    {
+      "id": "sp-34-granted-below-declared",
+      "scenario": "Hub 授予 minimal 低于 Node 声明 standard → 拒连（否则 min(rank) 只是单侧约束）",
+      "op": "granted",
+      "declared": "standard",
+      "granted": "minimal",
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "granted_below_declared"
+      },
+      "source": "《权威方案》§6.4 抗降级（派生规则，见 decisions.md#D-038）"
+    },
+    {
+      "id": "sp-35-granted-below-declared-strict",
+      "scenario": "声明 strict、授予 standard → 同上",
+      "op": "granted",
+      "declared": "strict",
+      "granted": "standard",
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "granted_below_declared"
+      },
+      "source": "《权威方案》§6.4 抗降级（派生规则，见 decisions.md#D-038）"
+    },
+    {
+      "id": "sp-36-granted-unknown",
+      "scenario": "Hub 授予 `std` → 拒连（未知档位不得当 strict）",
+      "op": "granted",
+      "declared": "standard",
+      "granted": "std",
+      "expected": {
+        "code": "SEC_POLICY_VIOLATION",
+        "reason": "unknown_profile"
+      },
+      "source": "《权威方案》§6.4 抗降级（派生规则，见 decisions.md#D-038）；§9.4 的 fail-closed 仅适用本端配置"
+    }
+  ]
+}

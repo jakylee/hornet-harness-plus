@@ -1,0 +1,144 @@
+{
+  "batch": "contract",
+  "group": "heartbeat",
+  "generator": "tools/gen_catalog",
+  "note": "由 tools/gen_catalog 统一生成（D-032）；摘要值仅示例，非契约",
+  "cases": [
+    {
+      "id": "hb-silent",
+      "scenario": "四摘要一致则静默",
+      "kind": "compare",
+      "status": "contract_ready",
+      "a": {
+        "kind": "ping",
+        "seq_hint": 1,
+        "ts_mono": 0,
+        "composition_root": "sha256:c1",
+        "contract_root": "sha256:r1",
+        "scene_digest": "sha256:s1",
+        "epoch": 3,
+        "capability_digest": "sha256:k1",
+        "status": "contract_ready"
+      },
+      "b": {
+        "kind": "ping",
+        "seq_hint": 1,
+        "ts_mono": 0,
+        "composition_root": "sha256:c1",
+        "contract_root": "sha256:r1",
+        "scene_digest": "sha256:s1",
+        "epoch": 3,
+        "capability_digest": "sha256:k1",
+        "status": "contract_ready"
+      },
+      "expected": [
+        "none"
+      ]
+    },
+    {
+      "id": "hb-capability-only",
+      "scenario": "capability_digest 变化只重算 render plan",
+      "kind": "compare",
+      "status": "contract_ready",
+      "a": {
+        "kind": "ping",
+        "seq_hint": 1,
+        "ts_mono": 0,
+        "composition_root": "sha256:c1",
+        "contract_root": "sha256:r1",
+        "scene_digest": "sha256:s1",
+        "epoch": 3,
+        "capability_digest": "sha256:k1",
+        "status": "contract_ready"
+      },
+      "b": {
+        "kind": "ping",
+        "seq_hint": 1,
+        "ts_mono": 0,
+        "composition_root": "sha256:c1",
+        "contract_root": "sha256:r1",
+        "scene_digest": "sha256:s1",
+        "epoch": 3,
+        "capability_digest": "sha256:k2",
+        "status": "contract_ready"
+      },
+      "expected": [
+        "render_plan"
+      ]
+    },
+    {
+      "id": "hb-contract-drift",
+      "scenario": "contract_root 漂移触发一次 reconcile",
+      "kind": "compare",
+      "status": "contract_ready",
+      "a": {
+        "kind": "ping",
+        "seq_hint": 1,
+        "ts_mono": 0,
+        "composition_root": "sha256:c1",
+        "contract_root": "sha256:r1",
+        "scene_digest": "sha256:s1",
+        "epoch": 3,
+        "capability_digest": "sha256:k1",
+        "status": "contract_ready"
+      },
+      "b": {
+        "kind": "ping",
+        "seq_hint": 1,
+        "ts_mono": 0,
+        "composition_root": "sha256:c1",
+        "contract_root": "sha256:r2",
+        "scene_digest": "sha256:s1",
+        "epoch": 3,
+        "capability_digest": "sha256:k1",
+        "status": "contract_ready"
+      },
+      "expected": [
+        "reconcile"
+      ]
+    },
+    {
+      "id": "hb-epoch-change",
+      "scenario": "epoch 变化优先于 root 漂移",
+      "kind": "compare",
+      "status": "contract_ready",
+      "a": {
+        "kind": "ping",
+        "seq_hint": 1,
+        "ts_mono": 0,
+        "composition_root": "sha256:c1",
+        "contract_root": "sha256:r1",
+        "scene_digest": "sha256:s1",
+        "epoch": 3,
+        "capability_digest": "sha256:k1",
+        "status": "contract_ready"
+      },
+      "b": {
+        "kind": "ping",
+        "seq_hint": 1,
+        "ts_mono": 0,
+        "composition_root": "sha256:c1",
+        "contract_root": "sha256:r1",
+        "scene_digest": "sha256:s1",
+        "epoch": 4,
+        "capability_digest": "sha256:k1",
+        "status": "contract_ready"
+      },
+      "expected": [
+        "epoch_changed"
+      ]
+    },
+    {
+      "id": "hb-timeout-degrade",
+      "scenario": "连续 3 次无 pong 降级，再超时断开",
+      "kind": "miss",
+      "misses": 4,
+      "expected": [
+        "none",
+        "none",
+        "degraded",
+        "disconnect"
+      ]
+    }
+  ]
+}

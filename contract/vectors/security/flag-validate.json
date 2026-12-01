@@ -1,0 +1,586 @@
+{
+  "batch": "security",
+  "group": "flag-validate",
+  "generator": "tools/gen_catalog",
+  "note": "P4.2 帧 flag 组合与解压上限判定（《权威方案》§14.1/§14.2/§14.3）。判定顺序固定：结构（保留位/通道）→ 通道约束（control 不压缩/不合并/不计量、CONTRACT 只在 control）→ 套件与 L2 能力 → 上限（解压 ≤ 声明 ×8、载荷 ≤ 帧上限）→ 合并计数。`frame_limit` 是握手协商的声明值，`decompress_limit` 只在判定成功时返回。",
+  "cases": [
+    {
+      "id": "fv-01",
+      "scenario": "明文空 flag 合法",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 0,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "OK",
+        "decompress_limit": 8388608
+      },
+      "source": ""
+    },
+    {
+      "id": "fv-02",
+      "scenario": "APP_ENCRYPTED 需 aes256gcm 且档位声明",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 2,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "OK",
+        "decompress_limit": 8388608
+      },
+      "source": ""
+    },
+    {
+      "id": "fv-03",
+      "scenario": "签名 + 加密组合合法（先签后加）",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 3,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "OK",
+        "decompress_limit": 8388608
+      },
+      "source": ""
+    },
+    {
+      "id": "fv-04",
+      "scenario": "standard 的应用签名（敏感命名空间）合法",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 1,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "standard",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "OK",
+        "decompress_limit": 8388608
+      },
+      "source": ""
+    },
+    {
+      "id": "fv-05",
+      "scenario": "解压恰好等于声明 ×8 允许",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 8388608,
+        "flags": 6,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "OK",
+        "decompress_limit": 8388608
+      },
+      "source": ""
+    },
+    {
+      "id": "fv-06",
+      "scenario": "合并帧子帧计数一致",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 72,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 3,
+        "sub_count_declared": 3,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "OK",
+        "decompress_limit": 8388608
+      },
+      "source": ""
+    },
+    {
+      "id": "fv-07",
+      "scenario": "control 上的契约帧合法",
+      "input": {
+        "chan": 1,
+        "decompressed_size": 0,
+        "flags": 16,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "OK",
+        "decompress_limit": 8388608
+      },
+      "source": ""
+    },
+    {
+      "id": "fv-08",
+      "scenario": "blob 上的计量帧合法",
+      "input": {
+        "chan": 4,
+        "decompressed_size": 0,
+        "flags": 32,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "OK",
+        "decompress_limit": 8388608
+      },
+      "source": ""
+    },
+    {
+      "id": "fv-09",
+      "scenario": "保留位 0x80 置位非法",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 128,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_FLAG_INVALID",
+        "parties": [
+          "flags"
+        ]
+      },
+      "source": "§14.1 flags 七位"
+    },
+    {
+      "id": "fv-10",
+      "scenario": "未知通道号非法",
+      "input": {
+        "chan": 9,
+        "decompressed_size": 0,
+        "flags": 0,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_FLAG_INVALID",
+        "parties": [
+          "chan"
+        ]
+      },
+      "source": "§14.2 四通道"
+    },
+    {
+      "id": "fv-11",
+      "scenario": "control 不得压缩",
+      "input": {
+        "chan": 1,
+        "decompressed_size": 0,
+        "flags": 4,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_FLAG_INVALID",
+        "parties": [
+          "flags.compressed"
+        ]
+      },
+      "source": "§14.2 control 永不压缩"
+    },
+    {
+      "id": "fv-12",
+      "scenario": "control 不得合并",
+      "input": {
+        "chan": 1,
+        "decompressed_size": 0,
+        "flags": 64,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 2,
+        "sub_count_declared": 2,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_FLAG_INVALID",
+        "parties": [
+          "flags.coalesced"
+        ]
+      },
+      "source": "§14.2 control 独立小窗口"
+    },
+    {
+      "id": "fv-13",
+      "scenario": "control 不得计量",
+      "input": {
+        "chan": 1,
+        "decompressed_size": 0,
+        "flags": 32,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_FLAG_INVALID",
+        "parties": [
+          "flags.metered"
+        ]
+      },
+      "source": "§14.2 计量走 event"
+    },
+    {
+      "id": "fv-14",
+      "scenario": "CONTRACT 只允许 control",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 16,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_FLAG_INVALID",
+        "parties": [
+          "flags.contract"
+        ]
+      },
+      "source": "§14.2 契约自洽走 control"
+    },
+    {
+      "id": "fv-15",
+      "scenario": "未声明的套件一律拒绝",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 0,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "chacha20poly1305"
+      },
+      "expected": {
+        "code": "SEC_SUITE_UNDECLARED",
+        "parties": [
+          "suite"
+        ]
+      },
+      "source": "§14.1.1 套件冻结"
+    },
+    {
+      "id": "fv-16",
+      "scenario": "加密帧缺套件声明",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 2,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": ""
+      },
+      "expected": {
+        "code": "SEC_SUITE_UNDECLARED",
+        "parties": [
+          "suite"
+        ]
+      },
+      "source": "§14.1.1 套件冻结"
+    },
+    {
+      "id": "fv-17",
+      "scenario": "minimal 不得发加密帧",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 2,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "minimal",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "SEC_SUITE_UNDECLARED",
+        "parties": [
+          "security.profile#l2_caps"
+        ]
+      },
+      "source": "§9.3 L2 按档派生"
+    },
+    {
+      "id": "fv-18",
+      "scenario": "minimal 不得发应用签名帧",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 1,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "minimal",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "SEC_SUITE_UNDECLARED",
+        "parties": [
+          "security.profile#l2_caps"
+        ]
+      },
+      "source": "§9.3 L2 按档派生"
+    },
+    {
+      "id": "fv-19",
+      "scenario": "压缩但未声明帧上限",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 4,
+        "frame_limit": 0,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "SEC_SUITE_UNDECLARED",
+        "parties": [
+          "decompress_limit"
+        ]
+      },
+      "source": "§14.3 解压上限 = 声明 ×8"
+    },
+    {
+      "id": "fv-20",
+      "scenario": "解压超声明 ×8 一字节即拒",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 8388609,
+        "flags": 4,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_LIMIT_EXCEEDED",
+        "parties": [
+          "decompressed_size"
+        ]
+      },
+      "source": "§14.3 解压上限"
+    },
+    {
+      "id": "fv-21",
+      "scenario": "未压缩却报解压长度",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 10,
+        "flags": 0,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_FLAG_INVALID",
+        "parties": [
+          "decompressed_size"
+        ]
+      },
+      "source": "§14.1 flag 组合自洽"
+    },
+    {
+      "id": "fv-22",
+      "scenario": "载荷超帧上限",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 0,
+        "frame_limit": 1048576,
+        "payload_len": 1048577,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_LIMIT_EXCEEDED",
+        "parties": [
+          "payload_len"
+        ]
+      },
+      "source": "§14.3 帧上限 1MB"
+    },
+    {
+      "id": "fv-23",
+      "scenario": "合并计数与实际子帧数不符",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 64,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 2,
+        "sub_count_declared": 3,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_FLAG_INVALID",
+        "parties": [
+          "sub_count"
+        ]
+      },
+      "source": "§14.1 COALESCED 子帧语义"
+    },
+    {
+      "id": "fv-24",
+      "scenario": "合并帧未声明子帧数",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 64,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_FLAG_INVALID",
+        "parties": [
+          "sub_count"
+        ]
+      },
+      "source": "§14.1 COALESCED 子帧语义"
+    },
+    {
+      "id": "fv-25",
+      "scenario": "非合并帧带子帧计数",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 0,
+        "flags": 0,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "strict",
+        "sub_count_actual": 1,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_FLAG_INVALID",
+        "parties": [
+          "sub_count"
+        ]
+      },
+      "source": "§14.1 COALESCED 子帧语义"
+    },
+    {
+      "id": "fv-26",
+      "scenario": "control 压缩与 minimal 加密同时出现：结构先判",
+      "input": {
+        "chan": 1,
+        "decompressed_size": 0,
+        "flags": 6,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "minimal",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "PROTO_FLAG_INVALID",
+        "parties": [
+          "flags.compressed"
+        ]
+      },
+      "source": "§14.2 判定顺序"
+    },
+    {
+      "id": "fv-27",
+      "scenario": "能力先于上限：minimal 加密 + 超限解压",
+      "input": {
+        "chan": 2,
+        "decompressed_size": 8388609,
+        "flags": 6,
+        "frame_limit": 1048576,
+        "payload_len": 0,
+        "profile": "minimal",
+        "sub_count_actual": 0,
+        "sub_count_declared": 0,
+        "suite": "aes256gcm"
+      },
+      "expected": {
+        "code": "SEC_SUITE_UNDECLARED",
+        "parties": [
+          "security.profile#l2_caps"
+        ]
+      },
+      "source": "§9.3/§14.3 判定顺序"
+    }
+  ]
+}

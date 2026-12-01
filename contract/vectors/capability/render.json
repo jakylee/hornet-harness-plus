@@ -1,0 +1,793 @@
+{
+  "batch": "capability/render",
+  "group": "capability",
+  "generator": "tools/gen_catalog",
+  "note": "§5.4 / §5.5 / §5.7 / §14.4 逐条落成用例：逐 slot 决策与优先序（rp-01…rp-06）、场景收紧链只收紧不改序（rp-07/rp-08）、决策依据可核（rp-09/rp-10）、plan_digest 确定性与漂移重算（rp-11/rp-12）、逐 slot 完备（rp-13…rp-15）、语音下沉无音频字节（rp-16…rp-18）、Hub 合成分片与逐片确认（rp-19…rp-21）、输入采集只回文本（rp-22…rp-24）。期望不含任何摘要字面量。",
+  "decisions": [
+    "render_plan",
+    "tts_offload",
+    "tts_hub_render",
+    "render_fallback",
+    "capture_plan"
+  ],
+  "events": [
+    "render/plan",
+    "result/ir",
+    "render/fallback",
+    "capture/plan",
+    "act/result"
+  ],
+  "cases": [
+    {
+      "id": "rp-01",
+      "op": "plan",
+      "scenario": "Node 有 speak_tts：语音 slot 下沉、text 走降级底线",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "speak_hint": {
+            "lang": "zh",
+            "rate_hint": "fast"
+          },
+          "text": "你好，今天有三条待办。"
+        },
+        "required": [
+          "text"
+        ],
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "shadow_cost_policy": "off"
+        }
+      },
+      "expected": {
+        "valid": true,
+        "decisions": [
+          "speak_hint:offload:hbs.dev.speak_tts.voice",
+          "text:offload:"
+        ]
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-02",
+      "op": "plan",
+      "scenario": "Node 无能力但有已 pin 的 Hub 插件：回 hub_render",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "speak_hint": {
+            "lang": "zh",
+            "rate_hint": "fast"
+          },
+          "text": "你好，今天有三条待办。"
+        },
+        "required": [
+          "text"
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "hub_renderers": [
+            {
+              "id": "hbs.hub.speak_tts.voice",
+              "kind": "speak_tts"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "valid": true,
+        "decisions": [
+          "speak_hint:hub_render:hbs.hub.speak_tts.voice",
+          "text:offload:"
+        ]
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-03",
+      "op": "plan",
+      "scenario": "Node 与 Hub 都没有且 slot 非必需：skip 且必须带原因",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "structured": {
+            "k": "v"
+          },
+          "text": "只有文本"
+        },
+        "required": [
+          "text"
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "shadow_cost_policy": "off"
+        }
+      },
+      "expected": {
+        "valid": true,
+        "decisions": [
+          "structured:skip::not_required",
+          "text:offload:"
+        ]
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-04",
+      "op": "plan",
+      "scenario": "必需动作既无 node 能力也无插件：不得静默 skip",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "actions": [
+            {
+              "id": "a-1",
+              "method": "light.set",
+              "side_effect": "state_change"
+            }
+          ],
+          "text": "要开灯"
+        },
+        "required": [
+          "text",
+          "actions"
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "shadow_cost_policy": "off"
+        }
+      },
+      "expected": {
+        "code": "CAPABILITY_UNAVAILABLE",
+        "detail": "RENDER_PLAN_REQUIRED_NO_PATH"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-05",
+      "op": "plan",
+      "scenario": "speak_hint 为空即无语音诉求：skip(no_speak_hint)",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "text": "只有文本"
+        },
+        "required": [
+          "text"
+        ],
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "shadow_cost_policy": "off"
+        }
+      },
+      "expected": {
+        "valid": true,
+        "decisions": [
+          "text:offload:"
+        ]
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-06",
+      "op": "plan",
+      "scenario": "场景收紧去掉 offload：即使有 node 能力也走 hub_render",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "speak_hint": {
+            "lang": "zh",
+            "rate_hint": "fast"
+          },
+          "text": "你好，今天有三条待办。"
+        },
+        "required": [
+          "text"
+        ],
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "fallback_chain": [
+          "hub_render",
+          "skip"
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "hub_renderers": [
+            {
+              "id": "hbs.hub.speak_tts.voice",
+              "kind": "speak_tts"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "valid": true,
+        "decisions": [
+          "speak_hint:hub_render:hbs.hub.speak_tts.voice",
+          "text:offload:"
+        ]
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-07",
+      "op": "plan",
+      "scenario": "收紧链改序即拒（场景只能收紧、不能改序）",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "speak_hint": {
+            "lang": "zh",
+            "rate_hint": "fast"
+          },
+          "text": "你好，今天有三条待办。"
+        },
+        "required": [
+          "text"
+        ],
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "fallback_chain": [
+          "skip",
+          "offload"
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "shadow_cost_policy": "off"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "RENDER_PLAN_CHAIN_REORDERED"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-08",
+      "op": "plan",
+      "scenario": "收紧链删掉 skip 即拒（没有终点就没有回退）",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "speak_hint": {
+            "lang": "zh",
+            "rate_hint": "fast"
+          },
+          "text": "你好，今天有三条待办。"
+        },
+        "required": [
+          "text"
+        ],
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "fallback_chain": [
+          "offload",
+          "hub_render"
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "shadow_cost_policy": "off"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "RENDER_PLAN_CHAIN_SKIP_MISSING"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-09",
+      "op": "plan",
+      "scenario": "依据的 ir_schema_ref 与 IR 不一致即 COMPOSITION_MISMATCH",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "speak_hint": {
+            "lang": "zh",
+            "rate_hint": "fast"
+          },
+          "text": "你好，今天有三条待办。"
+        },
+        "required": [
+          "text"
+        ],
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.other@2.0",
+          "decision_rule": "node.capabilities"
+        }
+      },
+      "expected": {
+        "code": "COMPOSITION_MISMATCH",
+        "detail": "RENDER_PLAN_BASIS_REF_MISMATCH"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-10",
+      "op": "plan",
+      "scenario": "decision_rule 不是 node.capabilities 即拒",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "speak_hint": {
+            "lang": "zh",
+            "rate_hint": "fast"
+          },
+          "text": "你好，今天有三条待办。"
+        },
+        "required": [
+          "text"
+        ],
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.load"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "RENDER_PLAN_RULE_UNSUPPORTED"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-11",
+      "op": "plan-digest",
+      "scenario": "同一输入恒得同一 plan_digest",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "speak_hint": {
+            "lang": "zh",
+            "rate_hint": "fast"
+          },
+          "text": "你好，今天有三条待办。"
+        },
+        "required": [
+          "text"
+        ],
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "shadow_cost_policy": "off"
+        }
+      },
+      "expected": {
+        "digest_same": true
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-12",
+      "op": "plan-digest",
+      "scenario": "能力漂移后 plan_digest 必变（漂移只重算 plan）",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "speak_hint": {
+            "lang": "zh",
+            "rate_hint": "fast"
+          },
+          "text": "你好，今天有三条待办。"
+        },
+        "required": [
+          "text"
+        ],
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "shadow_cost_policy": "off"
+        }
+      },
+      "expected": {
+        "digest_changed": true
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-13",
+      "op": "complete",
+      "scenario": "缺一条 slot 决策即不完备",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "speak_hint": {
+            "lang": "zh",
+            "rate_hint": "fast"
+          },
+          "text": "你好，今天有三条待办。"
+        },
+        "required": [
+          "text"
+        ],
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "shadow_cost_policy": "off"
+        },
+        "decisions": [
+          "speak_hint:hub_render:hbs.hub.speak_tts.voice"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "RENDER_PLAN_SLOT_UNDECIDED"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-14",
+      "op": "complete",
+      "scenario": "同一 slot 两条决策即重复",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "speak_hint": {
+            "lang": "zh",
+            "rate_hint": "fast"
+          },
+          "text": "你好，今天有三条待办。"
+        },
+        "required": [
+          "text"
+        ],
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "shadow_cost_policy": "off"
+        },
+        "decisions": [
+          "text:offload:",
+          "text:offload:",
+          "speak_hint:offload:hbs.dev.speak_tts.voice"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "RENDER_PLAN_SLOT_DUPLICATE"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-15",
+      "op": "complete",
+      "scenario": "逐 slot 各一条决策即完备",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "schema_ref": "ir.minimal@1.0",
+        "slots": {
+          "speak_hint": {
+            "lang": "zh",
+            "rate_hint": "fast"
+          },
+          "text": "你好，今天有三条待办。"
+        },
+        "required": [
+          "text"
+        ],
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "render_plan_basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "shadow_cost_policy": "off"
+        },
+        "decisions": [
+          "text:offload:",
+          "speak_hint:offload:hbs.dev.speak_tts.voice"
+        ]
+      },
+      "expected": {
+        "valid": true
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-16",
+      "op": "tts-offload",
+      "scenario": "下沉帧只带 text 摘要与 speak_hint，量级远小于音频分片",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "text": "你好，今天有三条待办，先看第一条。",
+        "speak_hint": {
+          "lang": "zh",
+          "rate_hint": "fast"
+        }
+      },
+      "expected": {
+        "valid": true,
+        "frame_small": true,
+        "carries_audio": false
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-17",
+      "op": "tts-offload",
+      "scenario": "无 speak_tts 能力时不得走下沉路径",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "text": "你好，今天有三条待办，先看第一条。",
+        "speak_hint": {
+          "lang": "zh",
+          "rate_hint": "fast"
+        }
+      },
+      "expected": {
+        "code": "CAPABILITY_UNAVAILABLE",
+        "detail": "TTS_OFFLOAD_CAPABILITY_ABSENT"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-18",
+      "op": "tts-offload",
+      "scenario": "hint 夹带音频字节即越界（音频不出 Node）",
+      "input": {
+        "turn_id": "t-1",
+        "user_id": "u-1",
+        "scene_ref": "scene.minimal.echo",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.voice",
+            "kind": "speak_tts"
+          }
+        ],
+        "text": "你好，今天有三条待办，先看第一条。",
+        "speak_hint": {
+          "audio_bytes": "AAAA",
+          "lang": "zh"
+        }
+      },
+      "expected": {
+        "code": "OFFLOAD_REDLINE_VIOLATION",
+        "detail": "TTS_OFFLOAD_AUDIO_IN_FRAME"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-19",
+      "op": "tts-hub-render",
+      "scenario": "Hub 合成按分片上限切分并逐片确认",
+      "input": {
+        "scene_ref": "scene.minimal.echo",
+        "audio_bytes_len": 524295,
+        "acks": [
+          0,
+          1,
+          2
+        ]
+      },
+      "expected": {
+        "valid": true,
+        "chunks": 3,
+        "acks_ok": true
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-20",
+      "op": "tts-hub-render",
+      "scenario": "缺一片确认即整条下发失败",
+      "input": {
+        "scene_ref": "scene.minimal.echo",
+        "audio_bytes_len": 524295,
+        "acks": [
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "TTS_HUB_RENDER_CHUNK_UNACKED"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-21",
+      "op": "tts-hub-render",
+      "scenario": "Hub 合成路径的回报标成 node 即拒（计量归属）",
+      "input": {
+        "scene_ref": "scene.minimal.echo",
+        "audio_bytes_len": 524295,
+        "acks": [
+          0,
+          1,
+          2
+        ],
+        "result_executor": "node"
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "TTS_HUB_RENDER_RESULT_INVALID"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-22",
+      "op": "capture",
+      "scenario": "Node 有 voice_input_asr 且输入类型被覆盖：下发采集计划",
+      "input": {
+        "turn_id": "t-1",
+        "scene_ref": "scene.minimal.echo",
+        "capabilities": [
+          {
+            "id": "hbs.dev.voice_input_asr.mic",
+            "kind": "voice_input_asr"
+          }
+        ],
+        "input_types": [
+          "audio/pcm16"
+        ]
+      },
+      "expected": {
+        "valid": true
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-23",
+      "op": "capture",
+      "scenario": "Node 无 ASR 能力：拒绝音频上行采集",
+      "input": {
+        "turn_id": "t-1",
+        "scene_ref": "scene.minimal.echo",
+        "input_types": [
+          "audio/pcm16"
+        ]
+      },
+      "expected": {
+        "code": "CAP_DENIED",
+        "detail": "CAPTURE_PLAN_CAPABILITY_ABSENT"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    },
+    {
+      "id": "rp-24",
+      "op": "capture-intent",
+      "scenario": "转写回报携带音频载体即越界（音频不上行）",
+      "input": {
+        "turn_id": "t-1",
+        "scene_ref": "scene.minimal.echo",
+        "intent_text": "打开客厅的灯",
+        "intent_extra": {
+          "audio_pcm": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      "expected": {
+        "code": "OFFLOAD_REDLINE_VIOLATION",
+        "detail": "ASR_AUDIO_UPSTREAM"
+      },
+      "source": "《权威方案》§5.4 决策表与优先序、§5.5 语音合成两条帧序列、§5.7 降级与 render/fallback、§14.4 render/plan 与 capture/plan 帧"
+    }
+  ]
+}

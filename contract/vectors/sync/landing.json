@@ -1,0 +1,449 @@
+{
+  "batch": "sync/landing",
+  "group": "sync",
+  "generator": "tools/gen_catalog",
+  "note": "落盘完整性向量（P5.2 动作④）：contract/ready、计量、审批、审计与会话安全事件为**必落**（required），落不下去时动作必须失败并计入 required_lost，不存在静默丢弃；审计链 degraded 后 state_change 一律拒（AUDIT_DEGRADED），只读动作放行但逐条计入 audit_skipped；事件批落盘失败时审计已写、动作未落（audit_only）。未登记类型按最严处理，不因漏登记而静默降级。",
+  "cases": [
+    {
+      "id": "ld-01",
+      "scenario": "contract/ready：必落 + state_change，审计先行、事件后落",
+      "op": "land",
+      "input": {
+        "events": [
+          {
+            "type": "contract/ready",
+            "user_id": "user-a"
+          }
+        ],
+        "scene_ref": "cl-fixture",
+        "density": 0,
+        "audit_sink": "ok",
+        "event_sink": "ok"
+      },
+      "expected": {
+        "code": "OK",
+        "classes": [
+          {
+            "type": "contract/ready",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          }
+        ],
+        "audit_records": 1,
+        "landed": 1,
+        "writes": 1,
+        "seqs": [
+          1
+        ],
+        "runtime_digest": "sha256:4b567800679275844bdce68644ce412e9d15611283951e2203ca9201e156c52a"
+      },
+      "source": "《权威方案》§10.5 审计事件表、§12.4 计量必落、§13.1 审批、I6 不 fail-open"
+    },
+    {
+      "id": "ld-02",
+      "scenario": "cost/meter：必落但只读（计量不改场景状态）",
+      "op": "land",
+      "input": {
+        "events": [
+          {
+            "type": "cost/meter",
+            "user_id": "user-a"
+          }
+        ],
+        "scene_ref": "cl-fixture",
+        "density": 0,
+        "audit_sink": "ok",
+        "event_sink": "ok"
+      },
+      "expected": {
+        "code": "OK",
+        "classes": [
+          {
+            "type": "cost/meter",
+            "side_effect": "read_only",
+            "required": true,
+            "known": true
+          }
+        ],
+        "audit_records": 1,
+        "landed": 1,
+        "writes": 1,
+        "seqs": [
+          1
+        ],
+        "runtime_digest": "sha256:4ca165dcc8d5eac96bdda24777a0293ac17ca92c057b3106fcb0e0bd975d5acd"
+      },
+      "source": "《权威方案》§10.5 审计事件表、§12.4 计量必落、§13.1 审批、I6 不 fail-open"
+    },
+    {
+      "id": "ld-03",
+      "scenario": "审批请求与决定：两条都必落、都改状态",
+      "op": "land",
+      "input": {
+        "events": [
+          {
+            "type": "approval/request",
+            "user_id": "user-a"
+          },
+          {
+            "type": "approval/decision",
+            "user_id": "user-a"
+          }
+        ],
+        "scene_ref": "cl-fixture",
+        "density": 0,
+        "audit_sink": "ok",
+        "event_sink": "ok"
+      },
+      "expected": {
+        "code": "OK",
+        "classes": [
+          {
+            "type": "approval/request",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          },
+          {
+            "type": "approval/decision",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          }
+        ],
+        "audit_records": 2,
+        "landed": 2,
+        "writes": 1,
+        "seqs": [
+          1,
+          2
+        ],
+        "runtime_digest": "sha256:c69544b1acb983fbc5644cf7b3d50da8d5200b41709d54e8eed93d8cc653b149"
+      },
+      "source": "《权威方案》§10.5 审计事件表、§12.4 计量必落、§13.1 审批、I6 不 fail-open"
+    },
+    {
+      "id": "ld-04",
+      "scenario": "审计锚点与会话代际切换：必落",
+      "op": "land",
+      "input": {
+        "events": [
+          {
+            "type": "audit/checkpoint",
+            "user_id": "user-a"
+          },
+          {
+            "type": "session/epoch_changed",
+            "user_id": "user-a"
+          }
+        ],
+        "scene_ref": "cl-fixture",
+        "density": 0,
+        "audit_sink": "ok",
+        "event_sink": "ok"
+      },
+      "expected": {
+        "code": "OK",
+        "classes": [
+          {
+            "type": "audit/checkpoint",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          },
+          {
+            "type": "session/epoch_changed",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          }
+        ],
+        "audit_records": 2,
+        "landed": 2,
+        "writes": 1,
+        "seqs": [
+          1,
+          2
+        ],
+        "runtime_digest": "sha256:2f7cd3e63cef04a17d90d7b87b63b55bccf0931883f202a62cd291f76f3740f4"
+      },
+      "source": "《权威方案》§10.5 审计事件表、§12.4 计量必落、§13.1 审批、I6 不 fail-open"
+    },
+    {
+      "id": "ld-05",
+      "scenario": "未登记类型：保守按必落 + state_change 处理",
+      "op": "land",
+      "input": {
+        "events": [
+          {
+            "type": "custom/unclassified",
+            "user_id": "user-a"
+          }
+        ],
+        "scene_ref": "cl-fixture",
+        "density": 0,
+        "audit_sink": "ok",
+        "event_sink": "ok"
+      },
+      "expected": {
+        "code": "OK",
+        "classes": [
+          {
+            "type": "custom/unclassified",
+            "side_effect": "state_change",
+            "required": true,
+            "known": false
+          }
+        ],
+        "audit_records": 1,
+        "landed": 1,
+        "writes": 1,
+        "seqs": [
+          1
+        ],
+        "runtime_digest": "sha256:3fb6d63f72010b9fbb36aa465a8b8cec35105cd9a0a1a77162d95f3bfad368c8"
+      },
+      "source": "《权威方案》§10.5 审计事件表、§12.4 计量必落、§13.1 审批、I6 不 fail-open"
+    },
+    {
+      "id": "ld-06",
+      "scenario": "审计首条落盘失败：高风险被拒、只读放行且记账为审计未落",
+      "op": "land",
+      "input": {
+        "events": [
+          {
+            "type": "approval/decision",
+            "user_id": "user-a"
+          },
+          {
+            "type": "cost/meter",
+            "user_id": "user-a"
+          }
+        ],
+        "scene_ref": "cl-fixture",
+        "density": 0,
+        "audit_sink": "fail_first",
+        "event_sink": "ok"
+      },
+      "expected": {
+        "code": "AUDIT_DEGRADED",
+        "classes": [
+          {
+            "type": "approval/decision",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          },
+          {
+            "type": "cost/meter",
+            "side_effect": "read_only",
+            "required": true,
+            "known": true
+          }
+        ],
+        "audit_records": 0,
+        "audit_skipped": 1,
+        "landed": 1,
+        "rejected": 1,
+        "required_lost": 1,
+        "writes": 1,
+        "seqs": [
+          1
+        ],
+        "runtime_digest": "sha256:4ca165dcc8d5eac96bdda24777a0293ac17ca92c057b3106fcb0e0bd975d5acd"
+      },
+      "source": "《权威方案》§10.5 审计事件表、§12.4 计量必落、§13.1 审批、I6 不 fail-open"
+    },
+    {
+      "id": "ld-07",
+      "scenario": "事件批落盘失败：审计已写、动作未落，必落计入未落",
+      "op": "land",
+      "input": {
+        "events": [
+          {
+            "type": "contract/ready",
+            "user_id": "user-a"
+          }
+        ],
+        "scene_ref": "cl-fixture",
+        "density": 0,
+        "audit_sink": "ok",
+        "event_sink": "fail"
+      },
+      "expected": {
+        "code": "FACT_COMMIT_FAILED",
+        "classes": [
+          {
+            "type": "contract/ready",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          }
+        ],
+        "audit_records": 1,
+        "audit_only": 1,
+        "landed": 0,
+        "rejected": 1,
+        "required_lost": 1,
+        "writes": 0,
+        "runtime_digest": "sha256:ef1f0ae2f361767a13b679d3601f6bf4661743c7fad72abe3aac6fac5afdb8cb"
+      },
+      "source": "《权威方案》§10.5 审计事件表、§12.4 计量必落、§13.1 审批、I6 不 fail-open"
+    },
+    {
+      "id": "ld-08",
+      "scenario": "空批：不落盘、不写审计",
+      "op": "land",
+      "input": {
+        "events": null,
+        "scene_ref": "cl-fixture",
+        "density": 0,
+        "audit_sink": "ok",
+        "event_sink": "ok"
+      },
+      "expected": {
+        "code": "OK",
+        "classes": null,
+        "audit_records": 0,
+        "landed": 0,
+        "writes": 0,
+        "runtime_digest": "sha256:ef1f0ae2f361767a13b679d3601f6bf4661743c7fad72abe3aac6fac5afdb8cb"
+      },
+      "source": "《权威方案》§10.5 审计事件表、§12.4 计量必落、§13.1 审批、I6 不 fail-open"
+    },
+    {
+      "id": "ld-09",
+      "scenario": "密度 2 的五条必落事件：checkpoint 随事件一次落盘，审计侧同步补两条锚点",
+      "op": "land",
+      "input": {
+        "events": [
+          {
+            "type": "contract/ready",
+            "user_id": "user-a"
+          },
+          {
+            "type": "cost/meter",
+            "user_id": "user-a"
+          },
+          {
+            "type": "approval/request",
+            "user_id": "user-a"
+          },
+          {
+            "type": "approval/decision",
+            "user_id": "user-a"
+          },
+          {
+            "type": "session/epoch_changed",
+            "user_id": "user-a"
+          }
+        ],
+        "scene_ref": "cl-fixture",
+        "density": 2,
+        "audit_sink": "ok",
+        "event_sink": "ok"
+      },
+      "expected": {
+        "code": "OK",
+        "classes": [
+          {
+            "type": "contract/ready",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          },
+          {
+            "type": "cost/meter",
+            "side_effect": "read_only",
+            "required": true,
+            "known": true
+          },
+          {
+            "type": "approval/request",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          },
+          {
+            "type": "approval/decision",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          },
+          {
+            "type": "session/epoch_changed",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          }
+        ],
+        "audit_records": 7,
+        "landed": 5,
+        "checkpoints": [
+          {
+            "after_seq": 2
+          },
+          {
+            "after_seq": 4
+          }
+        ],
+        "writes": 1,
+        "seqs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "runtime_digest": "sha256:42975c8f156b3ad5ae6880a151c5f9b763c3c4e7c5ba3decace5ca7757d85918"
+      },
+      "source": "《权威方案》§10.5 审计事件表、§12.4 计量必落、§13.1 审批、I6 不 fail-open"
+    },
+    {
+      "id": "ld-10",
+      "scenario": "同批内先降级再遇高风险：后一条按 degraded 规则被拒（不是跳过审计后放行）",
+      "op": "land",
+      "input": {
+        "events": [
+          {
+            "type": "contract/ready",
+            "user_id": "user-a"
+          },
+          {
+            "type": "approval/decision",
+            "user_id": "user-a"
+          }
+        ],
+        "scene_ref": "cl-fixture",
+        "density": 0,
+        "audit_sink": "fail_first",
+        "event_sink": "ok"
+      },
+      "expected": {
+        "code": "AUDIT_DEGRADED",
+        "classes": [
+          {
+            "type": "contract/ready",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          },
+          {
+            "type": "approval/decision",
+            "side_effect": "state_change",
+            "required": true,
+            "known": true
+          }
+        ],
+        "audit_records": 0,
+        "landed": 0,
+        "rejected": 2,
+        "required_lost": 2,
+        "writes": 0,
+        "runtime_digest": "sha256:ef1f0ae2f361767a13b679d3601f6bf4661743c7fad72abe3aac6fac5afdb8cb"
+      },
+      "source": "《权威方案》§10.5 审计事件表、§12.4 计量必落、§13.1 审批、I6 不 fail-open"
+    }
+  ]
+}

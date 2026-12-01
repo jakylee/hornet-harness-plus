@@ -1,0 +1,606 @@
+{
+  "batch": "approval",
+  "group": "policy",
+  "generator": "tools/gen_catalog",
+  "note": "P7.4 审批运行期条目：七类动作各自唯一挂载点（错配即拒）、Ask 形态与登记、Resolve 的批准/拒绝/自审/超时/代理/落链降级、未 Ask 即裁决按绕过入口拒并留痕、`ask → deny` 的 Expire 结案、`allow_scope` 的有效期与范围（空 caps 等于零能力）。`labels.mount_count` 供 `check_governance` 子项① 核对挂载点未增删。",
+  "sources": [
+    "《权威方案》§10.4 挂载点分离（工具 → tools/pre-execute；非工具 → 各自 */pre-call）",
+    "《权威方案》§10.4 唯一裁决入口（绕过即拒绝并审计）",
+    "《权威方案》§10.4 审计行（请求与响应均入链，actor=approver、user_id=发起者）",
+    "《权威方案》§10.4 超时默认 `ask → deny`",
+    "《权威方案》§10.4 授权有效期（`allow_scope` 必须带 `scope.ttl`，到期自动失效）",
+    "《权威方案》§10.4 代理审批（`approver_hint` + `approver`；谁可代理由插件策略）",
+    "《权威方案》§10.4 末段（反思仅 severity:high 且要求人工确认才走 reflect/escalate）"
+  ],
+  "labels": {
+    "mount_count": "7"
+  },
+  "cases": [
+    {
+      "id": "ap-01-mount-tool-ok",
+      "op": "mount",
+      "scenario": "工具动作挂 tools/pre-execute → 匹配",
+      "kind": "tool",
+      "mount": "tools/pre-execute",
+      "expected": {
+        "allowed": false,
+        "usable": true
+      },
+      "source": "《权威方案》§10.4 挂载点分离（工具 → tools/pre-execute；非工具 → 各自 */pre-call）"
+    },
+    {
+      "id": "ap-02-mount-llm-ok",
+      "op": "mount",
+      "scenario": "LLM 调用挂 llm/pre-call → 匹配",
+      "kind": "llm",
+      "mount": "llm/pre-call",
+      "expected": {
+        "allowed": false,
+        "usable": true
+      },
+      "source": "《权威方案》§10.4 挂载点分离（工具 → tools/pre-execute；非工具 → 各自 */pre-call）"
+    },
+    {
+      "id": "ap-03-mount-memory-ok",
+      "op": "mount",
+      "scenario": "记忆读写挂 memory/pre-call → 匹配",
+      "kind": "memory",
+      "mount": "memory/pre-call",
+      "expected": {
+        "allowed": false,
+        "usable": true
+      },
+      "source": "《权威方案》§10.4 挂载点分离（工具 → tools/pre-execute；非工具 → 各自 */pre-call）"
+    },
+    {
+      "id": "ap-04-mount-budget-ok",
+      "op": "mount",
+      "scenario": "预算超限挂 budget/pre-call → 匹配",
+      "kind": "budget",
+      "mount": "budget/pre-call",
+      "expected": {
+        "allowed": false,
+        "usable": true
+      },
+      "source": "《权威方案》§10.4 挂载点分离（工具 → tools/pre-execute；非工具 → 各自 */pre-call）"
+    },
+    {
+      "id": "ap-05-mount-reflect-ok",
+      "op": "mount",
+      "scenario": "反思升级挂 reflect/escalate → 匹配",
+      "kind": "reflect",
+      "mount": "reflect/escalate",
+      "expected": {
+        "allowed": false,
+        "usable": true
+      },
+      "source": "《权威方案》§10.4 挂载点分离（工具 → tools/pre-execute；非工具 → 各自 */pre-call）"
+    },
+    {
+      "id": "ap-06-mount-actuate-ok",
+      "op": "mount",
+      "scenario": "Node actuate 挂 actuate/pre-execute → 匹配",
+      "kind": "actuate",
+      "mount": "actuate/pre-execute",
+      "expected": {
+        "allowed": false,
+        "usable": true
+      },
+      "source": "《权威方案》§10.4 挂载点分离（工具 → tools/pre-execute；非工具 → 各自 */pre-call）"
+    },
+    {
+      "id": "ap-07-mount-trace-ok",
+      "op": "mount",
+      "scenario": "trace 挂 trace/pre-call → 匹配",
+      "kind": "trace",
+      "mount": "trace/pre-call",
+      "expected": {
+        "allowed": false,
+        "usable": true
+      },
+      "source": "《权威方案》§10.4 挂载点分离（工具 → tools/pre-execute；非工具 → 各自 */pre-call）"
+    },
+    {
+      "id": "ap-08-mount-llm-on-tool-rejected",
+      "op": "mount",
+      "scenario": "LLM 动作挂 tools/pre-execute → MOUNT_KIND_MISMATCH",
+      "kind": "llm",
+      "mount": "tools/pre-execute",
+      "expected": {
+        "allowed": false,
+        "detail": "MOUNT_KIND_MISMATCH"
+      },
+      "source": "《权威方案》§10.4 挂载点分离（工具 → tools/pre-execute；非工具 → 各自 */pre-call）"
+    },
+    {
+      "id": "ap-09-mount-unknown-kind-rejected",
+      "op": "mount",
+      "scenario": "未知类别 → UNKNOWN_ACTION_KIND",
+      "kind": "custom",
+      "mount": "trace/pre-call",
+      "expected": {
+        "allowed": false,
+        "detail": "UNKNOWN_ACTION_KIND"
+      },
+      "source": "《权威方案》§10.4 挂载点分离（工具 → tools/pre-execute；非工具 → 各自 */pre-call）"
+    },
+    {
+      "id": "ap-10-reflect-low-no-approval",
+      "op": "reflect",
+      "scenario": "severity=low 不制造审批依赖",
+      "kind": "reflect",
+      "cap": "low",
+      "expected": {
+        "allowed": false
+      },
+      "source": "《权威方案》§10.4 末段（反思仅 severity:high 且要求人工确认才走 reflect/escalate）"
+    },
+    {
+      "id": "ap-11-reflect-high-escalate",
+      "op": "reflect",
+      "scenario": "severity=high 且要求人工确认 → 走 reflect/escalate",
+      "kind": "reflect",
+      "scope": {
+        "ttl": 1
+      },
+      "cap": "high",
+      "expected": {
+        "allowed": false,
+        "usable": true
+      },
+      "source": "《权威方案》§10.4 末段（反思仅 severity:high 且要求人工确认才走 reflect/escalate）"
+    },
+    {
+      "id": "ap-12-ask-ok",
+      "op": "ask",
+      "scenario": "state_change 带 deadline/idempotency_key → 登记成功且待裁决 1 条",
+      "request": {
+        "request_id": "r-12",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute",
+        "idempotency_key": "idem-12",
+        "deadline_after_s": 30
+      },
+      "expected": {
+        "allowed": true,
+        "code": "OK",
+        "detail": "ASKED",
+        "pending": 1
+      },
+      "source": "《权威方案》§10.4 唯一裁决入口（绕过即拒绝并审计）"
+    },
+    {
+      "id": "ap-13-ask-missing-deadline",
+      "op": "ask",
+      "scenario": "缺 deadline → PROTO_BAD_REQUEST(DEADLINE_MISSING)",
+      "request": {
+        "request_id": "r-13",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute",
+        "idempotency_key": "idem-13"
+      },
+      "expected": {
+        "allowed": false,
+        "detail": "DEADLINE_MISSING"
+      },
+      "source": "《权威方案》§10.4 超时默认 `ask → deny`"
+    },
+    {
+      "id": "ap-14-ask-missing-idem-key",
+      "op": "ask",
+      "scenario": "缺 idempotency_key → PROTO_BAD_REQUEST(IDEMPOTENCY_KEY_MISSING)",
+      "request": {
+        "request_id": "r-14",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute",
+        "deadline_after_s": 30
+      },
+      "expected": {
+        "allowed": false,
+        "detail": "IDEMPOTENCY_KEY_MISSING"
+      },
+      "source": "《权威方案》§10.4 唯一裁决入口（绕过即拒绝并审计）"
+    },
+    {
+      "id": "ap-15-ask-read-only-no-event",
+      "op": "ask",
+      "scenario": "read_only 免审批且不产生事件（不为无副作用动作造依赖）",
+      "request": {
+        "request_id": "r-15",
+        "user_id": "u-alice",
+        "method": "tool.read",
+        "params_digest": "sha256:p",
+        "side_effect": "read_only",
+        "mount": "tools/pre-execute"
+      },
+      "expected": {
+        "allowed": true,
+        "code": "OK",
+        "detail": "NO_APPROVAL_REQUIRED"
+      },
+      "source": "《权威方案》§10.4 唯一裁决入口（绕过即拒绝并审计）"
+    },
+    {
+      "id": "ap-16-resolve-allow-chain",
+      "op": "resolve",
+      "scenario": "外部审批人批准 → 允许；请求与响应均入链，actor=approver、user_id=发起者",
+      "request": {
+        "request_id": "r-16",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute",
+        "idempotency_key": "idem-16",
+        "deadline_after_s": 30
+      },
+      "response": {
+        "request_id": "r-16",
+        "decision": "allow",
+        "approver": "u-bob",
+        "sig": "sig",
+        "decided_after_s": 1
+      },
+      "expected": {
+        "allowed": true,
+        "code": "OK",
+        "events": [
+          "approval/requested",
+          "approval/decided"
+        ],
+        "actor": "u-bob",
+        "user_id": "u-alice"
+      },
+      "source": "《权威方案》§10.4 审计行（请求与响应均入链，actor=approver、user_id=发起者）"
+    },
+    {
+      "id": "ap-17-resolve-not-asked-bypass",
+      "op": "bypass",
+      "scenario": "未 Ask 直接 Resolve → APPROVAL_REF_INVALID(REQUEST_NOT_ASKED) 并留痕",
+      "request_id": "r-17",
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_REF_INVALID",
+        "detail": "REQUEST_NOT_ASKED",
+        "events": [
+          "approval/denied"
+        ]
+      },
+      "source": "《权威方案》§10.4 唯一裁决入口（绕过即拒绝并审计）"
+    },
+    {
+      "id": "ap-18-resolve-deny",
+      "op": "resolve",
+      "scenario": "审批人 deny → APPROVAL_DENIED(APPROVER_DENY)",
+      "request": {
+        "request_id": "r-18",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "llm/pre-call",
+        "idempotency_key": "idem-18",
+        "deadline_after_s": 30
+      },
+      "response": {
+        "request_id": "r-18",
+        "decision": "deny",
+        "approver": "u-bob",
+        "sig": "sig",
+        "decided_after_s": 1
+      },
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_DENIED",
+        "detail": "APPROVER_DENY",
+        "events": [
+          "approval/requested",
+          "approval/denied"
+        ]
+      },
+      "source": "《权威方案》§10.4 唯一裁决入口（绕过即拒绝并审计）"
+    },
+    {
+      "id": "ap-19-resolve-self",
+      "op": "resolve",
+      "scenario": "发起人自批 → APPROVAL_SELF_DENIED(SELF_APPROVAL)",
+      "request": {
+        "request_id": "r-19",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute",
+        "idempotency_key": "idem-19",
+        "deadline_after_s": 30
+      },
+      "response": {
+        "request_id": "r-19",
+        "decision": "allow",
+        "approver": "u-alice",
+        "sig": "sig",
+        "decided_after_s": 1
+      },
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_SELF_DENIED",
+        "detail": "SELF_APPROVAL"
+      },
+      "source": "《权威方案》§10.4 审计行（请求与响应均入链，actor=approver、user_id=发起者）"
+    },
+    {
+      "id": "ap-20-resolve-proxy",
+      "op": "resolve",
+      "scenario": "approver ≠ approver_hint → 允许并追加 approval/proxied",
+      "request": {
+        "request_id": "r-20",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "approver_hint": "u-bob",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "memory/pre-call",
+        "idempotency_key": "idem-20",
+        "deadline_after_s": 30
+      },
+      "response": {
+        "request_id": "r-20",
+        "decision": "allow",
+        "approver": "u-carol",
+        "sig": "sig",
+        "decided_after_s": 1
+      },
+      "approver_hint": "u-bob",
+      "expected": {
+        "allowed": true,
+        "code": "OK",
+        "proxied": true,
+        "events": [
+          "approval/requested",
+          "approval/decided",
+          "approval/proxied"
+        ]
+      },
+      "source": "《权威方案》§10.4 代理审批（`approver_hint` + `approver`；谁可代理由插件策略）"
+    },
+    {
+      "id": "ap-21-resolve-audit-degraded",
+      "op": "resolve",
+      "scenario": "落链失败 → 有副作用动作一律拒绝（AUDIT_DEGRADED，不 fail-open）",
+      "request": {
+        "request_id": "r-21",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "actuate/pre-execute",
+        "idempotency_key": "idem-21",
+        "deadline_after_s": 30
+      },
+      "response": {
+        "request_id": "r-21",
+        "decision": "allow",
+        "approver": "u-bob",
+        "sig": "sig",
+        "decided_after_s": 1
+      },
+      "fail_link": true,
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_DENIED",
+        "detail": "AUDIT_DEGRADED"
+      },
+      "source": "《权威方案》§10.4 审计行（请求与响应均入链，actor=approver、user_id=发起者）"
+    },
+    {
+      "id": "ap-22-expire-deny",
+      "op": "expire",
+      "scenario": "超过 deadline 未裁决 → Expire 按 APPROVAL_TIMEOUT 结案",
+      "request": {
+        "request_id": "r-22",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute",
+        "idempotency_key": "idem-22",
+        "deadline_after_s": 30
+      },
+      "expire_after_s": 31,
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_TIMEOUT",
+        "detail": "ASK_EXPIRED",
+        "events": [
+          "approval/requested",
+          "approval/timed_out"
+        ]
+      },
+      "source": "《权威方案》§10.4 超时默认 `ask → deny`"
+    },
+    {
+      "id": "ap-23-expire-not-yet",
+      "op": "expire",
+      "scenario": "未到 deadline → 不结案，保持待裁决",
+      "request": {
+        "request_id": "r-23",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute",
+        "idempotency_key": "idem-23",
+        "deadline_after_s": 30
+      },
+      "expire_after_s": 29,
+      "expected": {
+        "allowed": false,
+        "pending": 1
+      },
+      "source": "《权威方案》§10.4 超时默认 `ask → deny`"
+    },
+    {
+      "id": "ap-24-ask-after-deadline",
+      "op": "ask-expired",
+      "scenario": "登记时已过 deadline → 直接按超时拒绝并留痕，不入待裁决表",
+      "request": {
+        "request_id": "r-24",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute",
+        "idempotency_key": "idem-24",
+        "deadline_after_s": 30
+      },
+      "now_after_s": 31,
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_TIMEOUT",
+        "detail": "ASK_EXPIRED",
+        "events": [
+          "approval/timed_out"
+        ]
+      },
+      "source": "《权威方案》§10.4 超时默认 `ask → deny`"
+    },
+    {
+      "id": "ap-25-resolve-after-deadline",
+      "op": "resolve",
+      "scenario": "裁决晚于 deadline → APPROVAL_TIMEOUT（不作废为通过）",
+      "request": {
+        "request_id": "r-25",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "trace/pre-call",
+        "idempotency_key": "idem-25",
+        "deadline_after_s": 30
+      },
+      "response": {
+        "request_id": "r-25",
+        "decision": "allow",
+        "approver": "u-bob",
+        "sig": "sig",
+        "decided_after_s": 31
+      },
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_TIMEOUT",
+        "detail": "DECIDED_AFTER_DEADLINE"
+      },
+      "source": "《权威方案》§10.4 超时默认 `ask → deny`"
+    },
+    {
+      "id": "ap-26-scope-usable",
+      "op": "scope",
+      "scenario": "带 TTL 的 allow_scope 在有效期内、能力匹配 → 可用",
+      "scope": {
+        "caps": [
+          "llm.call"
+        ],
+        "ttl": 600,
+        "max_amount": 5000
+      },
+      "use_after_s": 60,
+      "cap": "llm.call",
+      "amount": 4000,
+      "expected": {
+        "allowed": false,
+        "usable": true
+      },
+      "source": "《权威方案》§10.4 授权有效期（`allow_scope` 必须带 `scope.ttl`，到期自动失效）"
+    },
+    {
+      "id": "ap-27-scope-expired",
+      "op": "scope",
+      "scenario": "使用时刻等于 TTL → 到期自动失效（需重新审批）",
+      "scope": {
+        "caps": [
+          "llm.call"
+        ],
+        "ttl": 600
+      },
+      "use_after_s": 600,
+      "cap": "llm.call",
+      "expected": {
+        "allowed": false,
+        "detail": "SCOPE_EXPIRED"
+      },
+      "source": "《权威方案》§10.4 授权有效期（`allow_scope` 必须带 `scope.ttl`，到期自动失效）"
+    },
+    {
+      "id": "ap-28-scope-cap-miss",
+      "op": "scope",
+      "scenario": "能力不在批准范围 → SCOPE_CAP_MISS（不越范围复用）",
+      "scope": {
+        "caps": [
+          "llm.call"
+        ],
+        "ttl": 600
+      },
+      "use_after_s": 60,
+      "cap": "memory.write",
+      "expected": {
+        "allowed": false,
+        "detail": "SCOPE_CAP_MISS"
+      },
+      "source": "《权威方案》§10.4 授权有效期（`allow_scope` 必须带 `scope.ttl`，到期自动失效）"
+    },
+    {
+      "id": "ap-29-scope-amount-exceed",
+      "op": "scope",
+      "scenario": "金额超 max_amount → SCOPE_AMOUNT_EXCEEDED",
+      "scope": {
+        "caps": [
+          "llm.call"
+        ],
+        "ttl": 600,
+        "max_amount": 5000
+      },
+      "use_after_s": 60,
+      "cap": "llm.call",
+      "amount": 5001,
+      "expected": {
+        "allowed": false,
+        "detail": "SCOPE_AMOUNT_EXCEEDED"
+      },
+      "source": "《权威方案》§10.4 授权有效期（`allow_scope` 必须带 `scope.ttl`，到期自动失效）"
+    },
+    {
+      "id": "ap-30-scope-empty-caps",
+      "op": "scope",
+      "scenario": "空 caps 等于零能力（不解释为全部）",
+      "scope": {
+        "ttl": 600
+      },
+      "use_after_s": 60,
+      "cap": "llm.call",
+      "expected": {
+        "allowed": false,
+        "detail": "SCOPE_EMPTY"
+      },
+      "source": "《权威方案》§10.4 授权有效期（`allow_scope` 必须带 `scope.ttl`，到期自动失效）"
+    }
+  ]
+}

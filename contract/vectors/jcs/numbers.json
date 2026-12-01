@@ -1,0 +1,178 @@
+{
+  "batch": "jcs",
+  "group": "numbers",
+  "generator": "tools/gen_catalog",
+  "note": "期望值为 RFC 8785 附录 B 表 1 原文转写，入参为同一行的 IEEE 754 位模式；两侧各自把位模式解成双精度后按 ECMA-262 §7.1.12.1 输出，与期望值逐字节比对。生成器不调用任一实现的 JCS 代码（jcs-policy 的 generator.independence_rule）。`ieee754_hex` 由生成器按位模式格式化产出，源码不手写向量中的长十六进制串（C26）。",
+  "cases": [
+    {
+      "id": "num-01-zero",
+      "ieee754_hex": "0000000000000000",
+      "comment": "Zero",
+      "expected": "0",
+      "source": "RFC 8785 附录 B 表 1 第 1 行（Zero）"
+    },
+    {
+      "id": "num-02-minus-zero",
+      "ieee754_hex": "8000000000000000",
+      "comment": "Minus zero",
+      "expected": "0",
+      "source": "RFC 8785 附录 B 表 1 第 2 行（Minus zero）"
+    },
+    {
+      "id": "num-03-min-pos",
+      "ieee754_hex": "0000000000000001",
+      "comment": "Min pos number（最小正次正规数）",
+      "expected": "5e-324",
+      "source": "RFC 8785 附录 B 表 1 第 3 行（Min pos number（最小正次正规数））"
+    },
+    {
+      "id": "num-04-min-neg",
+      "ieee754_hex": "8000000000000001",
+      "comment": "Min neg number",
+      "expected": "-5e-324",
+      "source": "RFC 8785 附录 B 表 1 第 4 行（Min neg number）"
+    },
+    {
+      "id": "num-05-max-pos",
+      "ieee754_hex": "7fefffffffffffff",
+      "comment": "Max pos number",
+      "expected": "1.7976931348623157e+308",
+      "source": "RFC 8785 附录 B 表 1 第 5 行（Max pos number）"
+    },
+    {
+      "id": "num-06-max-neg",
+      "ieee754_hex": "ffefffffffffffff",
+      "comment": "Max neg number",
+      "expected": "-1.7976931348623157e+308",
+      "source": "RFC 8785 附录 B 表 1 第 6 行（Max neg number）"
+    },
+    {
+      "id": "num-07-max-pos-int",
+      "ieee754_hex": "4340000000000000",
+      "comment": "Max pos int（2^53）",
+      "expected": "9007199254740992",
+      "source": "RFC 8785 附录 B 表 1 第 7 行（Max pos int（2^53））"
+    },
+    {
+      "id": "num-08-max-neg-int",
+      "ieee754_hex": "c340000000000000",
+      "comment": "Max neg int（-2^53）",
+      "expected": "-9007199254740992",
+      "source": "RFC 8785 附录 B 表 1 第 8 行（Max neg int（-2^53））"
+    },
+    {
+      "id": "num-09-2pow68",
+      "ieee754_hex": "4430000000000000",
+      "comment": "~2^68：JCS 不引入扩展精度",
+      "expected": "295147905179352830000",
+      "source": "RFC 8785 附录 B 表 1 第 9 行（~2^68：JCS 不引入扩展精度）"
+    },
+    {
+      "id": "num-10-nan",
+      "ieee754_hex": "7fffffffffffffff",
+      "comment": "NaN：JSON 取值域外",
+      "expected": null,
+      "error": "NON_FINITE",
+      "source": "RFC 8785 附录 B 表 1 第 10 行 + §3.2.2.3（NaN/Infinity 必须报错）"
+    },
+    {
+      "id": "num-11-infinity",
+      "ieee754_hex": "7ff0000000000000",
+      "comment": "Infinity：JSON 取值域外",
+      "expected": null,
+      "error": "NON_FINITE",
+      "source": "RFC 8785 附录 B 表 1 第 11 行 + §3.2.2.3（NaN/Infinity 必须报错）"
+    },
+    {
+      "id": "num-12-e22-a",
+      "ieee754_hex": "44b52d02c7e14af5",
+      "expected": "9.999999999999997e+22",
+      "source": "RFC 8785 附录 B 表 1 第 12 行（）"
+    },
+    {
+      "id": "num-13-e23",
+      "ieee754_hex": "44b52d02c7e14af6",
+      "expected": "1e+23",
+      "source": "RFC 8785 附录 B 表 1 第 13 行（）"
+    },
+    {
+      "id": "num-14-e23-b",
+      "ieee754_hex": "44b52d02c7e14af7",
+      "expected": "1.0000000000000001e+23",
+      "source": "RFC 8785 附录 B 表 1 第 14 行（）"
+    },
+    {
+      "id": "num-15-e20-a",
+      "ieee754_hex": "444b1ae4d6e2ef4e",
+      "expected": "999999999999999700000",
+      "source": "RFC 8785 附录 B 表 1 第 15 行（）"
+    },
+    {
+      "id": "num-16-e20-b",
+      "ieee754_hex": "444b1ae4d6e2ef4f",
+      "expected": "999999999999999900000",
+      "source": "RFC 8785 附录 B 表 1 第 16 行（）"
+    },
+    {
+      "id": "num-17-e21",
+      "ieee754_hex": "444b1ae4d6e2ef50",
+      "expected": "1e+21",
+      "source": "RFC 8785 附录 B 表 1 第 17 行（）"
+    },
+    {
+      "id": "num-18-e-7",
+      "ieee754_hex": "3eb0c6f7a0b5ed8c",
+      "expected": "9.999999999999997e-7",
+      "source": "RFC 8785 附录 B 表 1 第 18 行（）"
+    },
+    {
+      "id": "num-19-e-6",
+      "ieee754_hex": "3eb0c6f7a0b5ed8d",
+      "expected": "0.000001",
+      "source": "RFC 8785 附录 B 表 1 第 19 行（）"
+    },
+    {
+      "id": "num-20-third-a",
+      "ieee754_hex": "41b3de4355555553",
+      "expected": "333333333.3333332",
+      "source": "RFC 8785 附录 B 表 1 第 20 行（）"
+    },
+    {
+      "id": "num-21-third-b",
+      "ieee754_hex": "41b3de4355555554",
+      "expected": "333333333.33333325",
+      "source": "RFC 8785 附录 B 表 1 第 21 行（）"
+    },
+    {
+      "id": "num-22-third-c",
+      "ieee754_hex": "41b3de4355555555",
+      "expected": "333333333.3333333",
+      "source": "RFC 8785 附录 B 表 1 第 22 行（）"
+    },
+    {
+      "id": "num-23-third-d",
+      "ieee754_hex": "41b3de4355555556",
+      "expected": "333333333.3333334",
+      "source": "RFC 8785 附录 B 表 1 第 23 行（）"
+    },
+    {
+      "id": "num-24-third-e",
+      "ieee754_hex": "41b3de4355555557",
+      "expected": "333333333.33333343",
+      "source": "RFC 8785 附录 B 表 1 第 24 行（）"
+    },
+    {
+      "id": "num-25-neg-e-6",
+      "ieee754_hex": "becbf647612f3696",
+      "expected": "-0.0000033333333333333333",
+      "source": "RFC 8785 附录 B 表 1 第 25 行（）"
+    },
+    {
+      "id": "num-26-round-to-even",
+      "ieee754_hex": "43143ff3c1cb0959",
+      "comment": "Round to even（Note 2）",
+      "expected": "1424953923781206.2",
+      "source": "RFC 8785 附录 B 表 1 第 26 行（Round to even（Note 2））"
+    }
+  ]
+}

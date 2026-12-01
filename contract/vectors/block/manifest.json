@@ -1,0 +1,998 @@
+{
+  "batch": "block/manifest",
+  "group": "block",
+  "generator": "tools/gen_catalog",
+  "note": "block 向量：16 条声明层（P3.1）+ 4 条求解场景（P3.2 激活）。期望码为声明，A/B 两侧各自判定；composition_root 归 P3.3（D-048）。",
+  "cases": [
+    {
+      "id": "bl-01",
+      "scenario": "合法 L1 声明",
+      "op": "decl_shape",
+      "input": {
+        "constraints": {
+          "budget": null,
+          "security": "standard"
+        },
+        "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "id": "base.min.cfg",
+        "perf_hint": {
+          "cold_load_ms": 5,
+          "fanout": 4,
+          "lazy_loadable": true,
+          "steady_cost": "O(1)"
+        },
+        "provides": [
+          {
+            "key": "cfg.layer@^1.0",
+            "kind": "port"
+          }
+        ],
+        "requires": [
+          {
+            "key": "event.append@^1.0",
+            "optional": false
+          }
+        ],
+        "type": "L1",
+        "version": "v0.1.001"
+      },
+      "expected": {
+        "codes": []
+      },
+      "source": "《权威方案》§2.3 统一积木契约"
+    },
+    {
+      "id": "bl-02",
+      "scenario": "id 缺命名空间段",
+      "op": "decl_shape",
+      "input": {
+        "constraints": {
+          "budget": null,
+          "security": "standard"
+        },
+        "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "id": "nosep",
+        "perf_hint": {
+          "cold_load_ms": 5,
+          "fanout": 4,
+          "lazy_loadable": true,
+          "steady_cost": "O(1)"
+        },
+        "provides": [
+          {
+            "key": "cfg.layer@^1.0",
+            "kind": "port"
+          }
+        ],
+        "requires": [
+          {
+            "key": "event.append@^1.0",
+            "optional": false
+          }
+        ],
+        "type": "L1",
+        "version": "v0.1.001"
+      },
+      "expected": {
+        "codes": [
+          "BLOCK_SHAPE_INVALID"
+        ],
+        "fields": [
+          "id"
+        ]
+      },
+      "source": "《权威方案》§2.3 统一积木契约"
+    },
+    {
+      "id": "bl-03",
+      "scenario": "type 非法 L4",
+      "op": "decl_shape",
+      "input": {
+        "constraints": {
+          "budget": null,
+          "security": "standard"
+        },
+        "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "id": "base.min.cfg",
+        "perf_hint": {
+          "cold_load_ms": 5,
+          "fanout": 4,
+          "lazy_loadable": true,
+          "steady_cost": "O(1)"
+        },
+        "provides": [
+          {
+            "key": "cfg.layer@^1.0",
+            "kind": "port"
+          }
+        ],
+        "requires": [
+          {
+            "key": "event.append@^1.0",
+            "optional": false
+          }
+        ],
+        "type": "L4",
+        "version": "v0.1.001"
+      },
+      "expected": {
+        "codes": [
+          "BLOCK_SHAPE_INVALID"
+        ],
+        "fields": [
+          "type"
+        ]
+      },
+      "source": "《权威方案》§2.3 统一积木契约"
+    },
+    {
+      "id": "bl-04",
+      "scenario": "version 修订号不足三位",
+      "op": "decl_shape",
+      "input": {
+        "constraints": {
+          "budget": null,
+          "security": "standard"
+        },
+        "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "id": "base.min.cfg",
+        "perf_hint": {
+          "cold_load_ms": 5,
+          "fanout": 4,
+          "lazy_loadable": true,
+          "steady_cost": "O(1)"
+        },
+        "provides": [
+          {
+            "key": "cfg.layer@^1.0",
+            "kind": "port"
+          }
+        ],
+        "requires": [
+          {
+            "key": "event.append@^1.0",
+            "optional": false
+          }
+        ],
+        "type": "L1",
+        "version": "v1.2"
+      },
+      "expected": {
+        "codes": [
+          "BLOCK_SHAPE_INVALID"
+        ],
+        "fields": [
+          "version"
+        ]
+      },
+      "source": "《权威方案》§2.3 统一积木契约"
+    },
+    {
+      "id": "bl-05",
+      "scenario": "provides 为空",
+      "op": "decl_shape",
+      "input": {
+        "constraints": {
+          "budget": null,
+          "security": "standard"
+        },
+        "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "id": "base.min.cfg",
+        "perf_hint": {
+          "cold_load_ms": 5,
+          "fanout": 4,
+          "lazy_loadable": true,
+          "steady_cost": "O(1)"
+        },
+        "provides": [],
+        "requires": [
+          {
+            "key": "event.append@^1.0",
+            "optional": false
+          }
+        ],
+        "type": "L1",
+        "version": "v0.1.001"
+      },
+      "expected": {
+        "codes": [
+          "BLOCK_SHAPE_INVALID"
+        ],
+        "fields": [
+          "provides"
+        ]
+      },
+      "source": "《权威方案》§2.3 统一积木契约"
+    },
+    {
+      "id": "bl-06",
+      "scenario": "provide.kind 非法",
+      "op": "decl_shape",
+      "input": {
+        "constraints": {
+          "budget": null,
+          "security": "standard"
+        },
+        "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "id": "base.min.cfg",
+        "perf_hint": {
+          "cold_load_ms": 5,
+          "fanout": 4,
+          "lazy_loadable": true,
+          "steady_cost": "O(1)"
+        },
+        "provides": [
+          {
+            "key": "cfg.layer@^1.0",
+            "kind": "driver"
+          }
+        ],
+        "requires": [
+          {
+            "key": "event.append@^1.0",
+            "optional": false
+          }
+        ],
+        "type": "L1",
+        "version": "v0.1.001"
+      },
+      "expected": {
+        "codes": [
+          "BLOCK_SHAPE_INVALID"
+        ],
+        "fields": [
+          "provides[0].kind"
+        ]
+      },
+      "source": "《权威方案》§2.3 统一积木契约"
+    },
+    {
+      "id": "bl-07",
+      "scenario": "digest 非小写 hex",
+      "op": "digest_format",
+      "input": {
+        "constraints": {
+          "budget": null,
+          "security": "standard"
+        },
+        "digest": "sha256:XYZ",
+        "id": "base.min.cfg",
+        "perf_hint": {
+          "cold_load_ms": 5,
+          "fanout": 4,
+          "lazy_loadable": true,
+          "steady_cost": "O(1)"
+        },
+        "provides": [
+          {
+            "key": "cfg.layer@^1.0",
+            "kind": "port"
+          }
+        ],
+        "requires": [
+          {
+            "key": "event.append@^1.0",
+            "optional": false
+          }
+        ],
+        "type": "L1",
+        "version": "v0.1.001"
+      },
+      "expected": {
+        "codes": [
+          "BLOCK_DIGEST_MISMATCH"
+        ],
+        "fields": [
+          "digest"
+        ]
+      },
+      "source": "《权威方案》§2.3 统一积木契约"
+    },
+    {
+      "id": "bl-08",
+      "scenario": "constraints 值为 null 表示不施加",
+      "op": "null_semantics",
+      "input": {
+        "constraints": {
+          "budget": null,
+          "security": null
+        },
+        "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "id": "base.min.cfg",
+        "perf_hint": {
+          "cold_load_ms": 5,
+          "fanout": 4,
+          "lazy_loadable": true,
+          "steady_cost": "O(1)"
+        },
+        "provides": [
+          {
+            "key": "cfg.layer@^1.0",
+            "kind": "port"
+          }
+        ],
+        "requires": [
+          {
+            "key": "event.append@^1.0",
+            "optional": false
+          }
+        ],
+        "type": "L1",
+        "version": "v0.1.001"
+      },
+      "expected": {
+        "codes": []
+      },
+      "source": "《权威方案》§2.3 注：null 表示不施加而非关闭"
+    },
+    {
+      "id": "bl-09",
+      "scenario": "constraints 值为 \"off\" 是关闭字面量，拒绝",
+      "op": "null_semantics",
+      "input": {
+        "constraints": {
+          "security": "off"
+        },
+        "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "id": "base.min.cfg",
+        "perf_hint": {
+          "cold_load_ms": 5,
+          "fanout": 4,
+          "lazy_loadable": true,
+          "steady_cost": "O(1)"
+        },
+        "provides": [
+          {
+            "key": "cfg.layer@^1.0",
+            "kind": "port"
+          }
+        ],
+        "requires": [
+          {
+            "key": "event.append@^1.0",
+            "optional": false
+          }
+        ],
+        "type": "L1",
+        "version": "v0.1.001"
+      },
+      "expected": {
+        "codes": [
+          "BLOCK_SHAPE_INVALID"
+        ],
+        "fields": [
+          "constraints.security"
+        ]
+      },
+      "source": "《权威方案》§2.3 注；冻结项关闭一律 CONFIG_FORBIDDEN（§19.4）"
+    },
+    {
+      "id": "bl-10",
+      "scenario": "重复 id@version 报 BLOCK_DUPLICATE",
+      "op": "duplicate",
+      "input": [
+        {
+          "constraints": {
+            "budget": null,
+            "security": "standard"
+          },
+          "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+          "id": "base.min.cfg",
+          "perf_hint": {
+            "cold_load_ms": 5,
+            "fanout": 4,
+            "lazy_loadable": true,
+            "steady_cost": "O(1)"
+          },
+          "provides": [
+            {
+              "key": "cfg.layer@^1.0",
+              "kind": "port"
+            }
+          ],
+          "requires": [
+            {
+              "key": "event.append@^1.0",
+              "optional": false
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.001"
+        },
+        {
+          "constraints": {
+            "budget": null,
+            "security": "standard"
+          },
+          "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+          "id": "base.min.cfg",
+          "perf_hint": {
+            "cold_load_ms": 5,
+            "fanout": 4,
+            "lazy_loadable": true,
+            "steady_cost": "O(1)"
+          },
+          "provides": [
+            {
+              "key": "cfg.layer@^1.0",
+              "kind": "port"
+            }
+          ],
+          "requires": [
+            {
+              "key": "event.append@^1.0",
+              "optional": false
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.001"
+        },
+        {
+          "constraints": {
+            "budget": null,
+            "security": "standard"
+          },
+          "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+          "id": "base.min.cfg",
+          "perf_hint": {
+            "cold_load_ms": 5,
+            "fanout": 4,
+            "lazy_loadable": true,
+            "steady_cost": "O(1)"
+          },
+          "provides": [
+            {
+              "key": "cfg.layer@^1.0",
+              "kind": "port"
+            }
+          ],
+          "requires": [
+            {
+              "key": "event.append@^1.0",
+              "optional": false
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.002"
+        }
+      ],
+      "expected": {
+        "codes": [
+          "BLOCK_DUPLICATE"
+        ],
+        "fields": [
+          "base.min.cfg@v0.1.001"
+        ]
+      },
+      "source": "《权威方案》§2.3 统一积木契约"
+    },
+    {
+      "id": "bl-11",
+      "scenario": "同 id 不同 version 视为不同积木",
+      "op": "duplicate",
+      "input": [
+        {
+          "constraints": {
+            "budget": null,
+            "security": "standard"
+          },
+          "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+          "id": "base.min.cfg",
+          "perf_hint": {
+            "cold_load_ms": 5,
+            "fanout": 4,
+            "lazy_loadable": true,
+            "steady_cost": "O(1)"
+          },
+          "provides": [
+            {
+              "key": "cfg.layer@^1.0",
+              "kind": "port"
+            }
+          ],
+          "requires": [
+            {
+              "key": "event.append@^1.0",
+              "optional": false
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.001"
+        },
+        {
+          "constraints": {
+            "budget": null,
+            "security": "standard"
+          },
+          "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+          "id": "base.min.cfg",
+          "perf_hint": {
+            "cold_load_ms": 5,
+            "fanout": 4,
+            "lazy_loadable": true,
+            "steady_cost": "O(1)"
+          },
+          "provides": [
+            {
+              "key": "cfg.layer@^1.0",
+              "kind": "port"
+            }
+          ],
+          "requires": [
+            {
+              "key": "event.append@^1.0",
+              "optional": false
+            }
+          ],
+          "type": "L1",
+          "version": "v0.1.002"
+        }
+      ],
+      "expected": {
+        "codes": []
+      },
+      "source": "《权威方案》§2.3 统一积木契约"
+    },
+    {
+      "id": "bl-12",
+      "scenario": "合法 L3 manifest（host:offline）",
+      "op": "l3_shape",
+      "input": {
+        "catalog_entries": [
+          "echo.v1"
+        ],
+        "config_schema": {
+          "$id": "config/plugin.echo.tool"
+        },
+        "constraints": {
+          "budget": null,
+          "security": "standard"
+        },
+        "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "host": "offline",
+        "id": "plugin.echo.tool",
+        "integrity": {
+          "sha256": "abc",
+          "signer": "hub"
+        },
+        "kind": "tool",
+        "perf_hint": {
+          "cold_load_ms": 5,
+          "fanout": 4,
+          "lazy_loadable": true,
+          "steady_cost": "O(1)"
+        },
+        "provides": [
+          {
+            "key": "cfg.layer@^1.0",
+            "kind": "port"
+          }
+        ],
+        "requires": [
+          {
+            "key": "event.append@^1.0",
+            "optional": false
+          }
+        ],
+        "type": "L3",
+        "version": "v0.1.001"
+      },
+      "expected": {
+        "codes": []
+      },
+      "source": "《权威方案》§15.1 L3 manifest"
+    },
+    {
+      "id": "bl-13",
+      "scenario": "host 非法",
+      "op": "l3_shape",
+      "input": {
+        "catalog_entries": [
+          "echo.v1"
+        ],
+        "config_schema": {
+          "$id": "config/plugin.echo.tool"
+        },
+        "constraints": {
+          "budget": null,
+          "security": "standard"
+        },
+        "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "host": "cloud",
+        "id": "plugin.echo.tool",
+        "integrity": {
+          "sha256": "abc",
+          "signer": "hub"
+        },
+        "kind": "tool",
+        "perf_hint": {
+          "cold_load_ms": 5,
+          "fanout": 4,
+          "lazy_loadable": true,
+          "steady_cost": "O(1)"
+        },
+        "provides": [
+          {
+            "key": "cfg.layer@^1.0",
+            "kind": "port"
+          }
+        ],
+        "requires": [
+          {
+            "key": "event.append@^1.0",
+            "optional": false
+          }
+        ],
+        "type": "L3",
+        "version": "v0.1.001"
+      },
+      "expected": {
+        "codes": [
+          "BLOCK_SHAPE_INVALID"
+        ],
+        "fields": [
+          "host"
+        ]
+      },
+      "source": "《权威方案》§15.1 L3 manifest"
+    },
+    {
+      "id": "bl-14",
+      "scenario": "缺 integrity",
+      "op": "l3_shape",
+      "input": {
+        "catalog_entries": [
+          "echo.v1"
+        ],
+        "config_schema": {
+          "$id": "config/plugin.echo.tool"
+        },
+        "constraints": {
+          "budget": null,
+          "security": "standard"
+        },
+        "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+        "host": "offline",
+        "id": "plugin.echo.tool",
+        "kind": "tool",
+        "perf_hint": {
+          "cold_load_ms": 5,
+          "fanout": 4,
+          "lazy_loadable": true,
+          "steady_cost": "O(1)"
+        },
+        "provides": [
+          {
+            "key": "cfg.layer@^1.0",
+            "kind": "port"
+          }
+        ],
+        "requires": [
+          {
+            "key": "event.append@^1.0",
+            "optional": false
+          }
+        ],
+        "type": "L3",
+        "version": "v0.1.001"
+      },
+      "expected": {
+        "codes": [
+          "BLOCK_SHAPE_INVALID"
+        ],
+        "fields": [
+          "integrity"
+        ]
+      },
+      "source": "《权威方案》§15.1 L3 manifest"
+    },
+    {
+      "id": "bl-15",
+      "scenario": "L0 只含四原语",
+      "op": "l0_boundary",
+      "input": [
+        "trust_root",
+        "event_sequence",
+        "block_loader",
+        "frame_pump"
+      ],
+      "expected": {
+        "codes": []
+      },
+      "source": "《权威方案》§2.1 骨架不是功能，是物理定律"
+    },
+    {
+      "id": "bl-16",
+      "scenario": "echo/plugin_graph/event_bus 误入 L0",
+      "op": "l0_boundary",
+      "input": [
+        "echo",
+        "plugin_graph",
+        "event_bus",
+        "trust_root"
+      ],
+      "expected": {
+        "codes": [
+          "BLOCK_SHAPE_INVALID",
+          "BLOCK_SHAPE_INVALID",
+          "BLOCK_SHAPE_INVALID"
+        ],
+        "fields": [
+          "echo",
+          "event_bus",
+          "plugin_graph"
+        ]
+      },
+      "source": "《权威方案》§2.1 骨架不是功能，是物理定律"
+    },
+    {
+      "id": "bl-p1",
+      "scenario": "依赖环：A→B→C→A",
+      "op": "solver",
+      "input": {
+        "blocks": [
+          {
+            "constraints": {},
+            "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+            "id": "a.l1.alpha",
+            "perf_hint": {
+              "cold_load_ms": 5,
+              "fanout": 4,
+              "lazy_loadable": true,
+              "steady_cost": "O(1)"
+            },
+            "provides": [
+              {
+                "key": "svc.a@1.0",
+                "kind": "port"
+              }
+            ],
+            "requires": [
+              {
+                "key": "svc.c@1.0",
+                "optional": false
+              }
+            ],
+            "type": "L1",
+            "version": "v0.1.000"
+          },
+          {
+            "constraints": {},
+            "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+            "id": "b.l2.bravo",
+            "perf_hint": {
+              "cold_load_ms": 5,
+              "fanout": 4,
+              "lazy_loadable": true,
+              "steady_cost": "O(1)"
+            },
+            "provides": [
+              {
+                "key": "svc.b@1.0",
+                "kind": "port"
+              }
+            ],
+            "requires": [
+              {
+                "key": "svc.a@1.0",
+                "optional": false
+              }
+            ],
+            "type": "L2",
+            "version": "v0.1.000"
+          },
+          {
+            "constraints": {},
+            "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+            "id": "c.l3.charlie",
+            "perf_hint": {
+              "cold_load_ms": 5,
+              "fanout": 4,
+              "lazy_loadable": true,
+              "steady_cost": "O(1)"
+            },
+            "provides": [
+              {
+                "key": "svc.c@1.0",
+                "kind": "port"
+              }
+            ],
+            "requires": [
+              {
+                "key": "svc.b@1.0",
+                "optional": false
+              }
+            ],
+            "type": "L3",
+            "version": "v0.1.000"
+          }
+        ],
+        "floor": "standard"
+      },
+      "expected": {
+        "codes": [
+          "DEPENDENCY_CYCLE"
+        ]
+      },
+      "source": "《权威方案》§2.4 求解步骤",
+      "resolved_step": "§2.4 步 3/4：Kahn 剩余节点 + 完整环路径"
+    },
+    {
+      "id": "bl-p2",
+      "scenario": "多提供者未 pin：同服务键两个 provider",
+      "op": "solver",
+      "input": {
+        "blocks": [
+          {
+            "constraints": {},
+            "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+            "id": "a.l1.first",
+            "perf_hint": {
+              "cold_load_ms": 5,
+              "fanout": 4,
+              "lazy_loadable": true,
+              "steady_cost": "O(1)"
+            },
+            "provides": [
+              {
+                "key": "render@1.0",
+                "kind": "port"
+              }
+            ],
+            "requires": null,
+            "type": "L1",
+            "version": "v0.1.000"
+          },
+          {
+            "constraints": {},
+            "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+            "id": "b.l1.second",
+            "perf_hint": {
+              "cold_load_ms": 5,
+              "fanout": 4,
+              "lazy_loadable": true,
+              "steady_cost": "O(1)"
+            },
+            "provides": [
+              {
+                "key": "render@1.0",
+                "kind": "port"
+              }
+            ],
+            "requires": null,
+            "type": "L1",
+            "version": "v0.1.000"
+          },
+          {
+            "constraints": {},
+            "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+            "id": "c.l2.consumer",
+            "perf_hint": {
+              "cold_load_ms": 5,
+              "fanout": 4,
+              "lazy_loadable": true,
+              "steady_cost": "O(1)"
+            },
+            "provides": [
+              {
+                "key": "consume@1.0",
+                "kind": "port"
+              }
+            ],
+            "requires": [
+              {
+                "key": "render@1.0",
+                "optional": false
+              }
+            ],
+            "type": "L2",
+            "version": "v0.1.000"
+          }
+        ],
+        "floor": "standard"
+      },
+      "expected": {
+        "codes": [
+          "AMBIGUOUS_PROVIDER"
+        ]
+      },
+      "source": "《权威方案》§2.4 求解步骤",
+      "resolved_step": "§2.4 步 6：未 pin 且多提供者，列出全部候选"
+    },
+    {
+      "id": "bl-p3",
+      "scenario": "digest 内容实测不符",
+      "op": "solver",
+      "input": {
+        "actual_digests": {
+          "a.l1.alpha@v0.1.000": "sha256:cdab3210cdab3210cdab3210cdab3210cdab3210cdab3210cdab3210cdab3210"
+        },
+        "blocks": [
+          {
+            "constraints": {},
+            "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+            "id": "a.l1.alpha",
+            "perf_hint": {
+              "cold_load_ms": 5,
+              "fanout": 4,
+              "lazy_loadable": true,
+              "steady_cost": "O(1)"
+            },
+            "provides": [
+              {
+                "key": "svc.a@1.0",
+                "kind": "port"
+              }
+            ],
+            "requires": null,
+            "type": "L1",
+            "version": "v0.1.000"
+          }
+        ],
+        "floor": "standard"
+      },
+      "expected": {
+        "codes": [
+          "BLOCK_DIGEST_MISMATCH"
+        ]
+      },
+      "source": "《权威方案》§2.4 求解步骤",
+      "resolved_step": "§2.4 步 1：声明摘要与实测不符"
+    },
+    {
+      "id": "bl-p4",
+      "scenario": "只收紧冲突：子积木放宽父级 security",
+      "op": "solver",
+      "input": {
+        "blocks": [
+          {
+            "constraints": {},
+            "digest": "sha256:0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd0123abcd",
+            "id": "a.l1.alpha",
+            "perf_hint": {
+              "cold_load_ms": 5,
+              "fanout": 4,
+              "lazy_loadable": true,
+              "steady_cost": "O(1)"
+            },
+            "provides": [
+              {
+                "key": "svc.a@1.0",
+                "kind": "port"
+              }
+            ],
+            "requires": null,
+            "type": "L1",
+            "version": "v0.1.000"
+          }
+        ],
+        "floor": "minimal",
+        "layers": [
+          {
+            "level": "L0",
+            "values": {
+              "security": {
+                "profile": "strict"
+              }
+            }
+          },
+          {
+            "level": "L2",
+            "values": {
+              "security": {
+                "profile": "standard"
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "codes": [
+          "TIGHTEN_ONLY_VIOLATION"
+        ]
+      },
+      "source": "《权威方案》§2.4 求解步骤",
+      "resolved_step": "§2.6：下层放宽上层 security，不静默折中"
+    }
+  ]
+}

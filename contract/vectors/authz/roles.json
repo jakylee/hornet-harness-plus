@@ -1,0 +1,150 @@
+{
+  "batch": "authz",
+  "group": "roles",
+  "generator": "tools/gen_catalog",
+  "note": "P7.2 角色求值条目：求值函数由场景包提供、基座不内置角色名、默认拒绝、角色名不构成跨用户授权、候选能力归一化。`labels.role_lookup_owner` 记录求值归属，供门禁核对未被搬进基座。",
+  "sources": [
+    "《权威方案》§10.2 三段分离（visible / granted / caps(u,role)）",
+    "《权威方案》§10.3 授权维（求值函数归插件，基座只调用）"
+  ],
+  "labels": {
+    "role_lookup_owner": "scenario_pack"
+  },
+  "cases": [
+    {
+      "id": "ar-01-role-eval-subset",
+      "scenario": "场景包声明 alice/admin → echo,read，求值返回候选能力（仍需后续求交）",
+      "op": "eval",
+      "roles": {
+        "u-alice": {
+          "admin": [
+            "read",
+            "echo"
+          ]
+        }
+      },
+      "user": "u-alice",
+      "role": "admin",
+      "expected": {
+        "code": "OK",
+        "caps": [
+          "echo",
+          "read"
+        ]
+      },
+      "source": "《权威方案》§10.2「角色不是基座契约」+ §10.3 授权维"
+    },
+    {
+      "id": "ar-02-unknown-role-denied",
+      "scenario": "角色未在场景包声明 → CAP_DENIED(ROLE_DENY)，不退化为放行",
+      "op": "eval",
+      "roles": {
+        "u-alice": {
+          "admin": [
+            "echo"
+          ]
+        }
+      },
+      "user": "u-alice",
+      "role": "root",
+      "expected": {
+        "code": "CAP_DENIED",
+        "detail": "ROLE_DENY"
+      },
+      "source": "《权威方案》§10.2「求值函数默认拒绝」"
+    },
+    {
+      "id": "ar-03-no-lookup-denied",
+      "scenario": "未接入求值函数（基座无内置角色表）→ 一律拒绝",
+      "op": "eval",
+      "user": "u-alice",
+      "role": "admin",
+      "expected": {
+        "code": "CAP_DENIED",
+        "detail": "ROLE_DENY"
+      },
+      "source": "《权威方案》§10.2「求值函数默认拒绝」"
+    },
+    {
+      "id": "ar-04-empty-caps-denied",
+      "scenario": "角色存在但求值结果为空 → 拒绝（空能力不等于无要求）",
+      "op": "eval",
+      "roles": {
+        "u-alice": {
+          "viewer": []
+        }
+      },
+      "user": "u-alice",
+      "role": "viewer",
+      "expected": {
+        "code": "CAP_DENIED",
+        "detail": "ROLE_DENY"
+      },
+      "source": "《权威方案》§10.2「求值函数默认拒绝」"
+    },
+    {
+      "id": "ar-05-blank-role-denied",
+      "scenario": "角色名空白 → 拒绝（不得按“无角色即不校验”处理）",
+      "op": "eval",
+      "roles": {
+        "u-alice": {
+          "": [
+            "echo"
+          ]
+        }
+      },
+      "user": "u-alice",
+      "role": " ",
+      "expected": {
+        "code": "CAP_DENIED",
+        "detail": "ROLE_DENY"
+      },
+      "source": "《权威方案》§10.2「求值函数默认拒绝」"
+    },
+    {
+      "id": "ar-06-role-not-shared-across-users",
+      "scenario": "同名角色对不同用户各自求值：bob 无 admin 声明 → 拒绝（角色名不构成授权）",
+      "op": "eval",
+      "roles": {
+        "u-alice": {
+          "admin": [
+            "echo",
+            "read"
+          ]
+        }
+      },
+      "user": "u-bob",
+      "role": "admin",
+      "expected": {
+        "code": "CAP_DENIED",
+        "detail": "ROLE_DENY"
+      },
+      "source": "《权威方案》§10.2「逐 intent 按 user 求值，不共享角色结论」"
+    },
+    {
+      "id": "ar-07-caps-normalized",
+      "scenario": "求值结果去重、去空白、字典序稳定（避免同一能力面出现两种字节）",
+      "op": "eval",
+      "roles": {
+        "u-alice": {
+          "admin": [
+            "echo",
+            " ",
+            "echo",
+            "read"
+          ]
+        }
+      },
+      "user": "u-alice",
+      "role": "admin",
+      "expected": {
+        "code": "OK",
+        "caps": [
+          "echo",
+          "read"
+        ]
+      },
+      "source": "《权威方案》§10.2「角色不是基座契约」+ §10.3 授权维"
+    }
+  ]
+}

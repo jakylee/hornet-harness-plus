@@ -1,0 +1,426 @@
+{
+  "batch": "budget",
+  "group": "meter",
+  "generator": "tools/gen_catalog",
+  "note": "P8.1 落地 `cost/meter` 落盘与 Hub 单写：动作完成即落、Node 只回报（`executor` 由写者按上报路径给出）、流式按 chunk 累加并在回合结束合并、异单位不合并、空回合不落空事件、`duration_ms` 只透传。**不含**累计账本与三级裁决（P8.2）、预算条件必填与 lock 覆盖（P8.3 ①②，D-085/D-086）；`labels.scope=metering_contract_and_single_write` 与 `labels.ledger_pending=P8.2` 钉住该边界。",
+  "sources": [
+    "《权威方案》§11.2 计量事件契约与 Hub 单写",
+    "《权威方案》§5.8 计量归属与 `executor` 标注",
+    "《权威方案》§11.4 计量归因完整率指标"
+  ],
+  "labels": {
+    "ledger_pending": "P8.2",
+    "scope": "metering_contract_and_single_write"
+  },
+  "attribution": {
+    "events": 10,
+    "complete": 10,
+    "rate_pct": 100
+  },
+  "cases": [
+    {
+      "id": "bm-01-record-on-complete",
+      "scenario": "tool 动作完成即落一条，executor=hub",
+      "op": "record",
+      "record": {
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "source": "tool",
+        "unit": "call",
+        "amount": 1,
+        "scene_ref": "scene:base",
+        "session_id": "s-1",
+        "ts": 1,
+        "digest": "sha256:d",
+        "executor": "hub"
+      },
+      "expected": {
+        "code": "OK",
+        "appends": 1,
+        "events": [
+          {
+            "source": "tool",
+            "unit": "call",
+            "amount": 1,
+            "executor": "hub"
+          }
+        ]
+      },
+      "source": "《权威方案》§11.2（计量由 Hub 单写、动作完成即落）"
+    },
+    {
+      "id": "bm-02-node-report-written-by-hub",
+      "scenario": "Node 回报 tool/ms：Hub 落盘且 executor=node",
+      "op": "node_report",
+      "node_report": {
+        "turn_id": "t-2",
+        "user_id": "u-alice",
+        "source": "tool",
+        "unit": "ms",
+        "amount": 30,
+        "scene_ref": "scene:base",
+        "session_id": "s-1",
+        "ts": 2,
+        "digest": "sha256:e",
+        "executor": ""
+      },
+      "expected": {
+        "code": "OK",
+        "appends": 1,
+        "events": [
+          {
+            "source": "tool",
+            "unit": "ms",
+            "amount": 30,
+            "executor": "node"
+          }
+        ]
+      },
+      "source": "《权威方案》§11.2 / §5.8（`executor:node` 由 Node 回报、Hub 落盘）"
+    },
+    {
+      "id": "bm-03-stream-merge-one-event",
+      "scenario": "4 个 chunk 合并为 1 条 token 事件，金额与耗时累加",
+      "op": "stream",
+      "chunks": [
+        {
+          "turn_id": "t-3",
+          "user_id": "u-alice",
+          "source": "llm",
+          "unit": "token",
+          "amount": 3,
+          "scene_ref": "scene:base",
+          "session_id": "s-1",
+          "ts": 10
+        },
+        {
+          "turn_id": "t-3",
+          "user_id": "u-alice",
+          "source": "llm",
+          "unit": "token",
+          "amount": 4,
+          "scene_ref": "scene:base",
+          "session_id": "s-1",
+          "ts": 10
+        },
+        {
+          "turn_id": "t-3",
+          "user_id": "u-alice",
+          "source": "llm",
+          "unit": "token",
+          "amount": 5,
+          "scene_ref": "scene:base",
+          "session_id": "s-1",
+          "ts": 10,
+          "duration_ms": 5
+        },
+        {
+          "turn_id": "t-3",
+          "user_id": "u-alice",
+          "source": "llm",
+          "unit": "token",
+          "amount": 1,
+          "scene_ref": "scene:base",
+          "session_id": "s-1",
+          "ts": 10,
+          "duration_ms": 7
+        }
+      ],
+      "digest": "sha256:turn3",
+      "expected": {
+        "code": "OK",
+        "appends": 1,
+        "events": [
+          {
+            "source": "llm",
+            "unit": "token",
+            "amount": 13,
+            "executor": "hub",
+            "duration_ms": 12
+          }
+        ]
+      },
+      "source": "《权威方案》§11.2（LLM 流式按 chunk 累加，turn 结束合并）"
+    },
+    {
+      "id": "bm-04-stream-mixed-units-not-merged",
+      "scenario": "同回合 token 与 call 不可相加 → 落两条（按 source/unit 定序）",
+      "op": "stream",
+      "chunks": [
+        {
+          "turn_id": "t-3",
+          "user_id": "u-alice",
+          "source": "llm",
+          "unit": "token",
+          "amount": 6,
+          "scene_ref": "scene:base",
+          "session_id": "s-1",
+          "ts": 10
+        },
+        {
+          "turn_id": "t-3",
+          "user_id": "u-alice",
+          "source": "llm",
+          "unit": "call",
+          "amount": 2,
+          "scene_ref": "scene:base",
+          "session_id": "s-1",
+          "ts": 10
+        }
+      ],
+      "digest": "sha256:turn4",
+      "expected": {
+        "code": "OK",
+        "appends": 2,
+        "events": [
+          {
+            "source": "llm",
+            "unit": "call",
+            "amount": 2,
+            "executor": "hub"
+          },
+          {
+            "source": "llm",
+            "unit": "token",
+            "amount": 6,
+            "executor": "hub"
+          }
+        ]
+      },
+      "source": "《权威方案》§11.2（LLM 流式按 chunk 累加，turn 结束合并）"
+    },
+    {
+      "id": "bm-05-empty-turn-no-event",
+      "scenario": "无 chunk 的回合收口不落空事件",
+      "op": "stream",
+      "digest": "sha256:empty",
+      "turn": "t-empty",
+      "expected": {
+        "code": "OK",
+        "appends": 0
+      },
+      "source": "《权威方案》§11.2（LLM 流式按 chunk 累加，turn 结束合并）"
+    },
+    {
+      "id": "bm-06-end-turn-idempotent",
+      "scenario": "同一回合二次收口幂等，不重复落账（digest 传空，只看是否重写）",
+      "op": "stream_twice",
+      "chunks": [
+        {
+          "turn_id": "t-3",
+          "user_id": "u-alice",
+          "source": "llm",
+          "unit": "token",
+          "amount": 2,
+          "scene_ref": "scene:base",
+          "session_id": "s-1",
+          "ts": 10
+        }
+      ],
+      "digest": "sha256:turn5",
+      "expected": {
+        "code": "OK",
+        "appends": 1,
+        "events": [
+          {
+            "source": "llm",
+            "unit": "token",
+            "amount": 2,
+            "executor": "hub"
+          }
+        ]
+      },
+      "source": "《权威方案》§11.2（LLM 流式按 chunk 累加，turn 结束合并）"
+    },
+    {
+      "id": "bm-07-record-missing-user-rejected",
+      "scenario": "缺 user_id → CONFIG_INVALID(METER_MISSING_FIELD)，不落盘",
+      "op": "record",
+      "record": {
+        "turn_id": "t-1",
+        "user_id": "",
+        "source": "tool",
+        "unit": "call",
+        "amount": 1,
+        "scene_ref": "scene:base",
+        "session_id": "s-1",
+        "ts": 1,
+        "digest": "sha256:d",
+        "executor": "hub"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "METER_MISSING_FIELD",
+        "appends": 0
+      },
+      "source": "《权威方案》§11.4 指标（计量归因完整率 100%）"
+    },
+    {
+      "id": "bm-08-node-report-missing-digest-rejected",
+      "scenario": "Node 回报缺 digest（事件摘要进审计链）→ 拒，不落盘",
+      "op": "node_report",
+      "node_report": {
+        "turn_id": "t-2",
+        "user_id": "u-alice",
+        "source": "tool",
+        "unit": "ms",
+        "amount": 30,
+        "scene_ref": "scene:base",
+        "session_id": "s-1",
+        "ts": 2,
+        "digest": "",
+        "executor": ""
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "METER_MISSING_FIELD",
+        "appends": 0
+      },
+      "source": "《权威方案》§11.2 / §5.8（`executor:node` 由 Node 回报、Hub 落盘）"
+    },
+    {
+      "id": "bm-09-chunk-missing-scene-rejected",
+      "scenario": "分片缺 scene_ref → CONFIG_INVALID(METER_CHUNK_MISSING_FIELD)",
+      "op": "chunk",
+      "chunks": [
+        {
+          "turn_id": "t-3",
+          "user_id": "u-alice",
+          "source": "llm",
+          "unit": "token",
+          "amount": 1,
+          "scene_ref": "",
+          "session_id": "s-1",
+          "ts": 10
+        }
+      ],
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "METER_CHUNK_MISSING_FIELD",
+        "appends": 0
+      },
+      "source": "《权威方案》§11.2（LLM 流式按 chunk 累加，turn 结束合并）"
+    },
+    {
+      "id": "bm-10-chunk-context-mismatch-rejected",
+      "scenario": "同回合同组跨用户分片 → CONFIG_INVALID(METER_CHUNK_CONTEXT_MISMATCH)",
+      "op": "chunk",
+      "chunks": [
+        {
+          "turn_id": "t-3",
+          "user_id": "u-alice",
+          "source": "llm",
+          "unit": "token",
+          "amount": 1,
+          "scene_ref": "scene:base",
+          "session_id": "s-1",
+          "ts": 10
+        },
+        {
+          "turn_id": "t-3",
+          "user_id": "u-bob",
+          "source": "llm",
+          "unit": "token",
+          "amount": 1,
+          "scene_ref": "scene:base",
+          "session_id": "s-1",
+          "ts": 10
+        }
+      ],
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "METER_CHUNK_CONTEXT_MISMATCH",
+        "appends": 0
+      },
+      "source": "《权威方案》§11.4 指标（计量归因完整率 100%）"
+    },
+    {
+      "id": "bm-11-stream-currency-unit-rejected",
+      "scenario": "分片单位是货币 usd → 收口校验拒（METER_BAD_UNIT），不落盘",
+      "op": "stream",
+      "chunks": [
+        {
+          "turn_id": "t-3",
+          "user_id": "u-alice",
+          "source": "llm",
+          "unit": "usd",
+          "amount": 9,
+          "scene_ref": "scene:base",
+          "session_id": "s-1",
+          "ts": 10
+        }
+      ],
+      "digest": "sha256:turn9",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "METER_BAD_UNIT",
+        "appends": 0
+      },
+      "source": "《权威方案》§11.2（计量由 Hub 单写、动作完成即落）"
+    },
+    {
+      "id": "bm-12-attribution-complete-100",
+      "scenario": "三条齐备事件写入后归因齐备率 100%（turn_id/user_id/source/unit）",
+      "op": "records",
+      "records": 3,
+      "expected": {
+        "code": "OK",
+        "appends": 3,
+        "events": [
+          {
+            "source": "tool",
+            "unit": "call",
+            "amount": 1,
+            "executor": "hub"
+          },
+          {
+            "source": "tool",
+            "unit": "call",
+            "amount": 1,
+            "executor": "hub"
+          },
+          {
+            "source": "tool",
+            "unit": "call",
+            "amount": 1,
+            "executor": "hub"
+          }
+        ],
+        "attribution_pct": 100
+      },
+      "source": "《权威方案》§11.4 指标（计量归因完整率 100%）"
+    },
+    {
+      "id": "bm-13-duration-passthrough-no-extra-event",
+      "scenario": "`duration_ms` 透传但不产生额外事件与额外写入",
+      "op": "record",
+      "record": {
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "source": "tool",
+        "unit": "call",
+        "amount": 1,
+        "scene_ref": "scene:base",
+        "session_id": "s-1",
+        "ts": 1,
+        "digest": "sha256:d",
+        "duration_ms": 12,
+        "executor": "hub"
+      },
+      "expected": {
+        "code": "OK",
+        "appends": 1,
+        "events": [
+          {
+            "source": "tool",
+            "unit": "call",
+            "amount": 1,
+            "executor": "hub",
+            "duration_ms": 12
+          }
+        ]
+      },
+      "source": "《权威方案》§11.2（`duration_ms` 仅遥测复用，不新增事实源）"
+    }
+  ]
+}

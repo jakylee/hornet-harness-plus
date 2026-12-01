@@ -1,0 +1,392 @@
+{
+  "batch": "runtime/basis",
+  "group": "runtime",
+  "generator": "tools/gen_catalog",
+  "note": "§6.2/§6.4/§16 逐条落成用例：依据只由闭包事实推出（bs-01…bs-06，含缺引用/缺摘要/策略域外/pin 键名域外）、收到依据必须能对回本机闭包（bs-07…bs-10）、帧不得多字段或带授权面（bs-11/bs-12）、依据引用与 IR 不符即 COMPOSITION_MISMATCH（bs-13）。摘要一律现算，生成物不含摘要字面量。",
+  "decisions": [
+    "render_basis_from_closure",
+    "render_basis_pinned_only",
+    "render_basis_signed"
+  ],
+  "events": [
+    "welcome.render_plan_basis"
+  ],
+  "cases": [
+    {
+      "id": "bs-01",
+      "op": "build",
+      "scenario": "普通闭包：渲染器由 pin 表推出、规则固定、摘要可复算",
+      "input": {
+        "ir_schema_ref": "ir.minimal@1.0",
+        "ir_schema_digest": "present",
+        "shadow_cost_policy": "off",
+        "pins": [
+          {
+            "key": "cfg.layer",
+            "provider": "base.min.cfg@v0.1.000"
+          },
+          {
+            "key": "render.speak_tts",
+            "provider": "plugin.minimal.tts@v0.1.000"
+          }
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "renderers": 1,
+        "digest_shape_ok": true,
+        "decision_rule": "node.capabilities"
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    },
+    {
+      "id": "bs-02",
+      "op": "build",
+      "scenario": "pin 表无 render.*：依据合法但渲染器为空（不可 hub_render）",
+      "input": {
+        "ir_schema_ref": "ir.minimal@1.0",
+        "ir_schema_digest": "present",
+        "shadow_cost_policy": "off",
+        "pins": [
+          {
+            "key": "cfg.layer",
+            "provider": "base.min.cfg@v0.1.000"
+          },
+          {
+            "key": "trace.emit",
+            "provider": "plugin.minimal.trace@v0.1.000"
+          }
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "digest_shape_ok": true
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    },
+    {
+      "id": "bs-03",
+      "op": "build",
+      "scenario": "闭包缺 ir_schema_ref：依据不属于这份闭包",
+      "input": {
+        "ir_schema_digest": "present",
+        "shadow_cost_policy": "off",
+        "pins": [
+          {
+            "key": "cfg.layer",
+            "provider": "base.min.cfg@v0.1.000"
+          },
+          {
+            "key": "render.speak_tts",
+            "provider": "plugin.minimal.tts@v0.1.000"
+          }
+        ]
+      },
+      "expected": {
+        "code": "COMPOSITION_MISMATCH",
+        "detail": "RENDER_BASIS_REF_MISSING"
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    },
+    {
+      "id": "bs-04",
+      "op": "build",
+      "scenario": "闭包缺 ir_schema_digest：引用与摘要必须成对（P11.2）",
+      "input": {
+        "ir_schema_ref": "ir.minimal@1.0",
+        "shadow_cost_policy": "off",
+        "pins": [
+          {
+            "key": "cfg.layer",
+            "provider": "base.min.cfg@v0.1.000"
+          },
+          {
+            "key": "render.speak_tts",
+            "provider": "plugin.minimal.tts@v0.1.000"
+          }
+        ]
+      },
+      "expected": {
+        "code": "COMPOSITION_MISMATCH",
+        "detail": "RENDER_BASIS_REF_MISSING"
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    },
+    {
+      "id": "bs-05",
+      "op": "build",
+      "scenario": "策略域外：shadow_cost_policy 只认 off|sampled|full",
+      "input": {
+        "ir_schema_ref": "ir.minimal@1.0",
+        "ir_schema_digest": "present",
+        "shadow_cost_policy": "sampled_plus",
+        "pins": [
+          {
+            "key": "cfg.layer",
+            "provider": "base.min.cfg@v0.1.000"
+          },
+          {
+            "key": "render.speak_tts",
+            "provider": "plugin.minimal.tts@v0.1.000"
+          }
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "RENDER_BASIS_POLICY_UNKNOWN"
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    },
+    {
+      "id": "bs-06",
+      "op": "build",
+      "scenario": "pin 键名 render.\u003c不可渲染 kind\u003e：不是 Hub 渲染器",
+      "input": {
+        "ir_schema_ref": "ir.minimal@1.0",
+        "ir_schema_digest": "present",
+        "shadow_cost_policy": "off",
+        "pins": [
+          {
+            "key": "cfg.layer",
+            "provider": "base.min.cfg@v0.1.000"
+          },
+          {
+            "key": "render.speak_tts",
+            "provider": "plugin.minimal.tts@v0.1.000"
+          },
+          {
+            "key": "render.actuate",
+            "provider": "plugin.x@v0.1.000"
+          }
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "RENDER_BASIS_RENDERER_UNKNOWN"
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    },
+    {
+      "id": "bs-07",
+      "op": "verify",
+      "scenario": "依据与本机闭包一致：放行",
+      "input": {
+        "ir_schema_ref": "ir.minimal@1.0",
+        "ir_schema_digest": "present",
+        "shadow_cost_policy": "off",
+        "pins": [
+          {
+            "key": "cfg.layer",
+            "provider": "base.min.cfg@v0.1.000"
+          },
+          {
+            "key": "render.speak_tts",
+            "provider": "plugin.minimal.tts@v0.1.000"
+          }
+        ],
+        "basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "hub_renderers": [
+            {
+              "id": "plugin.minimal.tts@v0.1.000",
+              "kind": "speak_tts"
+            }
+          ],
+          "shadow_cost_policy": "off"
+        }
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    },
+    {
+      "id": "bs-08",
+      "op": "verify",
+      "scenario": "依据里有未 pin 的渲染器：未 pin 不得出现在依据里",
+      "input": {
+        "ir_schema_ref": "ir.minimal@1.0",
+        "ir_schema_digest": "present",
+        "shadow_cost_policy": "off",
+        "pins": [
+          {
+            "key": "cfg.layer",
+            "provider": "base.min.cfg@v0.1.000"
+          },
+          {
+            "key": "render.speak_tts",
+            "provider": "plugin.minimal.tts@v0.1.000"
+          }
+        ],
+        "basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "hub_renderers": [
+            {
+              "id": "plugin.minimal.tts@v0.1.000",
+              "kind": "speak_tts"
+            },
+            {
+              "id": "plugin.rogue@v0.1.000",
+              "kind": "speak_tts"
+            }
+          ],
+          "shadow_cost_policy": "off"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "RENDER_BASIS_RENDERER_NOT_PINNED"
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    },
+    {
+      "id": "bs-09",
+      "op": "verify",
+      "scenario": "依据引用与本机闭包不一致：别人的依据",
+      "input": {
+        "ir_schema_ref": "ir.minimal@1.0",
+        "ir_schema_digest": "present",
+        "shadow_cost_policy": "off",
+        "pins": [
+          {
+            "key": "cfg.layer",
+            "provider": "base.min.cfg@v0.1.000"
+          },
+          {
+            "key": "render.speak_tts",
+            "provider": "plugin.minimal.tts@v0.1.000"
+          }
+        ],
+        "basis": {
+          "ir_schema_ref": "ir.minimal@2.0",
+          "decision_rule": "node.capabilities",
+          "shadow_cost_policy": "off"
+        }
+      },
+      "expected": {
+        "code": "COMPOSITION_MISMATCH",
+        "detail": "RENDER_BASIS_REF_MISMATCH"
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    },
+    {
+      "id": "bs-10",
+      "op": "verify",
+      "scenario": "依据 decision_rule 域外：决策规则恒为 node.capabilities",
+      "input": {
+        "ir_schema_ref": "ir.minimal@1.0",
+        "ir_schema_digest": "present",
+        "shadow_cost_policy": "off",
+        "pins": [
+          {
+            "key": "cfg.layer",
+            "provider": "base.min.cfg@v0.1.000"
+          },
+          {
+            "key": "render.speak_tts",
+            "provider": "plugin.minimal.tts@v0.1.000"
+          }
+        ],
+        "basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "hub.capabilities",
+          "shadow_cost_policy": "off"
+        }
+      },
+      "expected": {
+        "code": "COMPOSITION_MISMATCH",
+        "detail": "RENDER_BASIS_REF_MISMATCH"
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    },
+    {
+      "id": "bs-11",
+      "op": "frame",
+      "scenario": "依据帧里塞授权面字段：依据不得携带授权面",
+      "input": {
+        "basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "hub_renderers": [
+            {
+              "id": "plugin.minimal.tts@v0.1.000",
+              "kind": "speak_tts"
+            }
+          ],
+          "shadow_cost_policy": "off"
+        },
+        "extra_field": "granted_caps_by_user",
+        "extra_value": "u-1"
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "RENDER_BASIS_AUTHZ_FIELD"
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    },
+    {
+      "id": "bs-12",
+      "op": "frame",
+      "scenario": "依据帧里塞未知字段：多一个字段也不能通过",
+      "input": {
+        "basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "hub_renderers": [
+            {
+              "id": "plugin.minimal.tts@v0.1.000",
+              "kind": "speak_tts"
+            }
+          ],
+          "shadow_cost_policy": "off"
+        },
+        "extra_field": "note",
+        "extra_value": "hello"
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "RENDER_BASIS_UNKNOWN_FIELD"
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    },
+    {
+      "id": "bs-13",
+      "op": "plan",
+      "scenario": "依据引用与 IR schema_ref 不符：整份决策是别人的决策",
+      "input": {
+        "ir_schema_ref": "ir.minimal@1.0",
+        "ir_schema_digest": "present",
+        "shadow_cost_policy": "off",
+        "pins": [
+          {
+            "key": "cfg.layer",
+            "provider": "base.min.cfg@v0.1.000"
+          },
+          {
+            "key": "render.speak_tts",
+            "provider": "plugin.minimal.tts@v0.1.000"
+          }
+        ],
+        "basis": {
+          "ir_schema_ref": "ir.minimal@1.0",
+          "decision_rule": "node.capabilities",
+          "hub_renderers": [
+            {
+              "id": "plugin.minimal.tts@v0.1.000",
+              "kind": "speak_tts"
+            }
+          ],
+          "shadow_cost_policy": "off"
+        },
+        "schema_ref_alt": "ir.minimal@2.0"
+      },
+      "expected": {
+        "code": "COMPOSITION_MISMATCH",
+        "detail": "RENDER_PLAN_BASIS_REF_MISMATCH"
+      },
+      "source": "《权威方案》§6.2 welcome 字段与签名覆盖、§6.4 渲染依据校验、§16 render_plan_basis 四项"
+    }
+  ]
+}

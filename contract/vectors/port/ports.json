@@ -1,0 +1,1062 @@
+{
+  "batch": "port/ports",
+  "group": "port",
+  "generator": "tools/gen_catalog",
+  "note": "P6.2 三分端口与 host:node 能力对 pin。错误码全部复用已登记码（CONFIG_INVALID/CONFIG_FORBIDDEN/TOOL_NOT_AVAILABLE/CAPABILITY_UNAVAILABLE/OFFLOAD_REDLINE_VIOLATION），不新增协议码；DEGRADED 是 §15.3 场景状态而非错误码。service 用例如实报出 base-min 未提供的 7 个键，不伪造占位实现通过校验。",
+  "cases": [
+    {
+      "id": "pt-tool-01",
+      "scenario": "正例：声明自洽且有 tools/pre-execute 挂载点",
+      "op": "tool",
+      "input": {
+        "spec": {
+          "name": "fs.read",
+          "side_effect": "read_only",
+          "timeout_ms": 1000,
+          "host": "hub"
+        },
+        "mounts": [
+          "tools/pre-execute",
+          "prompt/assemble"
+        ]
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-tool-02",
+      "scenario": "无 timeout 不许注册（0 等同缺失，不设默认值）",
+      "op": "tool",
+      "input": {
+        "spec": {
+          "name": "fs.write",
+          "side_effect": "read_only",
+          "timeout_ms": 0,
+          "host": "hub"
+        },
+        "mounts": [
+          "tools/pre-execute",
+          "prompt/assemble"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "timeout_ms"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-tool-03",
+      "scenario": "负 timeout 同样拒绝",
+      "op": "tool",
+      "input": {
+        "spec": {
+          "name": "fs.write",
+          "side_effect": "read_only",
+          "timeout_ms": -1,
+          "host": "hub"
+        },
+        "mounts": [
+          "tools/pre-execute",
+          "prompt/assemble"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "timeout_ms"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-tool-04",
+      "scenario": "工具名全局唯一：重复即拒",
+      "op": "tool",
+      "input": {
+        "spec": {
+          "name": "fs.read",
+          "side_effect": "read_only",
+          "timeout_ms": 1000,
+          "host": "node"
+        },
+        "mounts": [
+          "tools/pre-execute",
+          "prompt/assemble"
+        ],
+        "registered": [
+          "fs.read"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "name"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-tool-05",
+      "scenario": "缺 tools/pre-execute 挂载点即不注册",
+      "op": "tool",
+      "input": {
+        "spec": {
+          "name": "db.query",
+          "side_effect": "read_only",
+          "timeout_ms": 500,
+          "host": "hub"
+        },
+        "mounts": [
+          "prompt/assemble"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "field": "mounts"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-tool-06",
+      "scenario": "side_effect 非法枚举值",
+      "op": "tool",
+      "input": {
+        "spec": {
+          "name": "net.fetch",
+          "side_effect": "sometimes",
+          "timeout_ms": 500,
+          "host": "hub"
+        },
+        "mounts": [
+          "tools/pre-execute",
+          "prompt/assemble"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "side_effect"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-tool-07",
+      "scenario": "host 非法枚举值",
+      "op": "tool",
+      "input": {
+        "spec": {
+          "name": "net.post",
+          "side_effect": "read_only",
+          "timeout_ms": 500,
+          "host": "edge"
+        },
+        "mounts": [
+          "tools/pre-execute",
+          "prompt/assemble"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "host"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-tool-08",
+      "scenario": "host:node 依赖治理项必越下沉红线",
+      "op": "tool",
+      "input": {
+        "spec": {
+          "name": "node.exec",
+          "side_effect": "state_change",
+          "timeout_ms": 500,
+          "host": "node",
+          "requires": [
+            "approval"
+          ]
+        },
+        "mounts": [
+          "tools/pre-execute",
+          "prompt/assemble"
+        ]
+      },
+      "expected": {
+        "code": "OFFLOAD_REDLINE_VIOLATION",
+        "field": "requires"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-tool-09",
+      "scenario": "工具名必须两段 \u003cns\u003e.\u003ccap\u003e",
+      "op": "tool",
+      "input": {
+        "spec": {
+          "name": "read",
+          "side_effect": "read_only",
+          "timeout_ms": 500,
+          "host": "hub"
+        },
+        "mounts": [
+          "tools/pre-execute",
+          "prompt/assemble"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "name"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-tool-10",
+      "scenario": "host:node 依赖非治理项不触红线",
+      "op": "tool",
+      "input": {
+        "spec": {
+          "name": "node.speak",
+          "side_effect": "read_only",
+          "timeout_ms": 800,
+          "host": "node",
+          "requires": [
+            "llm"
+          ]
+        },
+        "mounts": [
+          "tools/pre-execute",
+          "prompt/assemble"
+        ]
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-svc-01",
+      "scenario": "12 键全绑定时 missing 为空",
+      "op": "service",
+      "input": {
+        "bindings": [
+          {
+            "key": "llm",
+            "block_id": "hornet.ref.llm",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tools",
+            "block_id": "hornet.ref.tools",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "session",
+            "block_id": "hornet.ref.session",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "store",
+            "block_id": "hornet.ref.store",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "fs",
+            "block_id": "hornet.ref.fs",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "shell",
+            "block_id": "hornet.ref.shell",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "approval",
+            "block_id": "hornet.ref.approval",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "channel",
+            "block_id": "hornet.ref.channel",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "memory",
+            "block_id": "hornet.ref.memory",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "budget",
+            "block_id": "hornet.ref.budget",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "reflection",
+            "block_id": "hornet.ref.reflection",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "sandbox",
+            "block_id": "hornet.ref.sandbox",
+            "version": "v0.1.000"
+          }
+        ],
+        "query": "llm"
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-svc-02",
+      "scenario": "只绑 5 键时如实报出 7 个缺失键",
+      "op": "service",
+      "input": {
+        "bindings": [
+          {
+            "key": "llm",
+            "block_id": "hornet.base.llm-echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "channel",
+            "block_id": "hornet.base.channel-echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "approval",
+            "block_id": "hornet.base.approval-deny",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "memory",
+            "block_id": "hornet.base.memory-inproc",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "budget",
+            "block_id": "hornet.base.cost-mem",
+            "version": "v0.1.000"
+          }
+        ],
+        "query": "memory"
+      },
+      "expected": {
+        "code": "OK",
+        "missing": [
+          "tools",
+          "session",
+          "store",
+          "fs",
+          "shell",
+          "reflection",
+          "sandbox"
+        ]
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-svc-03",
+      "scenario": "未知服务键被拒",
+      "op": "service",
+      "input": {
+        "bindings": [
+          {
+            "key": "gpu",
+            "block_id": "x.y.z",
+            "version": "v0.1.000"
+          }
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "key"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-svc-04",
+      "scenario": "同键重复绑定被拒（pin 构建期唯一）",
+      "op": "service",
+      "input": {
+        "bindings": [
+          {
+            "key": "llm",
+            "block_id": "a.b.c",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "llm",
+            "block_id": "a.b.d",
+            "version": "v0.1.000"
+          }
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "key"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-svc-05",
+      "scenario": "pin 缺 version 被拒",
+      "op": "service",
+      "input": {
+        "bindings": [
+          {
+            "key": "llm",
+            "block_id": "a.b.c",
+            "version": ""
+          }
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "pin"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-svc-06",
+      "scenario": "seal 之后追加绑定一律拒",
+      "op": "service",
+      "input": {
+        "bindings": [
+          {
+            "key": "llm",
+            "block_id": "hornet.base.llm-echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "channel",
+            "block_id": "hornet.base.channel-echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "approval",
+            "block_id": "hornet.base.approval-deny",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "memory",
+            "block_id": "hornet.base.memory-inproc",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "budget",
+            "block_id": "hornet.base.cost-mem",
+            "version": "v0.1.000"
+          }
+        ],
+        "seal_after": true,
+        "extra": {
+          "key": "store",
+          "block_id": "a.b.c",
+          "version": "v0.1.000"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "field": "sealed"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-svc-07",
+      "scenario": "查询未绑定的键被拒（不允许运行期懒绑定）",
+      "op": "service",
+      "input": {
+        "bindings": [
+          {
+            "key": "llm",
+            "block_id": "hornet.base.llm-echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "channel",
+            "block_id": "hornet.base.channel-echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "approval",
+            "block_id": "hornet.base.approval-deny",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "memory",
+            "block_id": "hornet.base.memory-inproc",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "budget",
+            "block_id": "hornet.base.cost-mem",
+            "version": "v0.1.000"
+          }
+        ],
+        "query": "sandbox"
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "field": "query"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-svc-08",
+      "scenario": "查询未知键返回 CONFIG_INVALID",
+      "op": "service",
+      "input": {
+        "bindings": [
+          {
+            "key": "llm",
+            "block_id": "hornet.base.llm-echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "channel",
+            "block_id": "hornet.base.channel-echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "approval",
+            "block_id": "hornet.base.approval-deny",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "memory",
+            "block_id": "hornet.base.memory-inproc",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "budget",
+            "block_id": "hornet.base.cost-mem",
+            "version": "v0.1.000"
+          }
+        ],
+        "query": "npu"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "query"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-evt-01",
+      "scenario": "白名单内 surface 参与决策",
+      "op": "event",
+      "input": {
+        "subs": [
+          {
+            "mount": "prompt/assemble",
+            "surface": "agent/message",
+            "returns": "rewritten"
+          }
+        ],
+        "mount": "prompt/assemble",
+        "mode": "waterfall",
+        "initial": "origin"
+      },
+      "expected": {
+        "code": "OK",
+        "value": "rewritten"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-evt-02",
+      "scenario": "白名单外 surface 为 log-only，返回值不参与决策",
+      "op": "event",
+      "input": {
+        "subs": [
+          {
+            "mount": "prompt/assemble",
+            "surface": "debug/trace",
+            "returns": "tampered"
+          }
+        ],
+        "mount": "prompt/assemble",
+        "mode": "waterfall",
+        "initial": "origin"
+      },
+      "expected": {
+        "code": "OK",
+        "log_only": [
+          "debug/trace"
+        ],
+        "value": "origin"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-evt-03",
+      "scenario": "waterfall 命中 bail 即终止并采用该值",
+      "op": "event",
+      "input": {
+        "subs": [
+          {
+            "mount": "agent/pre-step",
+            "surface": "agent/message",
+            "returns": "bail:short"
+          },
+          {
+            "mount": "agent/pre-step",
+            "surface": "agent/message",
+            "returns": "later"
+          }
+        ],
+        "mount": "agent/pre-step",
+        "mode": "waterfall",
+        "initial": "origin"
+      },
+      "expected": {
+        "code": "OK",
+        "value": "short"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-evt-04",
+      "scenario": "serial 首个 error 立即返回",
+      "op": "event",
+      "input": {
+        "subs": [
+          {
+            "mount": "tools/pre-execute",
+            "surface": "tool/result",
+            "errors": true
+          }
+        ],
+        "mount": "tools/pre-execute",
+        "mode": "serial"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "handler_error"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-evt-05",
+      "scenario": "emit 丢弃返回值与错误（只通知）",
+      "op": "event",
+      "input": {
+        "subs": [
+          {
+            "mount": "agent/turn-stopping",
+            "surface": "agent/message",
+            "errors": true
+          }
+        ],
+        "mount": "agent/turn-stopping",
+        "mode": "emit"
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-evt-06",
+      "scenario": "未登记挂载点被拒（拼写不静默失效）",
+      "op": "event",
+      "input": {
+        "subs": [
+          {
+            "mount": "agent/nope",
+            "surface": "agent/message"
+          }
+        ],
+        "mount": "agent/nope",
+        "mode": "serial"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "mount"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-evt-07",
+      "scenario": "actuate/pre-execute 是已登记挂载点",
+      "op": "event",
+      "input": {
+        "subs": [
+          {
+            "mount": "actuate/pre-execute",
+            "surface": "tool/result"
+          }
+        ],
+        "mount": "actuate/pre-execute",
+        "mode": "serial"
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-evt-08",
+      "scenario": "parallel 任一 error 即收敛为失败",
+      "op": "event",
+      "input": {
+        "subs": [
+          {
+            "mount": "agent/reflection",
+            "surface": "agent/message",
+            "errors": true
+          }
+        ],
+        "mount": "agent/reflection",
+        "mode": "parallel"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "handler_error"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-pair-01",
+      "scenario": "正例：跨侧 + 维度齐备 → pin 成功且锚点归 node_pub",
+      "op": "hostpair",
+      "input": {
+        "cap": {
+          "plugin_id": "node.tts",
+          "host": "node",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "rend": {
+          "plugin_id": "hub.render.txt",
+          "host": "hub",
+          "ir_schema": "ir/text@v1",
+          "slots": [
+            "speak"
+          ]
+        },
+        "pair": {
+          "cap_key": "node.tts",
+          "render_key": "hub.render.txt",
+          "slot": "speak"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "anchor": "node_pub"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-pair-02",
+      "scenario": "同侧不构成能力对",
+      "op": "hostpair",
+      "input": {
+        "cap": {
+          "plugin_id": "node.tts",
+          "host": "hub",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "rend": {
+          "plugin_id": "hub.render.txt",
+          "host": "hub",
+          "ir_schema": "ir/text@v1",
+          "slots": [
+            "speak"
+          ]
+        },
+        "pair": {
+          "cap_key": "node.tts",
+          "render_key": "hub.render.txt",
+          "slot": "speak"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "host"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-pair-03",
+      "scenario": "重复 pin 同一 slot 被拒（运行期不得择优）",
+      "op": "hostpair",
+      "input": {
+        "cap": {
+          "plugin_id": "node.tts",
+          "host": "node",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "rend": {
+          "plugin_id": "hub.render.txt",
+          "host": "hub",
+          "ir_schema": "ir/text@v1",
+          "slots": [
+            "speak"
+          ]
+        },
+        "pair": {
+          "cap_key": "node.tts",
+          "render_key": "hub.render.txt",
+          "slot": "speak"
+        },
+        "already_pinned": [
+          "speak"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "slot"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-pair-04",
+      "scenario": "slot 不在渲染侧声明内被拒",
+      "op": "hostpair",
+      "input": {
+        "cap": {
+          "plugin_id": "node.tts",
+          "host": "node",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "rend": {
+          "plugin_id": "hub.render.txt",
+          "host": "hub",
+          "ir_schema": "ir/text@v1",
+          "slots": [
+            "speak"
+          ]
+        },
+        "pair": {
+          "cap_key": "node.tts",
+          "render_key": "hub.render.txt",
+          "slot": "display"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "slot"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-pair-05",
+      "scenario": "actuate 缺 actuate/pre-execute → DEGRADED（非拒启）",
+      "op": "hostpair",
+      "input": {
+        "cap": {
+          "plugin_id": "node.act",
+          "host": "node",
+          "kind": "actuate",
+          "input_types": [
+            "action/json"
+          ],
+          "side_effect": "state_change"
+        },
+        "rend": {
+          "plugin_id": "hub.render.act",
+          "host": "hub",
+          "ir_schema": "ir/action@v1",
+          "slots": [
+            "act"
+          ]
+        },
+        "pair": {
+          "cap_key": "node.act",
+          "render_key": "hub.render.act",
+          "slot": "act"
+        }
+      },
+      "expected": {
+        "code": "DEGRADED",
+        "field": "mounts",
+        "degraded": true
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-pair-06",
+      "scenario": "actuate 声明审批挂载点后通过",
+      "op": "hostpair",
+      "input": {
+        "cap": {
+          "plugin_id": "node.act",
+          "host": "node",
+          "kind": "actuate",
+          "input_types": [
+            "action/json"
+          ],
+          "side_effect": "state_change",
+          "mounts": [
+            "actuate/pre-execute"
+          ]
+        },
+        "rend": {
+          "plugin_id": "hub.render.act",
+          "host": "hub",
+          "ir_schema": "ir/action@v1",
+          "slots": [
+            "act"
+          ]
+        },
+        "pair": {
+          "cap_key": "node.act",
+          "render_key": "hub.render.act",
+          "slot": "act"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "anchor": "node_pub"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-pair-07",
+      "scenario": "actuate 缺 side_effect 被拒（比 DEGRADED 更早失败）",
+      "op": "hostpair",
+      "input": {
+        "cap": {
+          "plugin_id": "node.act",
+          "host": "node",
+          "kind": "actuate",
+          "input_types": [
+            "action/json"
+          ],
+          "mounts": [
+            "actuate/pre-execute"
+          ]
+        },
+        "rend": {
+          "plugin_id": "hub.render.act",
+          "host": "hub",
+          "ir_schema": "ir/action@v1",
+          "slots": [
+            "act"
+          ]
+        },
+        "pair": {
+          "cap_key": "node.act",
+          "render_key": "hub.render.act",
+          "slot": "act"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "side_effect"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-pair-08",
+      "scenario": "node 能力漂移时不改 pin，返回可重试的 CAPABILITY_UNAVAILABLE",
+      "op": "hostpair",
+      "input": {
+        "cap": {
+          "plugin_id": "node.tts",
+          "host": "node",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "rend": {
+          "plugin_id": "hub.render.txt",
+          "host": "hub",
+          "ir_schema": "ir/text@v1",
+          "slots": [
+            "speak"
+          ]
+        },
+        "pair": {
+          "cap_key": "node.tts",
+          "render_key": "hub.render.txt",
+          "slot": "speak"
+        },
+        "available": [
+          "node.asr"
+        ]
+      },
+      "expected": {
+        "code": "CAPABILITY_UNAVAILABLE",
+        "field": "capability_id",
+        "retryable": true
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-pair-09",
+      "scenario": "cap_key 与能力侧 plugin_id 不一致被拒",
+      "op": "hostpair",
+      "input": {
+        "cap": {
+          "plugin_id": "node.tts",
+          "host": "node",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "rend": {
+          "plugin_id": "hub.render.txt",
+          "host": "hub",
+          "ir_schema": "ir/text@v1",
+          "slots": [
+            "speak"
+          ]
+        },
+        "pair": {
+          "cap_key": "node.asr",
+          "render_key": "hub.render.txt",
+          "slot": "speak"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "cap_key"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    },
+    {
+      "id": "pt-pair-10",
+      "scenario": "能力侧 input_types 为空被拒（维度必须显式）",
+      "op": "hostpair",
+      "input": {
+        "cap": {
+          "plugin_id": "node.tts",
+          "host": "node",
+          "kind": "speak_tts",
+          "input_types": null
+        },
+        "rend": {
+          "plugin_id": "hub.render.txt",
+          "host": "hub",
+          "ir_schema": "ir/text@v1",
+          "slots": [
+            "speak"
+          ]
+        },
+        "pair": {
+          "cap_key": "node.tts",
+          "render_key": "hub.render.txt",
+          "slot": "speak"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "input_types"
+      },
+      "source": "《权威方案》§15.2（Tool/Service/Event 三分端口与基座守护）、§15.4（host:node 能力积木与 hub 渲染插件配对、actuate 必声明审批挂载点）、§5.6（actuate 审批归属）、§5.7（下沉红线）、§14.3（TOOL_NOT_AVAILABLE / CAPABILITY_UNAVAILABLE / OFFLOAD_REDLINE_VIOLATION 均为既有码）"
+    }
+  ]
+}

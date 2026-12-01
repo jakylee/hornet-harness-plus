@@ -1,0 +1,288 @@
+{
+  "batch": "handshake",
+  "group": "signature-transcript",
+  "generator": "tools/gen_catalog",
+  "note": "固定 seed 的 Ed25519 材料仅用于向量复现，不代表生产密钥策略；四步消息与签名值均为生成式记录，两侧须逐字节复算 sign_steps 与 cases；由 tools/gen_catalog 统一生成（D-032）",
+  "sig_encoding": "签名在 messages 与 JCS 输入中一律为 base64 标准编码（RFC 4648 §4，含填充），与 json.Marshal([]byte) 一致",
+  "labels": {
+    "auth": "hbs-auth",
+    "challenge": "hbs-challenge",
+    "welcome": "hbs-welcome"
+  },
+  "seeds": {
+    "hub": "1111111111111111111111111111111111111111111111111111111111111111",
+    "node": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "hub_pub": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+  "node_pub": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+  "transcript_sha256_hex": "210e5fe5e7856672ace8547e2a0e8e98b7cdea33e64d26ce81d9d1d26774682f",
+  "messages": {
+    "auth": {
+      "pairing_code": "12345678",
+      "sig": "JPr7Z0VgM+WJIPcKQHyZTe+h+cc+aiDI93BmJplc5sA3xnTe4MKNwHXmNiwZ7Ux6X0rIn1AaVYCkv4sJivukAA==",
+      "user_hint": "u-hint"
+    },
+    "challenge": {
+      "chosen": {
+        "aead": "aes256gcm"
+      },
+      "composition_root": "root-1",
+      "eph_pub_s": "eph-server-1",
+      "epoch": 1,
+      "hub_pub": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+      "hub_sig": "BxDEUFl5ofvZzdSwxwLTDOqt60y/Vb8va01T13oImaANfd9B8eYfdNzdxutN0hWsyRj78hl96IqhySTmnKVOBw==",
+      "need": "pair",
+      "nonce_s": "nonce-server-1",
+      "session_id": "session-1"
+    },
+    "hello": {
+      "app_version": "0.1.0",
+      "capability_digest": "sha256:763107c91222edc0cfe337272c81a55536a3d5677582956ae3ad84ca41c3d614",
+      "caps": [
+        "echo"
+      ],
+      "composition_root": "root-1",
+      "eph_pub_c": "eph-client-1",
+      "node_pub": "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+      "nonce_c": "nonce-client-1",
+      "proposal": {
+        "aead": [
+          "aes256gcm"
+        ]
+      },
+      "proto": "hbs/9",
+      "security_profile": "standard"
+    },
+    "welcome": {
+      "composition_root": "root-1",
+      "granted_caps_by_user": {
+        "u1": [
+          "echo"
+        ]
+      },
+      "security": {
+        "profile": "standard"
+      },
+      "sig": "X/7IX2TJrKBu3m9NGgKUICRCnsEVRU7otl9Bow7z4o+s4PVEUsbEYcpw08FyVbZ/gM2tcNZ9HJXSn29i1oDbCg=="
+    }
+  },
+  "sign_steps": [
+    {
+      "name": "challenge",
+      "signer": "hub",
+      "label": "hbs-challenge",
+      "parts": [
+        "hello",
+        "challenge_unsigned"
+      ],
+      "msg_sha256_hex": "470d877a6c0548aa29c6205a5e0457695a47c31026afdd8e961b7bd927bef797",
+      "sig_b64": "BxDEUFl5ofvZzdSwxwLTDOqt60y/Vb8va01T13oImaANfd9B8eYfdNzdxutN0hWsyRj78hl96IqhySTmnKVOBw=="
+    },
+    {
+      "name": "auth",
+      "signer": "node",
+      "label": "hbs-auth",
+      "parts": [
+        "hello",
+        "challenge_full",
+        "auth_unsigned"
+      ],
+      "msg_sha256_hex": "47b455075ba4365dcd187106a8f4570350124d8ce5fe8bb46fa2c3aec25f2800",
+      "sig_b64": "JPr7Z0VgM+WJIPcKQHyZTe+h+cc+aiDI93BmJplc5sA3xnTe4MKNwHXmNiwZ7Ux6X0rIn1AaVYCkv4sJivukAA=="
+    },
+    {
+      "name": "welcome",
+      "signer": "hub",
+      "label": "hbs-welcome",
+      "parts": [
+        "hello",
+        "challenge_full",
+        "auth_full",
+        "welcome_unsigned"
+      ],
+      "msg_sha256_hex": "5ed98db61e1063cb7571a9b279b4ec263a81b77fb355ca76036df866690e203d",
+      "sig_b64": "X/7IX2TJrKBu3m9NGgKUICRCnsEVRU7otl9Bow7z4o+s4PVEUsbEYcpw08FyVbZ/gM2tcNZ9HJXSn29i1oDbCg=="
+    }
+  ],
+  "cases": [
+    {
+      "id": "challenge-sig-ok",
+      "scenario": "hub_sig 覆盖 hello 与 challenge_unsigned",
+      "op": "verify_challenge",
+      "pub": "hub",
+      "expected": {
+        "code": "OK"
+      },
+      "observed": {
+        "code": "OK"
+      },
+      "pass": true
+    },
+    {
+      "id": "challenge-sig-tampered",
+      "scenario": "篡改 challenge 覆盖字段",
+      "op": "verify_challenge",
+      "pub": "hub",
+      "patch": {
+        "challenge": {
+          "nonce_s": "nonce-server-2"
+        }
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "pass": true
+    },
+    {
+      "id": "hello-security-profile-tampered",
+      "scenario": "篡改 hello.security_profile（floor 协商的唯一输入）",
+      "op": "verify_challenge",
+      "pub": "hub",
+      "patch": {
+        "hello": {
+          "security_profile": "minimal"
+        }
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "pass": true
+    },
+    {
+      "id": "auth-sig-ok",
+      "scenario": "auth.sig 由 node_priv 覆盖 hello/challenge_full/auth_unsigned",
+      "op": "verify_auth",
+      "pub": "node",
+      "expected": {
+        "code": "OK"
+      },
+      "observed": {
+        "code": "OK"
+      },
+      "pass": true
+    },
+    {
+      "id": "auth-sig-wrong-pub",
+      "scenario": "以非 node_pub 验证 auth.sig",
+      "op": "verify_auth",
+      "pub": "hub",
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "pass": true
+    },
+    {
+      "id": "welcome-sig-ok",
+      "scenario": "welcome.sig 覆盖四段（除 sig）",
+      "op": "verify_welcome",
+      "pub": "hub",
+      "expected": {
+        "code": "OK"
+      },
+      "observed": {
+        "code": "OK"
+      },
+      "pass": true
+    },
+    {
+      "id": "welcome-sig-tampered",
+      "scenario": "篡改 granted_caps_by_user",
+      "op": "verify_welcome",
+      "pub": "hub",
+      "patch": {
+        "welcome": {
+          "granted_caps_by_user": {
+            "u1": []
+          }
+        }
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE"
+      },
+      "pass": true
+    },
+    {
+      "id": "chosen-downgrade",
+      "scenario": "Hub 选择超出 Node 提议集合",
+      "op": "validate_chosen",
+      "patch": {
+        "challenge": {
+          "chosen": {
+            "aead": "chacha20"
+          }
+        }
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "DOWNGRADE"
+      },
+      "observed": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "DOWNGRADE"
+      },
+      "pass": true
+    },
+    {
+      "id": "composition-root-mismatch",
+      "scenario": "两端 composition_root 不一致",
+      "op": "root_equal",
+      "args": [
+        {
+          "name": "a",
+          "value": "root-1"
+        },
+        {
+          "name": "b",
+          "value": "root-2"
+        }
+      ],
+      "expected": {
+        "code": "COMPOSITION_MISMATCH"
+      },
+      "observed": {
+        "code": "COMPOSITION_MISMATCH"
+      },
+      "pass": true
+    },
+    {
+      "id": "missing-hub-sig",
+      "scenario": "challenge 缺 hub_sig",
+      "op": "verify_challenge",
+      "pub": "hub",
+      "patch": {
+        "challenge": {
+          "hub_sig": null
+        }
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "MISSING_SIG"
+      },
+      "observed": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "MISSING_SIG"
+      },
+      "pass": true
+    }
+  ]
+}

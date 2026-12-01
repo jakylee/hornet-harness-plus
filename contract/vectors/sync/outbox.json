@@ -1,0 +1,479 @@
+{
+  "batch": "sync/outbox",
+  "group": "sync",
+  "generator": "tools/gen_catalog",
+  "note": "outbox 向量（P5.3）：容量满时拒**新** intent 并把错误交回调用方，绝不淘汰已在队列里的旧条目；落盘失败的候选态不生效（先持久化再换内存态）。写 intent 离线即拒，只读可离线；重放按 intent_id 命中 24h 去重即复用原 seq、不新增事件，窗口按\"边界即过期\"计（now-at \u003e= window）。队列与去重不做业务判断（审批、配额在 Hub 写入路径）。",
+  "cases": [
+    {
+      "id": "ob-01",
+      "scenario": "容量 200 入队 3 条：FIFO 保序，逐条落盘",
+      "op": "enqueue",
+      "input": {
+        "entries": [
+          {
+            "intent_id": "i-1",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-2",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-3",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "len": 3,
+        "pending": [
+          "i-1",
+          "i-2",
+          "i-3"
+        ],
+        "writes": 3
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    },
+    {
+      "id": "ob-02",
+      "scenario": "容量 3 入队第 4 条：拒新 intent（SESSION_OUTBOX_FULL），前三条原样保留",
+      "op": "enqueue",
+      "input": {
+        "capacity": 3,
+        "entries": [
+          {
+            "intent_id": "i-1",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-2",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-3",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-4",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SESSION_OUTBOX_FULL",
+        "len": 3,
+        "pending": [
+          "i-1",
+          "i-2",
+          "i-3"
+        ],
+        "writes": 3
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    },
+    {
+      "id": "ob-03",
+      "scenario": "满箱时第 4 条被拒后再 ack 一条：队列剩 2 条，被拒的那条不会自动补入",
+      "op": "enqueue",
+      "input": {
+        "capacity": 3,
+        "entries": [
+          {
+            "intent_id": "i-1",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-2",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-3",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-4",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "acks": [
+          "i-2"
+        ]
+      },
+      "expected": {
+        "code": "SESSION_OUTBOX_FULL",
+        "len": 2,
+        "pending": [
+          "i-1",
+          "i-3"
+        ],
+        "writes": 4
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    },
+    {
+      "id": "ob-04",
+      "scenario": "重复 intent_id 入队：幂等，不增条、不改位置与时间",
+      "op": "enqueue",
+      "input": {
+        "entries": [
+          {
+            "intent_id": "i-1",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-2",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-1",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "len": 2,
+        "pending": [
+          "i-1",
+          "i-2"
+        ],
+        "writes": 2
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    },
+    {
+      "id": "ob-05",
+      "scenario": "离线写 intent：SESSION_OFFLINE_WRITE（写必须在线）",
+      "op": "admit",
+      "input": {
+        "write": true
+      },
+      "expected": {
+        "code": "SESSION_OFFLINE_WRITE",
+        "len": 0
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    },
+    {
+      "id": "ob-06",
+      "scenario": "离线只读：放行（只读缓存可离线展示）",
+      "op": "admit",
+      "input": {},
+      "expected": {
+        "code": "OK",
+        "len": 0
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    },
+    {
+      "id": "ob-07",
+      "scenario": "第 2 条落盘失败：SESSION_OUTBOX_UNPERSISTED，内存态不前进（只留第 1 条）",
+      "op": "enqueue",
+      "input": {
+        "entries": [
+          {
+            "intent_id": "i-1",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-2",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-3",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "store_fail_at": 2
+      },
+      "expected": {
+        "code": "SESSION_OUTBOX_UNPERSISTED",
+        "len": 1,
+        "pending": [
+          "i-1"
+        ],
+        "writes": 1
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    },
+    {
+      "id": "ob-08",
+      "scenario": "重放 3 条（Hub 链头 2、无去重记忆）：依次占 3/4/5",
+      "op": "replay",
+      "input": {
+        "entries": [
+          {
+            "intent_id": "i-1",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-2",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-3",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "now": 1000,
+        "head_seq": 2
+      },
+      "expected": {
+        "code": "OK",
+        "len": 3,
+        "pending": [
+          "i-1",
+          "i-2",
+          "i-3"
+        ],
+        "items": [
+          {
+            "intent_id": "i-1",
+            "seq": 3,
+            "replayed": false
+          },
+          {
+            "intent_id": "i-2",
+            "seq": 4,
+            "replayed": false
+          },
+          {
+            "intent_id": "i-3",
+            "seq": 5,
+            "replayed": false
+          }
+        ],
+        "head_seq": 5,
+        "writes": 3
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    },
+    {
+      "id": "ob-09",
+      "scenario": "重放命中去重（i-2 已落 seq=2，ack 丢了）：复用原 seq，不新增事件",
+      "op": "replay",
+      "input": {
+        "entries": [
+          {
+            "intent_id": "i-1",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-2",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-3",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "dedupe": [
+          {
+            "intent_id": "i-2",
+            "seq": 2,
+            "at": 1000
+          }
+        ],
+        "now": 1300,
+        "head_seq": 2
+      },
+      "expected": {
+        "code": "OK",
+        "len": 3,
+        "pending": [
+          "i-1",
+          "i-2",
+          "i-3"
+        ],
+        "items": [
+          {
+            "intent_id": "i-1",
+            "seq": 3,
+            "replayed": false
+          },
+          {
+            "intent_id": "i-2",
+            "seq": 2,
+            "replayed": true
+          },
+          {
+            "intent_id": "i-3",
+            "seq": 4,
+            "replayed": false
+          }
+        ],
+        "head_seq": 4,
+        "dedupe_hits": 1,
+        "writes": 3
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    },
+    {
+      "id": "ob-10",
+      "scenario": "去重窗边界（now-at=86400）：已滑出，按新事件提交",
+      "op": "replay",
+      "input": {
+        "entries": [
+          {
+            "intent_id": "i-1",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "dedupe": [
+          {
+            "intent_id": "i-1",
+            "seq": 2,
+            "at": 1000
+          }
+        ],
+        "now": 87400,
+        "head_seq": 3
+      },
+      "expected": {
+        "code": "OK",
+        "len": 1,
+        "pending": [
+          "i-1"
+        ],
+        "items": [
+          {
+            "intent_id": "i-1",
+            "seq": 4,
+            "replayed": false
+          }
+        ],
+        "head_seq": 4,
+        "writes": 1
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    },
+    {
+      "id": "ob-11",
+      "scenario": "去重窗边界前 1 秒（now-at=86399）：仍命中，复用原 seq",
+      "op": "replay",
+      "input": {
+        "entries": [
+          {
+            "intent_id": "i-1",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "dedupe": [
+          {
+            "intent_id": "i-1",
+            "seq": 2,
+            "at": 1000
+          }
+        ],
+        "now": 87399,
+        "head_seq": 3
+      },
+      "expected": {
+        "code": "OK",
+        "len": 1,
+        "pending": [
+          "i-1"
+        ],
+        "items": [
+          {
+            "intent_id": "i-1",
+            "seq": 2,
+            "replayed": true
+          }
+        ],
+        "head_seq": 3,
+        "dedupe_hits": 1,
+        "writes": 1
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    },
+    {
+      "id": "ob-12",
+      "scenario": "容量声明 201：CONFIG_INVALID（200 是硬上限）",
+      "op": "enqueue",
+      "input": {
+        "capacity": 201,
+        "entries": [
+          {
+            "intent_id": "i-1",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-2",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-3",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "len": 0
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    },
+    {
+      "id": "ob-13",
+      "scenario": "去重窗声明 86401：CONFIG_INVALID（只能收紧）",
+      "op": "replay",
+      "input": {
+        "entries": [
+          {
+            "intent_id": "i-1",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-2",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          },
+          {
+            "intent_id": "i-3",
+            "user_id": "user-1",
+            "type": "intent/echo"
+          }
+        ],
+        "window": 86401,
+        "now": 1
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "len": 0
+      },
+      "source": "《权威方案》§13.2 outbox ≤200 条/会话、超限拒新 intent 不静默丢、重连按 intent_id 幂等重放（Hub 24h 去重）"
+    }
+  ]
+}

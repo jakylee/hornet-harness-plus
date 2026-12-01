@@ -1,0 +1,703 @@
+{
+  "batch": "authz",
+  "group": "chain",
+  "generator": "tools/gen_catalog",
+  "note": "P7.3 用户自证验签链与撤销即时：两层验签顺序（设备→用户）、令牌 scope 只收窄、撤销下一帧生效（缓存代数失效，不靠 TTL）、`idp_pub` 闭包 pin 与运行期换锚拒绝、审计归因按 §10.5 表。`expected` 是声明，`--check` 逐条比对实现与声明；不设 conformance 面。",
+  "labels": {
+    "clock": "2026-11-24T00:00:00Z",
+    "intent": "hbs-intent",
+    "revoked": "key→user_id、token→(user_id,nonce)；缓存按代数失效，不跨撤销点（C19）",
+    "token": "hbs-token"
+  },
+  "seeds": {
+    "idp": "8484848484848484848484848484848484848484848484848484848484848484",
+    "node": "7373737373737373737373737373737373737373737373737373737373737373",
+    "user_alice": "5151515151515151515151515151515151515151515151515151515151515151",
+    "user_bob": "6262626262626262626262626262626262626262626262626262626262626262"
+  },
+  "keys": {
+    "idp": "3e6ea7acba59568c5f36acb41816fb16ab2b27ab13abd38b0924ca2691ad6599",
+    "node": "fec1428673f6afe89264b3807344ae8b269d125a503855202687db5a7128579f",
+    "u-alice": "c050c5637a44fa8629fff3cccce2300cb362a63d99d95fc54145266f4332445a",
+    "u-bob": "2df04125f0015afb47ce853aef8772094ff9498c14cb1b9e12973c2927da0fa6"
+  },
+  "sources": [
+    "《权威方案》§10.1 身份与配对（用户自证、签发与撤销契约、`idp_pub` 闭包 pin）",
+    "《权威方案》§10.2 授权面向量表（令牌越 scope、撤销即时、`user_id` 篡改、设备代签拒绝）",
+    "《权威方案》§10.5 审计事件表（`authz/cross_user` / `auth/not_self_asserted` / `auth/failed`）"
+  ],
+  "cases": [
+    {
+      "id": "ac-01-token-scope-ok",
+      "scenario": "令牌 scope 含所需 cap → 通过（via=user_token）",
+      "op": "token",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_token": {
+          "exp": 1795482000,
+          "nonce": "n-1",
+          "scope": [
+            "echo"
+          ],
+          "sig": "y9QfBfK1PubFpt40BD3UyxP5UUVdEwX3TbhRM9xIIncOhBZw8f9UciAXfB2oDxuP35C3OCo7dyO6j1vtMQSuAg==",
+          "user_id": "u-alice"
+        }
+      },
+      "required_cap": "echo",
+      "expected": {
+        "code": "OK",
+        "via": "user_token"
+      },
+      "source": "《权威方案》§10.2 授权面向量表「令牌越 scope」"
+    },
+    {
+      "id": "ac-02-token-scope-miss",
+      "scenario": "令牌 scope 不含所需 cap → CAP_DENIED(TOKEN_SCOPE)",
+      "op": "token",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_token": {
+          "exp": 1795482000,
+          "nonce": "n-2",
+          "scope": [
+            "read"
+          ],
+          "sig": "TdzEC2AJtxjW9KwhP12gfpSSTh1VZ+Liqnzs2jJi9y/ry0OUY+xfjIUwikt7S9u7a7ydbPveEwFrJn1YclXQCA==",
+          "user_id": "u-alice"
+        }
+      },
+      "required_cap": "echo",
+      "expected": {
+        "code": "CAP_DENIED",
+        "detail": "TOKEN_SCOPE",
+        "actor": "u-alice",
+        "event": "auth/failed"
+      },
+      "source": "《权威方案》§10.2 授权面向量表「令牌越 scope」"
+    },
+    {
+      "id": "ac-03-token-scope-empty",
+      "scenario": "空 scope 等于零能力，不是全放行 → CAP_DENIED(TOKEN_SCOPE)",
+      "op": "token",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_token": {
+          "exp": 1795482000,
+          "nonce": "n-3",
+          "scope": null,
+          "sig": "/qyVJ6T/2OuiaaJdQIKNNzVju6lefe5HJrsCTlxbtVdtxmN0Hpxx8Jf4yTKQsPkmrBVdyBGC1AH9Gxn0b2rYBg==",
+          "user_id": "u-alice"
+        }
+      },
+      "required_cap": "echo",
+      "expected": {
+        "code": "CAP_DENIED",
+        "detail": "TOKEN_SCOPE",
+        "actor": "u-alice",
+        "event": "auth/failed"
+      },
+      "source": "《权威方案》§10.2 授权面向量表「令牌越 scope」"
+    },
+    {
+      "id": "ac-04-token-expired",
+      "scenario": "令牌过期在身份层先拒 → AUTH_FAILED(TOKEN_EXPIRED)（不落授权层）",
+      "op": "token",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_token": {
+          "exp": 1795478340,
+          "nonce": "n-4",
+          "scope": [
+            "echo"
+          ],
+          "sig": "dKY+hwufRSxnZgR049pz9Y5ztNsITFM4C/wlSMwNUM00R41A00lh4TRVRTyus/fglXNkND2qP0rVpsejdNI0AQ==",
+          "user_id": "u-alice"
+        }
+      },
+      "required_cap": "echo",
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "TOKEN_EXPIRED",
+        "actor": "u-alice",
+        "event": "auth/failed"
+      },
+      "source": "《权威方案》§10.1（`user_sig` 与 `user_token` 两条自证路径）"
+    },
+    {
+      "id": "ac-05-token-subject-mismatch",
+      "scenario": "令牌主体 u-bob、intent 声明 u-alice → AUTHZ_CROSS_USER（actor=u-bob）",
+      "op": "token",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_token": {
+          "exp": 1795482000,
+          "nonce": "n-5",
+          "scope": [
+            "echo"
+          ],
+          "sig": "O1OMptDYyCHxilDgIfQLtQvzH9GA+oCnNDQd8RIijbHtqCX+Zsi1hG85jgP6qIlvMdGqJ0pkyH8LrjTUZtsoBQ==",
+          "user_id": "u-bob"
+        }
+      },
+      "required_cap": "echo",
+      "expected": {
+        "code": "AUTHZ_CROSS_USER",
+        "actor": "u-bob",
+        "event": "authz/cross_user"
+      },
+      "source": "《权威方案》§10.2 授权面向量表「令牌越 scope」"
+    },
+    {
+      "id": "ac-06-token-idp-unpinned",
+      "scenario": "闭包未 pin `idp_pub` → AUTH_FAILED(TOKEN_MALFORMED)（不得运行期取信）",
+      "op": "token",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_token": {
+          "exp": 1795482000,
+          "nonce": "n-6",
+          "scope": [
+            "echo"
+          ],
+          "sig": "yjIw2lyfNo1twN1SRu40OBIYyoMZIA5Yfm3WUU9AjUmQoBYuTouT3j8fkyOJ6s6DWqSOtXgkEDmKC+3LV6PTAA==",
+          "user_id": "u-alice"
+        }
+      },
+      "required_cap": "echo",
+      "no_idp": true,
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "TOKEN_MALFORMED",
+        "actor": "u-alice",
+        "event": "auth/failed"
+      },
+      "source": "《权威方案》§10.1（`idp_pub` 由场景包在闭包中 pin，不在运行期动态取信）"
+    },
+    {
+      "id": "ac-07-token-malformed",
+      "scenario": "令牌缺 sig → AUTH_FAILED(TOKEN_MALFORMED)",
+      "op": "token",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_token": {
+          "exp": 1795482000,
+          "nonce": "n-7",
+          "scope": [
+            "echo"
+          ],
+          "user_id": "u-alice"
+        }
+      },
+      "required_cap": "echo",
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "TOKEN_MALFORMED",
+        "actor": "u-alice",
+        "event": "auth/failed"
+      },
+      "source": "《权威方案》§10.1（`user_sig` 与 `user_token` 两条自证路径）"
+    },
+    {
+      "id": "ac-08-token-replay",
+      "scenario": "nonce 已在重放窗内 → AUTH_FAILED(TOKEN_REPLAYED)",
+      "op": "token",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_token": {
+          "exp": 1795482000,
+          "nonce": "n-8",
+          "scope": [
+            "echo"
+          ],
+          "sig": "iqwY68PShxeOPzCtgD+HHxkeMJmO/4pC3fH3D5MF5gtwU8fnFA7+oM2CUgLzn5ogx6e3QDsnYJ7md1zOcN1OBw==",
+          "user_id": "u-alice"
+        }
+      },
+      "required_cap": "echo",
+      "seen_nonces": [
+        "n-8"
+      ],
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "TOKEN_REPLAYED",
+        "actor": "u-alice",
+        "event": "auth/failed"
+      },
+      "source": "《权威方案》§10.2 授权面向量表「令牌越 scope」"
+    },
+    {
+      "id": "ac-09-key-revoked-next-frame",
+      "scenario": "先通过两帧（缓存已填）再吊销密钥 → 下一帧 AUTH_FAILED(KEY_REVOKED)，且缓存代数失效重算",
+      "op": "revoke",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_sig": "5qNPaW/J1dAMN6XRBV0XE/MqrBY46//dicvB6wlid+mEJ1NS3KfkmleLsaaU87El/EUgxaNOLUXA2DS0PtipAg=="
+      },
+      "revoke": {
+        "kind": "key",
+        "user": "u-alice"
+      },
+      "warm": true,
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "KEY_REVOKED",
+        "actor": "u-alice",
+        "event": "auth/failed",
+        "cache_stale": true
+      },
+      "source": "《权威方案》§10.5（吊销列表 + TTL 缓存，下一帧即失效，C19 红线）"
+    },
+    {
+      "id": "ac-10-key-revoke-isolated",
+      "scenario": "吊销 u-bob 不影响 u-alice（吊销按主体索引）",
+      "op": "revoke",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_sig": "5qNPaW/J1dAMN6XRBV0XE/MqrBY46//dicvB6wlid+mEJ1NS3KfkmleLsaaU87El/EUgxaNOLUXA2DS0PtipAg=="
+      },
+      "revoke": {
+        "kind": "key",
+        "user": "u-bob"
+      },
+      "expected": {
+        "code": "OK",
+        "via": "user_sig"
+      },
+      "source": "《权威方案》§10.5（吊销列表 + TTL 缓存，下一帧即失效，C19 红线）"
+    },
+    {
+      "id": "ac-11-token-revoked",
+      "scenario": "单张令牌按 nonce 吊销 → AUTH_FAILED(TOKEN_REVOKED)",
+      "op": "revoke",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_token": {
+          "exp": 1795482000,
+          "nonce": "n-11",
+          "scope": [
+            "echo"
+          ],
+          "sig": "oAMjPXwOMWDlxiMSuuzpqZZgGqfNGmtJAOBYV1n6dWtMFk6dzIzoJv4kbXQaHrV+yaVJAJO3oJ4nzi97HRVNDQ==",
+          "user_id": "u-alice"
+        }
+      },
+      "required_cap": "echo",
+      "revoke": {
+        "kind": "token",
+        "user": "u-alice",
+        "nonce": "n-11"
+      },
+      "warm": true,
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "TOKEN_REVOKED",
+        "actor": "u-alice",
+        "event": "auth/failed",
+        "cache_stale": true
+      },
+      "source": "《权威方案》§10.5（吊销列表 + TTL 缓存，下一帧即失效，C19 红线）"
+    },
+    {
+      "id": "ac-12-token-revoke-other-nonce-isolated",
+      "scenario": "吊销另一张令牌不影响本张（按 nonce 定位）",
+      "op": "revoke",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_token": {
+          "exp": 1795482000,
+          "nonce": "n-12",
+          "scope": [
+            "echo"
+          ],
+          "sig": "ua/ljgYZkl8c15rT5mO+Vt84NxbmMNKwqBDBlEGb0CFpd5KkDkAuZK3bqp3SowZDRBqlnzXvd/aX8Tt8U/KTDg==",
+          "user_id": "u-alice"
+        }
+      },
+      "required_cap": "echo",
+      "revoke": {
+        "kind": "token",
+        "user": "u-alice",
+        "nonce": "n-99"
+      },
+      "expected": {
+        "code": "OK",
+        "via": "user_token"
+      },
+      "source": "《权威方案》§10.5（吊销列表 + TTL 缓存，下一帧即失效，C19 红线）"
+    },
+    {
+      "id": "ac-13-device-layer-fail",
+      "scenario": "设备层未过 → 不进用户层，AUTH_FAILED(DEVICE_NOT_AUTHENTICATED)",
+      "op": "chain",
+      "device_ok": false,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_sig": "5qNPaW/J1dAMN6XRBV0XE/MqrBY46//dicvB6wlid+mEJ1NS3KfkmleLsaaU87El/EUgxaNOLUXA2DS0PtipAg=="
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "DEVICE_NOT_AUTHENTICATED",
+        "actor": "u-alice",
+        "event": "auth/failed"
+      },
+      "source": "《权威方案》§10.1（先设备 `auth.sig`、后用户 `user_sig`，两层都过才进授权面）"
+    },
+    {
+      "id": "ac-14-no-user-proof",
+      "scenario": "仅设备背书、无 user_sig/user_token → USER_NOT_SELF_ASSERTED，actor=device",
+      "op": "chain",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice"
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "USER_NOT_SELF_ASSERTED",
+        "actor": "device",
+        "event": "auth/not_self_asserted"
+      },
+      "source": "《权威方案》§10.5 审计事件表（`authz/cross_user` / `auth/not_self_asserted` / `auth/failed`）"
+    },
+    {
+      "id": "ac-15-device-signed",
+      "scenario": "user_sig 由设备私钥签出 → USER_NOT_SELF_ASSERTED（不得退化为 BAD_SIGNATURE）",
+      "op": "chain",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_sig": "6z7mOPHGXBx7ZotGYZ9BYExZVlbymCEmTrLD1QcKn4ueMiFn5JDzc/1HiN9CYL3+P2XmvhcZeL6DYujIphz1Cw=="
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "USER_NOT_SELF_ASSERTED",
+        "actor": "device",
+        "event": "auth/not_self_asserted"
+      },
+      "source": "《权威方案》§10.5 审计事件表（`authz/cross_user` / `auth/not_self_asserted` / `auth/failed`）"
+    },
+    {
+      "id": "ac-16-cross-user-sig",
+      "scenario": "声明 u-bob、由 u-alice 私钥签 → AUTHZ_CROSS_USER（actor=u-alice）",
+      "op": "chain",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-bob",
+        "user_sig": "rA3cQ1Zpy/7M6LsIoxsY4HwYI0kKA0wJdx2ZcUB2b3tkHiUPO499ytjuJuWclnnzJ9m4ZSojMfRCLw6Nd8ixDA=="
+      },
+      "expected": {
+        "code": "AUTHZ_CROSS_USER",
+        "actor": "u-alice",
+        "event": "authz/cross_user"
+      },
+      "source": "《权威方案》§10.5 审计事件表（`authz/cross_user` / `auth/not_self_asserted` / `auth/failed`）"
+    },
+    {
+      "id": "ac-17-both-layers-pass",
+      "scenario": "设备层 + 用户层都过 → 交出权威主体，不产审计事件",
+      "op": "chain",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-alice",
+        "user_sig": "5qNPaW/J1dAMN6XRBV0XE/MqrBY46//dicvB6wlid+mEJ1NS3KfkmleLsaaU87El/EUgxaNOLUXA2DS0PtipAg=="
+      },
+      "expected": {
+        "code": "OK",
+        "via": "user_sig"
+      },
+      "source": "《权威方案》§10.1（先设备 `auth.sig`、后用户 `user_sig`，两层都过才进授权面）"
+    },
+    {
+      "id": "ac-18-unknown-user",
+      "scenario": "声明用户未 pin → AUTH_FAILED(UNKNOWN_USER)（fail-closed，不遍历其他钥）",
+      "op": "chain",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-carol",
+        "user_sig": "7PYu/oPeNXbEL+U6LZ0RyjnPjNDxlA0YLAZFxylvQCrRlO9EpIcbatDk5ZRp6Om9azpy0g/NVNBDeigPpvbBAA=="
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "UNKNOWN_USER",
+        "actor": "u-carol",
+        "event": "auth/failed"
+      },
+      "source": "判定链派生规则，见 decisions.md#D-039"
+    },
+    {
+      "id": "ac-19-user-id-tampered",
+      "scenario": "签名后改声明（u-alice → u-bob）→ 摘要不符，AUTH_FAILED(BAD_SIGNATURE)",
+      "op": "chain",
+      "device_ok": true,
+      "intent": {
+        "intent_id": "i-chain",
+        "method": "echo",
+        "params_digest": "sha256:p",
+        "turn_id": "t-chain",
+        "user_id": "u-bob",
+        "user_sig": "5qNPaW/J1dAMN6XRBV0XE/MqrBY46//dicvB6wlid+mEJ1NS3KfkmleLsaaU87El/EUgxaNOLUXA2DS0PtipAg=="
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "BAD_SIGNATURE",
+        "actor": "u-bob",
+        "event": "auth/failed"
+      },
+      "source": "判定链派生规则，见 decisions.md#D-039"
+    },
+    {
+      "id": "ac-20-anchor-ok",
+      "scenario": "闭包 pin 了 idp_pub 与两位用户 → 读出锚且 users 按字典序",
+      "op": "anchor",
+      "device_ok": true,
+      "anchor": {
+        "settings": {
+          "session": {
+            "identity": {
+              "idp_pub": "3e6ea7acba59568c5f36acb41816fb16ab2b27ab13abd38b0924ca2691ad6599",
+              "users": {
+                "u-alice": "c050c5637a44fa8629fff3cccce2300cb362a63d99d95fc54145266f4332445a",
+                "u-bob": "2df04125f0015afb47ce853aef8772094ff9498c14cb1b9e12973c2927da0fa6"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "users": [
+          "u-alice",
+          "u-bob"
+        ]
+      },
+      "source": "《权威方案》§10.1（`idp_pub` 由场景包在闭包中 pin，不在运行期动态取信）"
+    },
+    {
+      "id": "ac-21-anchor-missing",
+      "scenario": "场景未 pin `session.identity` → CONFIG_INVALID(IDP_ANCHOR_MISSING)",
+      "op": "anchor",
+      "device_ok": true,
+      "anchor": {
+        "settings": {
+          "session": {}
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "IDP_ANCHOR_MISSING"
+      },
+      "source": "《权威方案》§10.1（`idp_pub` 由场景包在闭包中 pin，不在运行期动态取信）"
+    },
+    {
+      "id": "ac-22-anchor-bad-hex",
+      "scenario": "idp_pub 非 64 位十六进制 → CONFIG_INVALID(IDP_ANCHOR_BAD_HEX)",
+      "op": "anchor",
+      "device_ok": true,
+      "anchor": {
+        "settings": {
+          "session": {
+            "identity": {
+              "idp_pub": "zz",
+              "users": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "IDP_ANCHOR_BAD_HEX"
+      },
+      "source": "《权威方案》§10.1（`idp_pub` 由场景包在闭包中 pin，不在运行期动态取信）"
+    },
+    {
+      "id": "ac-23-anchor-substituted",
+      "scenario": "运行期把 idp_pub 换成设备钥 → CONFIG_FORBIDDEN(ANCHOR_SUBSTITUTED)",
+      "op": "anchor",
+      "device_ok": true,
+      "anchor": {
+        "settings": {
+          "session": {
+            "identity": {
+              "idp_pub": "3e6ea7acba59568c5f36acb41816fb16ab2b27ab13abd38b0924ca2691ad6599",
+              "users": {
+                "u-alice": "c050c5637a44fa8629fff3cccce2300cb362a63d99d95fc54145266f4332445a"
+              }
+            }
+          }
+        },
+        "live": {
+          "session": {
+            "identity": {
+              "idp_pub": "fec1428673f6afe89264b3807344ae8b269d125a503855202687db5a7128579f",
+              "users": {
+                "u-alice": "c050c5637a44fa8629fff3cccce2300cb362a63d99d95fc54145266f4332445a"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "ANCHOR_SUBSTITUTED"
+      },
+      "source": "《权威方案》§10.1（`idp_pub` 由场景包在闭包中 pin，不在运行期动态取信）"
+    },
+    {
+      "id": "ac-24-anchor-added-user",
+      "scenario": "运行期往 pin 表加人 → CONFIG_FORBIDDEN(ANCHOR_SUBSTITUTED)",
+      "op": "anchor",
+      "device_ok": true,
+      "anchor": {
+        "settings": {
+          "session": {
+            "identity": {
+              "idp_pub": "3e6ea7acba59568c5f36acb41816fb16ab2b27ab13abd38b0924ca2691ad6599",
+              "users": {
+                "u-alice": "c050c5637a44fa8629fff3cccce2300cb362a63d99d95fc54145266f4332445a"
+              }
+            }
+          }
+        },
+        "live": {
+          "session": {
+            "identity": {
+              "idp_pub": "3e6ea7acba59568c5f36acb41816fb16ab2b27ab13abd38b0924ca2691ad6599",
+              "users": {
+                "u-alice": "c050c5637a44fa8629fff3cccce2300cb362a63d99d95fc54145266f4332445a",
+                "u-bob": "2df04125f0015afb47ce853aef8772094ff9498c14cb1b9e12973c2927da0fa6"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "ANCHOR_SUBSTITUTED"
+      },
+      "source": "《权威方案》§10.1（`idp_pub` 由场景包在闭包中 pin，不在运行期动态取信）"
+    },
+    {
+      "id": "ac-25-scope-narrow",
+      "scenario": "caps{echo,read} ∩ scope{read} → {read}",
+      "op": "narrow",
+      "device_ok": true,
+      "scope": [
+        "read"
+      ],
+      "caps": [
+        "echo",
+        "read"
+      ],
+      "expected": {
+        "code": "OK",
+        "caps": [
+          "read"
+        ]
+      },
+      "source": "《权威方案》§10.2（令牌 scope 只收窄授权面，不放大）"
+    },
+    {
+      "id": "ac-26-scope-cannot-widen",
+      "scenario": "caps{echo} ∩ scope{echo,admin} → {echo}（令牌不得放大授权面）",
+      "op": "narrow",
+      "device_ok": true,
+      "scope": [
+        "echo",
+        "admin"
+      ],
+      "caps": [
+        "echo"
+      ],
+      "expected": {
+        "code": "OK",
+        "caps": [
+          "echo"
+        ]
+      },
+      "source": "《权威方案》§10.2（令牌 scope 只收窄授权面，不放大）"
+    }
+  ]
+}

@@ -1,0 +1,226 @@
+{
+  "batch": "security",
+  "group": "profile-required",
+  "generator": "tools/gen_catalog",
+  "note": "构建期 profile_required 向量（P4.1）：security.profile 必填、已知、不低于 security_floor；floor 只作协商下限/监听准入，不作场景未声明时的隐式兜底。低于 floor 取 §2.6 的 TIGHTEN_ONLY_VIOLATION，其余形状/未知值取 §9.4 的 CONFIG_INVALID。",
+  "cases": [
+    {
+      "id": "pr-01",
+      "scenario": "standard 且不低于 floor：构建准入",
+      "scene": {
+        "security": {
+          "profile": "standard"
+        },
+        "security_floor": "minimal"
+      },
+      "expected": {
+        "code": "OK",
+        "l1_enabled": true,
+        "l2_enabled": true,
+        "l3_enabled": true,
+        "l3_strength": "metadata+checkpoint_1000",
+        "l2_caps": [
+          "sensitive_namespace_signature",
+          "credential_field_encryption"
+        ]
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "pr-02",
+      "scenario": "security 段整体缺失：profile 必填，构建失败",
+      "scene": {
+        "security_floor": "minimal"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "parties": [
+          "security.profile"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "pr-03",
+      "scenario": "security.profile 字段缺失：构建失败",
+      "scene": {
+        "security": {},
+        "security_floor": "minimal"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "parties": [
+          "security.profile"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "pr-04",
+      "scenario": "security.profile 为 null：不等于未声明，仍构建失败",
+      "scene": {
+        "security": {
+          "profile": null
+        },
+        "security_floor": "minimal"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "parties": [
+          "security.profile"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "pr-05",
+      "scenario": "security.profile 空字符串：构建失败",
+      "scene": {
+        "security": {
+          "profile": ""
+        },
+        "security_floor": "minimal"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "parties": [
+          "security.profile"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "pr-06",
+      "scenario": "未知档位名 std：构建失败",
+      "scene": {
+        "security": {
+          "profile": "std"
+        },
+        "security_floor": "minimal"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "parties": [
+          "security.profile"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "pr-07",
+      "scenario": "已声明档位低于 floor：tightest 结果比 floor 宽松，构建失败",
+      "scene": {
+        "security": {
+          "profile": "minimal"
+        },
+        "security_floor": "strict"
+      },
+      "expected": {
+        "code": "TIGHTEN_ONLY_VIOLATION",
+        "parties": [
+          "security.profile",
+          "security_floor"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§2.6 floor 的正确位置"
+    },
+    {
+      "id": "pr-08",
+      "scenario": "security_floor 缺失：构建失败，不按 minimal 兜底",
+      "scene": {
+        "security": {
+          "profile": "standard"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "parties": [
+          "security_floor"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§2.6 floor 的正确位置"
+    },
+    {
+      "id": "pr-09",
+      "scenario": "未知 floor：构建失败",
+      "scene": {
+        "security": {
+          "profile": "strict"
+        },
+        "security_floor": "nope"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "parties": [
+          "security_floor"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§2.6 floor 的正确位置"
+    },
+    {
+      "id": "pr-10",
+      "scenario": "floor 很高但 profile 缺失：floor 不作隐式兜底",
+      "scene": {
+        "security": {},
+        "security_floor": "strict"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "parties": [
+          "security.profile"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§2.6 floor 的正确位置"
+    },
+    {
+      "id": "pr-11",
+      "scenario": "profile 合法但 app_layer 关协议层：构建同样失败",
+      "scene": {
+        "security": {
+          "app_layer": {
+            "protocol_encryption": false
+          },
+          "profile": "standard"
+        },
+        "security_floor": "minimal"
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "parties": [
+          "app_layer.protocol_encryption"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    }
+  ]
+}

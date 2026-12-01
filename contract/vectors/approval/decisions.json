@@ -1,0 +1,294 @@
+{
+  "batch": "approval",
+  "group": "decisions",
+  "generator": "tools/gen_catalog",
+  "note": "P7.2 预置的审批裁决条目：外部批准、自审拒、deny、超时、未签名、非法挂载点、read_only 免审批、allow_scope 缺 TTL、幂等首胜、budget/pre-call 带 TTL 的 allow_scope、无审批服务 fail-closed。`labels.mount_count` 固定挂载点数量，供 `check_governance` 子项① 核对契约未增删挂载点。",
+  "sources": [
+    "《权威方案》§10.4 审批契约（唯一入口、七个挂载点、allow_scope TTL、无服务 fail-closed）",
+    "《权威方案》§10.5 审计归因与自审拦截"
+  ],
+  "labels": {
+    "mount_count": "7"
+  },
+  "cases": [
+    {
+      "id": "ad-01-external-approver-allow",
+      "scenario": "外部审批人批准 state_change → 允许（挂载点 tools/pre-execute）",
+      "request": {
+        "request_id": "r-1",
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute"
+      },
+      "response": {
+        "request_id": "r-1",
+        "decision": "allow",
+        "approver": "u-bob",
+        "sig": "sig"
+      },
+      "expected": {
+        "allowed": true,
+        "code": "OK"
+      },
+      "source": "《权威方案》§10.4 审批契约（唯一入口 / 响应归属 / 签名）"
+    },
+    {
+      "id": "ad-02-self-approval-denied",
+      "scenario": "发起人自审自批 → APPROVAL_SELF_DENIED（`approver` 必须与发起 user_id 不同）",
+      "request": {
+        "request_id": "r-2",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute"
+      },
+      "response": {
+        "request_id": "r-2",
+        "decision": "allow",
+        "approver": "u-alice",
+        "sig": "sig"
+      },
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_SELF_DENIED",
+        "detail": "SELF_APPROVAL"
+      },
+      "source": "《权威方案》§10.5 审计归因与自审拦截"
+    },
+    {
+      "id": "ad-03-approver-deny",
+      "scenario": "审批人明确 deny → APPROVAL_DENIED（不降级为 allow_once）",
+      "request": {
+        "request_id": "r-3",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute"
+      },
+      "response": {
+        "request_id": "r-3",
+        "decision": "deny",
+        "approver": "u-bob",
+        "sig": "sig"
+      },
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_DENIED",
+        "detail": "APPROVER_DENY"
+      },
+      "source": "《权威方案》§10.4 审批契约（唯一入口 / 响应归属 / 签名）"
+    },
+    {
+      "id": "ad-04-timeout-denied",
+      "scenario": "裁决晚于 deadline → APPROVAL_TIMEOUT（`ask → deny`，不作废为通过）",
+      "request": {
+        "request_id": "r-4",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute",
+        "deadline_after_s": 30
+      },
+      "response": {
+        "request_id": "r-4",
+        "decision": "allow",
+        "approver": "u-bob",
+        "sig": "sig",
+        "decided_after_s": 31
+      },
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_TIMEOUT",
+        "detail": "DECIDED_AFTER_DEADLINE"
+      },
+      "source": "《权威方案》§10.4 超时 `ask → deny`"
+    },
+    {
+      "id": "ad-05-unsigned-response-rejected",
+      "scenario": "响应未签名 → APPROVAL_REF_INVALID(RESPONSE_UNSIGNED)",
+      "request": {
+        "request_id": "r-5",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute"
+      },
+      "response": {
+        "request_id": "r-5",
+        "decision": "allow",
+        "approver": "u-bob"
+      },
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_REF_INVALID",
+        "detail": "RESPONSE_UNSIGNED"
+      },
+      "source": "《权威方案》§10.4 审批契约（唯一入口 / 响应归属 / 签名）"
+    },
+    {
+      "id": "ad-06-unknown-mount-rejected",
+      "scenario": "非法挂载点（tools/exec）→ 请求形态拒绝（不得另开裁决点）",
+      "request": {
+        "request_id": "r-6",
+        "user_id": "u-alice",
+        "method": "tool.exec",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/exec"
+      },
+      "response": {
+        "request_id": "r-6",
+        "decision": "allow",
+        "approver": "u-bob",
+        "sig": "sig"
+      },
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_REF_INVALID",
+        "detail": "REQUEST_MALFORMED"
+      },
+      "source": "《权威方案》§10.4 审批契约（唯一入口 / 响应归属 / 签名）"
+    },
+    {
+      "id": "ad-07-read-only-no-approval",
+      "scenario": "read_only 不要求审批 → 允许且标注 NO_APPROVAL_REQUIRED",
+      "request": {
+        "request_id": "r-7",
+        "user_id": "u-alice",
+        "method": "tool.read",
+        "params_digest": "sha256:p",
+        "side_effect": "read_only",
+        "mount": "tools/pre-execute"
+      },
+      "response": {
+        "request_id": "r-7"
+      },
+      "expected": {
+        "allowed": true,
+        "code": "OK",
+        "detail": "NO_APPROVAL_REQUIRED"
+      },
+      "source": "《权威方案》§10.4 审批契约（唯一入口 / 响应归属 / 签名）"
+    },
+    {
+      "id": "ad-08-allow-scope-without-ttl",
+      "scenario": "allow_scope 未带 TTL → APPROVAL_REF_INVALID(SCOPE_WITHOUT_TTL)",
+      "request": {
+        "request_id": "r-8",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute"
+      },
+      "response": {
+        "request_id": "r-8",
+        "decision": "allow_scope",
+        "approver": "u-bob",
+        "sig": "sig",
+        "scope": {
+          "caps": [
+            "echo"
+          ],
+          "ttl": 0
+        }
+      },
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_REF_INVALID",
+        "detail": "SCOPE_WITHOUT_TTL"
+      },
+      "source": "《权威方案》§10.4 `allow_scope` 必须带 TTL"
+    },
+    {
+      "id": "ad-09-idempotent-first-wins",
+      "scenario": "同一幂等键先 deny 后 allow → 返回首次 deny（首胜，不可被翻案）",
+      "request": {
+        "request_id": "r-9",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "tools/pre-execute",
+        "idempotency_key": "idem-9"
+      },
+      "response": {
+        "request_id": "r-9",
+        "decision": "allow",
+        "approver": "u-carol",
+        "sig": "sig"
+      },
+      "prior": {
+        "request_id": "r-9",
+        "decision": "deny",
+        "approver": "u-bob",
+        "sig": "sig"
+      },
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_DENIED",
+        "detail": "APPROVER_DENY"
+      },
+      "source": "《权威方案》§10.4 幂等首胜（并发裁决者先到先得）"
+    },
+    {
+      "id": "ad-10-budget-mount-scope-with-ttl",
+      "scenario": "budget/pre-call 的 allow_scope 带 TTL → 允许（超限复用同一契约）",
+      "request": {
+        "request_id": "r-10",
+        "user_id": "u-alice",
+        "method": "llm.call",
+        "params_digest": "sha256:b",
+        "side_effect": "state_change",
+        "mount": "budget/pre-call"
+      },
+      "response": {
+        "request_id": "r-10",
+        "decision": "allow_scope",
+        "approver": "u-bob",
+        "sig": "sig",
+        "scope": {
+          "caps": [
+            "llm.call"
+          ],
+          "ttl": 600,
+          "max_amount": 5000
+        }
+      },
+      "expected": {
+        "allowed": true,
+        "code": "OK"
+      },
+      "source": "《权威方案》§10.4 `allow_scope` 必须带 TTL"
+    },
+    {
+      "id": "ad-11-no-service-fail-closed",
+      "scenario": "无审批服务时 state_change → APPROVAL_UNAVAILABLE（fail-closed）",
+      "request": {
+        "request_id": "r-11",
+        "user_id": "u-alice",
+        "method": "tool.echo",
+        "params_digest": "sha256:p",
+        "side_effect": "state_change",
+        "mount": "actuate/pre-execute"
+      },
+      "response": {
+        "request_id": ""
+      },
+      "no_service": true,
+      "expected": {
+        "allowed": false,
+        "code": "APPROVAL_UNAVAILABLE",
+        "detail": "NO_APPROVAL_SERVICE"
+      },
+      "source": "《权威方案》§10.4 末行（无审批服务时 state_change 一律拒绝）"
+    }
+  ]
+}

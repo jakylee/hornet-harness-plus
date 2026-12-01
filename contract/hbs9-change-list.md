@@ -1,8 +1,8 @@
-# `hbs/9` 契约变更清单（冻结候选）
+# `hbs/9` 契约变更清单（已冻结）
 
 版本：V0.1（2026-12-01）
 
-状态：approved（owner 签署，2026-12-01）。向量重签并填入哈希后转 `frozen`；转正前 G-01 不得判绿。
+状态：frozen（owner 签署 2026-12-01；向量重签与哈希已入库）。
 
 范围：`hbs/9` 相对 `hbs/8` 的字节级差异、未变不变量、受影响向量、重签步骤与冻结产物。定义处为《项目规划方案》§3.3、§6.4、§13 与 `docs/adr/A-01-startup-and-admission.md`；本文件只登记变更清单，不另立契约定义。
 
@@ -14,6 +14,7 @@
 | --- | --- | --- | --- |
 | R1 | 2026-12-01 | L2 | 首版候选：三项差异与重签运行手册 |
 | R2 | 2026-12-01 | L2 | owner 签署变更清单；状态转 approved，冻结待向量重签 |
+| R3 | 2026-12-01 | L2 | 向量重签完成：77 批次 / 1108 例；全量哈希入库，状态转 frozen |
 
 ***
 
@@ -68,6 +69,8 @@
 | `security/profiles.json` | 若用例包含 hello 或错误回执则重算 |
 
 最终受影响批次与用例数必须以重签后的逐文件 diff 为准；本表是预期集合，不作为计数依据。
+
+实际重签结果（2026-12-01）：77 批次 / 1108 例；`handshake/signature.json` 的 hello 含 `proto: hbs/9` 与 `app_version: 0.1.0`，`handshake/rekeyresume.json` 的 `proto` 为 `hbs/9`；`gen_catalog --check` 通过。全量哈希见 `contract/freeze-baseline.json`。
 
 ## 4 重签运行手册
 

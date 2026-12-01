@@ -1,0 +1,228 @@
+{
+  "batch": "budget",
+  "group": "shadow",
+  "generator": "tools/gen_catalog",
+  "note": "P8.3 ② 预留影子成本字段与采样口径（off|sampled|full，默认 off）：off 档不调用估算、不落盘；sampled 按 turn_id 确定性抽样；形状复用 `budgetpre.ValidateShadow`，中性单位、executor 恒 hub、basis 恒 if_hub_render。**不计费、不绑定货币、不进累计账本**（Billed 恒 false）；收益验收在 P9/P11，本批次不是效率达标的证据。",
+  "sources": [
+    "《权威方案》§5.8 计量归属与影子成本",
+    "《权威方案》§11.2 `cost/meter.shadow_cost` 字段契约",
+    "《权威方案》§16.1 `result_ir.shadow_cost` 与 §22 S14（默认 off）"
+  ],
+  "labels": {
+    "not_billing": "Billed 恒 false；收益验收 P9/P11",
+    "scope": "sampling_policy_and_shape_only"
+  },
+  "cases": [
+    {
+      "id": "bs-01-policy-off",
+      "scenario": "显式 off → 零计算零落盘",
+      "op": "apply",
+      "policy": "off",
+      "turn_id": "t-1",
+      "shadow_cost": {
+        "unit": "ms",
+        "amount": 12,
+        "executor": "hub",
+        "basis": "if_hub_render"
+      },
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "OK",
+        "policy": "off",
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-02-policy-default",
+      "scenario": "未声明采样档 → 默认 off（S14）",
+      "op": "policy",
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "OK",
+        "policy": "off",
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-03-policy-sampled",
+      "scenario": "sampled 档合法",
+      "op": "policy",
+      "policy": "sampled",
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "OK",
+        "policy": "sampled",
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-04-policy-full",
+      "scenario": "full 档合法",
+      "op": "policy",
+      "policy": "full",
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "OK",
+        "policy": "full",
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-05-policy-bad",
+      "scenario": "域外采样档 → SHADOW_BAD_POLICY",
+      "op": "policy",
+      "policy": "always",
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "SHADOW_BAD_POLICY",
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-06-shadow-currency-rejected",
+      "scenario": "影子成本单位 usd → 不绑定货币",
+      "op": "shape",
+      "shadow_cost": {
+        "unit": "usd",
+        "amount": 12,
+        "executor": "hub",
+        "basis": "if_hub_render"
+      },
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "SHADOW_BAD_UNIT",
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-07-shadow-executor-rejected",
+      "scenario": "影子成本 executor=node → 不是 if_hub_render 估算",
+      "op": "shape",
+      "shadow_cost": {
+        "unit": "ms",
+        "amount": 12,
+        "executor": "node",
+        "basis": "if_hub_render"
+      },
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "SHADOW_BAD_EXECUTOR",
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-08-shadow-basis-rejected",
+      "scenario": "basis 非 if_hub_render → 拒",
+      "op": "shape",
+      "shadow_cost": {
+        "unit": "ms",
+        "amount": 12,
+        "executor": "hub",
+        "basis": "actual"
+      },
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "SHADOW_BAD_BASIS",
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-09-shadow-negative-rejected",
+      "scenario": "影子成本负金额 → 拒",
+      "op": "shape",
+      "shadow_cost": {
+        "unit": "ms",
+        "amount": -1,
+        "executor": "hub",
+        "basis": "if_hub_render"
+      },
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "SHADOW_BAD_AMOUNT",
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-10-full-applies-no-billing",
+      "scenario": "full 档调用估算一次，Billed 恒 false",
+      "op": "apply",
+      "policy": "full",
+      "turn_id": "t-10",
+      "shadow_cost": {
+        "unit": "ms",
+        "amount": 12,
+        "executor": "hub",
+        "basis": "if_hub_render"
+      },
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "OK",
+        "policy": "full",
+        "hit": true,
+        "calls": 1,
+        "computed": true,
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-11-sampled-deterministic",
+      "scenario": "sampled 档同 turn 两次判定一致（两侧可复现）",
+      "op": "sample-twice",
+      "policy": "sampled",
+      "turn_id": "t-deterministic",
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "OK",
+        "policy": "sampled",
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-12-sampled-not-constant",
+      "scenario": "16 个 turn 的 sampled 判定不是恒真/恒假",
+      "op": "sample-spread",
+      "policy": "sampled",
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "OK",
+        "policy": "sampled",
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-13-scene-policy-default",
+      "scenario": "场景 result_ir 未声明 shadow_cost → 解析为 off",
+      "op": "scene-policy",
+      "scene": {
+        "result_ir": {}
+      },
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "OK",
+        "policy": "off",
+        "billed": false
+      }
+    },
+    {
+      "id": "bs-14-scene-policy-explicit",
+      "scenario": "场景显式 sampled → 口径与声明一致",
+      "op": "scene-policy",
+      "scene": {
+        "result_ir": {
+          "shadow_cost": "sampled"
+        }
+      },
+      "source": "《权威方案》§5.8/§11.2/§16.1 影子成本采样口径与 S14（默认 off、不计费）",
+      "expected": {
+        "code": "OK",
+        "policy": "sampled",
+        "billed": false
+      }
+    }
+  ]
+}

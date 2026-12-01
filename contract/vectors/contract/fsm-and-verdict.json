@@ -1,0 +1,208 @@
+{
+  "batch": "contract",
+  "group": "fsm-and-verdict",
+  "generator": "tools/gen_catalog",
+  "note": "由 tools/gen_catalog 统一生成（D-032）；tool 码与 chain_break 均为观测标签，关键码归前缀待 §14.3 裁决",
+  "transitions": [
+    {
+      "id": "fsm-main-path",
+      "scenario": "open→ack→ready 直接就绪",
+      "events": [
+        "open",
+        "ack",
+        "ready"
+      ],
+      "expected_state": "CONTRACT_READY",
+      "expected_tool": "OK",
+      "observed": {
+        "state": "CONTRACT_READY",
+        "tool": "OK"
+      },
+      "pass": true
+    },
+    {
+      "id": "fsm-tool-in-pending",
+      "scenario": "PENDING 下 tool.* 不可用",
+      "events": [
+        "open"
+      ],
+      "expected_state": "CONTRACT_PENDING",
+      "expected_tool": "TOOL_NOT_AVAILABLE",
+      "observed": {
+        "state": "CONTRACT_PENDING",
+        "tool": "TOOL_NOT_AVAILABLE"
+      },
+      "pass": true
+    },
+    {
+      "id": "fsm-missing-ack",
+      "scenario": "回签缺失即降级且工具面为空",
+      "events": [
+        "open",
+        "ready"
+      ],
+      "expected_state": "CONTRACT_DEGRADED",
+      "expected_reason": "missing_ack",
+      "expected_tool": "TOOL_NOT_AVAILABLE_EMPTY_SURFACE",
+      "observed": {
+        "state": "CONTRACT_DEGRADED",
+        "reason": "missing_ack",
+        "tool": "TOOL_NOT_AVAILABLE_EMPTY_SURFACE"
+      },
+      "pass": true
+    },
+    {
+      "id": "fsm-timeout-retry",
+      "scenario": "超时重试 2 次后降级",
+      "events": [
+        "open",
+        "timeout",
+        "timeout",
+        "timeout"
+      ],
+      "expected_state": "CONTRACT_DEGRADED",
+      "expected_reason": "timeout_after_retries",
+      "expected_tool": "TOOL_NOT_AVAILABLE_EMPTY_SURFACE",
+      "observed": {
+        "state": "CONTRACT_DEGRADED",
+        "reason": "timeout_after_retries",
+        "tool": "TOOL_NOT_AVAILABLE_EMPTY_SURFACE"
+      },
+      "pass": true
+    },
+    {
+      "id": "fsm-drift-reconcile",
+      "scenario": "READY 下漂移回到 RECONCILING 再就绪",
+      "events": [
+        "open",
+        "ack",
+        "ready",
+        "drift",
+        "ack",
+        "ready"
+      ],
+      "expected_state": "CONTRACT_READY",
+      "expected_tool": "OK",
+      "observed": {
+        "state": "CONTRACT_READY",
+        "tool": "OK"
+      },
+      "pass": true
+    },
+    {
+      "id": "fsm-validation-fail",
+      "scenario": "plan 校验失败即降级",
+      "events": [
+        "open",
+        "validation_fail"
+      ],
+      "expected_state": "CONTRACT_DEGRADED",
+      "expected_reason": "plan_validation_failed",
+      "expected_tool": "TOOL_NOT_AVAILABLE_EMPTY_SURFACE",
+      "observed": {
+        "state": "CONTRACT_DEGRADED",
+        "reason": "plan_validation_failed",
+        "tool": "TOOL_NOT_AVAILABLE_EMPTY_SURFACE"
+      },
+      "pass": true
+    }
+  ],
+  "verdicts": [
+    {
+      "id": "verdict-compat-clean",
+      "scenario": "无冲突无未知 → 兼容",
+      "policy": "compat",
+      "push": null,
+      "pull": null,
+      "conflict": null,
+      "unknown": null,
+      "expected_verdict": "compatible",
+      "expected_degrade": false,
+      "expected_chain_break": "OK",
+      "observed": {
+        "verdict": "compatible",
+        "degrade": false,
+        "chain_break": "OK"
+      },
+      "pass": true
+    },
+    {
+      "id": "verdict-compat-conflict",
+      "scenario": "冲突即降级不断链",
+      "policy": "compat",
+      "push": null,
+      "pull": null,
+      "conflict": [
+        "cap.a"
+      ],
+      "unknown": null,
+      "expected_verdict": "incompatible",
+      "expected_degrade": true,
+      "expected_chain_break": "OK",
+      "observed": {
+        "verdict": "incompatible",
+        "degrade": true,
+        "chain_break": "OK"
+      },
+      "pass": true
+    },
+    {
+      "id": "verdict-compat-unknown",
+      "scenario": "未知条目记录不阻断",
+      "policy": "compat",
+      "push": null,
+      "pull": null,
+      "conflict": null,
+      "unknown": [
+        "cap.x"
+      ],
+      "expected_verdict": "unknown",
+      "expected_degrade": false,
+      "expected_chain_break": "OK",
+      "observed": {
+        "verdict": "unknown",
+        "degrade": false,
+        "chain_break": "OK"
+      },
+      "pass": true
+    },
+    {
+      "id": "verdict-strict-push",
+      "scenario": "strict 下 push 即断链",
+      "policy": "strict",
+      "push": [
+        "cap.b"
+      ],
+      "pull": null,
+      "conflict": null,
+      "unknown": null,
+      "expected_verdict": "strict_fail",
+      "expected_degrade": false,
+      "expected_chain_break": "SCHEMA_INCOMPATIBLE",
+      "observed": {
+        "verdict": "strict_fail",
+        "degrade": false,
+        "chain_break": "SCHEMA_INCOMPATIBLE"
+      },
+      "pass": true
+    },
+    {
+      "id": "verdict-strict-clean",
+      "scenario": "strict 全绿仍兼容",
+      "policy": "strict",
+      "push": null,
+      "pull": null,
+      "conflict": null,
+      "unknown": null,
+      "expected_verdict": "compatible",
+      "expected_degrade": false,
+      "expected_chain_break": "OK",
+      "observed": {
+        "verdict": "compatible",
+        "degrade": false,
+        "chain_break": "OK"
+      },
+      "pass": true
+    }
+  ]
+}

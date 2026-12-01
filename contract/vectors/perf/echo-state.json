@@ -1,0 +1,200 @@
+{
+  "batch": "perf/echo-state",
+  "group": "perf",
+  "generator": "tools/gen_catalog",
+  "note": "快路径状态一致与遥测复用向量（P9.2）：echo 短路只省机器不省事件——短路与全路径写同样三条事件（intent/echo、cost/meter、tool/result），`seq` 序列、计量事件数、事件链摘要与审计链头必须一致；红线四件事（鉴权/授权/审批（如适用）/落盘）一步不省，越线即 FASTPATH_REDLINE；遥测只复用 `cost/meter.duration_ms`（nearest-rank 分位），其他单位或缺 duration_ms 一律拒。",
+  "cases": [
+    {
+      "id": "es-01",
+      "scenario": "短路：auth → caps → intent/echo → echo → cost/meter → tool/result，三条事件、一条计量",
+      "op": "echo_state",
+      "input": {
+        "duration_ms": [
+          12
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "steps": [
+          "auth",
+          "caps",
+          "append_intent",
+          "echo",
+          "meter",
+          "append_result"
+        ],
+        "seqs": [
+          1,
+          2,
+          3
+        ],
+        "meter_count": 1
+      },
+      "source": "《权威方案》§12.3 F7 echo 短路、§12.6 遥测复用、§12.7 快路径状态一致"
+    },
+    {
+      "id": "es-02",
+      "scenario": "全路径：多一个 planner 环节，但事件序列与计量条数与 es-01 逐字相同",
+      "op": "echo_state",
+      "input": {
+        "full_path": true,
+        "duration_ms": [
+          12
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "steps": [
+          "auth",
+          "caps",
+          "planner",
+          "append_intent",
+          "echo",
+          "meter",
+          "append_result"
+        ],
+        "seqs": [
+          1,
+          2,
+          3
+        ],
+        "meter_count": 1
+      },
+      "source": "《权威方案》§12.3 F7 echo 短路、§12.6 遥测复用、§12.7 快路径状态一致"
+    },
+    {
+      "id": "es-03",
+      "scenario": "声明需要审批且已批准：多一步 approval，事件序列不变",
+      "op": "echo_state",
+      "input": {
+        "requires_approval": true,
+        "duration_ms": [
+          7
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "steps": [
+          "auth",
+          "caps",
+          "approval",
+          "append_intent",
+          "echo",
+          "meter",
+          "append_result"
+        ],
+        "seqs": [
+          1,
+          2,
+          3
+        ],
+        "meter_count": 1
+      },
+      "source": "《权威方案》§12.3 F7 echo 短路、§12.6 遥测复用、§12.7 快路径状态一致"
+    },
+    {
+      "id": "es-04",
+      "scenario": "声明需要审批但未注入审批器：fail-closed，不落盘",
+      "op": "echo_state",
+      "input": {
+        "requires_approval": true,
+        "no_approver": true
+      },
+      "expected": {
+        "code": "APPROVAL_DENIED",
+        "steps": [
+          "auth",
+          "caps"
+        ]
+      },
+      "source": "《权威方案》§12.3 F7 echo 短路、§12.6 遥测复用、§12.7 快路径状态一致"
+    },
+    {
+      "id": "es-05",
+      "scenario": "授权面拒绝：停在 caps，事件零条",
+      "op": "echo_state",
+      "input": {
+        "deny_caps": true
+      },
+      "expected": {
+        "code": "CAP_DENIED",
+        "steps": [
+          "auth"
+        ]
+      },
+      "source": "《权威方案》§12.3 F7 echo 短路、§12.6 遥测复用、§12.7 快路径状态一致"
+    },
+    {
+      "id": "es-06",
+      "scenario": "伪造步骤含 planner：红线断言拒（FASTPATH_REDLINE）",
+      "op": "redline",
+      "input": {
+        "forged_steps": [
+          "auth",
+          "planner"
+        ]
+      },
+      "expected": {
+        "code": "FASTPATH_REDLINE"
+      },
+      "source": "《权威方案》§12.3 F7 echo 短路、§12.6 遥测复用、§12.7 快路径状态一致"
+    },
+    {
+      "id": "es-07",
+      "scenario": "五条 cost/meter 耗时样本：P50=30、P95=50、合计 150",
+      "op": "telemetry",
+      "input": {
+        "duration_ms": [
+          10,
+          20,
+          30,
+          40,
+          50
+        ],
+        "unit": "ms"
+      },
+      "expected": {
+        "code": "OK",
+        "count": 5,
+        "p50_ms": 30,
+        "p95_ms": 50,
+        "total_ms": 150
+      },
+      "source": "《权威方案》§12.3 F7 echo 短路、§12.6 遥测复用、§12.7 快路径状态一致"
+    },
+    {
+      "id": "es-08",
+      "scenario": "混入 token 单位：不是耗时，整批拒",
+      "op": "telemetry",
+      "input": {
+        "duration_ms": [
+          1,
+          2
+        ],
+        "unit": "token"
+      },
+      "expected": {
+        "code": "TELEMETRY_UNIT_FORBIDDEN"
+      },
+      "source": "《权威方案》§12.3 F7 echo 短路、§12.6 遥测复用、§12.7 快路径状态一致"
+    },
+    {
+      "id": "es-09",
+      "scenario": "第 2 条缺 duration_ms：拒（不得用 amount 顶替）",
+      "op": "telemetry",
+      "input": {
+        "duration_ms": [
+          1,
+          2,
+          3
+        ],
+        "unit": "ms",
+        "drop_duration_at": 1
+      },
+      "expected": {
+        "code": "TELEMETRY_DURATION_MISSING"
+      },
+      "source": "《权威方案》§12.3 F7 echo 短路、§12.6 遥测复用、§12.7 快路径状态一致"
+    }
+  ]
+}

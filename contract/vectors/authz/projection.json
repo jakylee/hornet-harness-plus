@@ -1,0 +1,378 @@
+{
+  "batch": "authz",
+  "group": "projection",
+  "generator": "tools/gen_catalog",
+  "note": "P7.2 逐 intent 投影条目：同一会话不同 intent 各走自身角色、单条被拒不牵连其它条、required 拒第二用户、optional 各用自身切片、user_binding 声明解析。`expected` 是声明，`--check` 逐条比对实现与声明；不设 conformance 面。",
+  "sources": [
+    "《权威方案》§10.2 三段分离与逐 intent 投影",
+    "《权威方案》§10.3 授权维",
+    "《权威方案》§22 S9（默认 `required`，D-069）"
+  ],
+  "labels": {
+    "user_binding_default": "required"
+  },
+  "cases": [
+    {
+      "id": "ap-01-per-intent-roles",
+      "scenario": "同一会话两条 intent 走不同角色：i-admin 得 echo+read，i-viewer 只得 read",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo",
+          "read",
+          "admin"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo",
+            "read"
+          ]
+        },
+        "bound_user": "u-alice"
+      },
+      "user": "u-alice",
+      "intents": [
+        {
+          "id": "i-admin",
+          "role": "admin"
+        },
+        {
+          "id": "i-viewer",
+          "role": "viewer"
+        }
+      ],
+      "roles": {
+        "u-alice": {
+          "admin": [
+            "echo",
+            "read",
+            "admin"
+          ],
+          "viewer": [
+            "read"
+          ]
+        }
+      },
+      "expected": {
+        "i-admin": {
+          "code": "OK",
+          "caps": [
+            "echo",
+            "read"
+          ]
+        },
+        "i-viewer": {
+          "code": "OK",
+          "caps": [
+            "read"
+          ]
+        }
+      },
+      "source": "《权威方案》§10.2 授权面向量表（P7.2 逐 intent 求交）「逐 intent 求交」"
+    },
+    {
+      "id": "ap-02-one-denied-others-pass",
+      "scenario": "i-bad 的角色未声明只拒这一条，i-ok 照常通过（逐条隔离，不整批失败）",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ]
+        },
+        "bound_user": "u-alice"
+      },
+      "user": "u-alice",
+      "intents": [
+        {
+          "id": "i-ok",
+          "role": "admin"
+        },
+        {
+          "id": "i-bad",
+          "role": "nobody"
+        }
+      ],
+      "roles": {
+        "u-alice": {
+          "admin": [
+            "echo"
+          ]
+        }
+      },
+      "expected": {
+        "i-bad": {
+          "code": "CAP_DENIED",
+          "detail": "ROLE_DENY"
+        },
+        "i-ok": {
+          "code": "OK",
+          "caps": [
+            "echo"
+          ]
+        }
+      },
+      "source": "《权威方案》§10.2「逐 intent 投影，不把会话当单一授权主体」"
+    },
+    {
+      "id": "ap-03-required-rejects-second-user",
+      "scenario": "默认 required：第二用户的 intent 一律 AUTHZ_CROSS_USER（actor=签名者）",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ],
+          "u-bob": [
+            "echo"
+          ]
+        },
+        "bound_user": "u-alice"
+      },
+      "user": "u-bob",
+      "intents": [
+        {
+          "id": "i-1",
+          "role": "admin"
+        }
+      ],
+      "roles": {
+        "u-bob": {
+          "admin": [
+            "echo"
+          ]
+        }
+      },
+      "expected": {
+        "i-1": {
+          "code": "AUTHZ_CROSS_USER",
+          "actor": "u-bob"
+        }
+      },
+      "source": "《权威方案》§22 S9（默认 `required`，decisions.md#D-069）"
+    },
+    {
+      "id": "ap-04-required-unbound-fail-closed",
+      "scenario": "required 且会话未绑定 → SESSION_NOT_BOUND（不由首个请求者顺手绑定）",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ]
+        }
+      },
+      "user": "u-alice",
+      "intents": [
+        {
+          "id": "i-1",
+          "role": "admin"
+        }
+      ],
+      "roles": {
+        "u-alice": {
+          "admin": [
+            "echo"
+          ]
+        }
+      },
+      "expected": {
+        "i-1": {
+          "code": "CAP_DENIED",
+          "detail": "SESSION_NOT_BOUND"
+        }
+      },
+      "source": "《权威方案》§22 S9（默认 `required`，decisions.md#D-069）"
+    },
+    {
+      "id": "ap-05-optional-isolates-slices",
+      "scenario": "显式 optional：alice 只得 echo、bob 只得 read（各自切片，不串扰）",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo",
+          "read"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ],
+          "u-bob": [
+            "read"
+          ]
+        },
+        "binding": "optional"
+      },
+      "user": "u-alice",
+      "intents": [
+        {
+          "id": "i-a",
+          "role": "admin"
+        }
+      ],
+      "roles": {
+        "u-alice": {
+          "admin": [
+            "echo",
+            "read"
+          ]
+        },
+        "u-bob": {
+          "admin": [
+            "echo",
+            "read"
+          ]
+        }
+      },
+      "expected": {
+        "i-a": {
+          "code": "OK",
+          "caps": [
+            "echo"
+          ]
+        }
+      },
+      "source": "《权威方案》§10.2（场景包显式声明 `optional` 才放宽）"
+    },
+    {
+      "id": "ap-06-no-user-rejected",
+      "scenario": "无权威 user_id → CAP_DENIED(NO_USER)，整批不进授权面",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ]
+        },
+        "bound_user": "u-alice"
+      },
+      "intents": [
+        {
+          "id": "i-1",
+          "role": "admin"
+        }
+      ],
+      "roles": {
+        "u-alice": {
+          "admin": [
+            "echo"
+          ]
+        }
+      },
+      "expected": {
+        "_batch": {
+          "code": "CAP_DENIED",
+          "detail": "NO_USER"
+        }
+      },
+      "source": "《权威方案》§10.2 授权面向量表（P7.2 逐 intent 求交）"
+    },
+    {
+      "id": "ap-07-duplicate-intent-rejected",
+      "scenario": "同批 ID 重复 → PROTO_BAD_REQUEST(INTENT_ID_DUPLICATE)（避免结论互相覆盖）",
+      "op": "project",
+      "session": {
+        "visible": [
+          "echo"
+        ],
+        "granted": {
+          "u-alice": [
+            "echo"
+          ]
+        },
+        "bound_user": "u-alice"
+      },
+      "user": "u-alice",
+      "intents": [
+        {
+          "id": "i-1",
+          "role": "admin"
+        },
+        {
+          "id": "i-1",
+          "role": "viewer"
+        }
+      ],
+      "roles": {
+        "u-alice": {
+          "admin": [
+            "echo"
+          ]
+        }
+      },
+      "expected": {
+        "_batch": {
+          "code": "PROTO_BAD_REQUEST",
+          "detail": "INTENT_ID_DUPLICATE"
+        }
+      },
+      "source": "《权威方案》§10.2「逐 intent 投影，不把会话当单一授权主体」"
+    },
+    {
+      "id": "ap-08-binding-default-required",
+      "scenario": "场景包未声明 user_binding → required（S9 裁决值）",
+      "op": "binding",
+      "session": {
+        "visible": null,
+        "granted": null
+      },
+      "expected": {
+        "mode": {
+          "code": "OK",
+          "caps": [
+            "required"
+          ]
+        }
+      },
+      "source": "《权威方案》§22 S9（默认 `required`，decisions.md#D-069）"
+    },
+    {
+      "id": "ap-09-binding-optional-declared",
+      "scenario": "场景包显式声明 optional → 生效（显式放宽才放宽）",
+      "op": "binding",
+      "session": {
+        "visible": null,
+        "granted": null
+      },
+      "declared": "optional",
+      "expected": {
+        "mode": {
+          "code": "OK",
+          "caps": [
+            "optional"
+          ]
+        }
+      },
+      "source": "《权威方案》§10.2（场景包显式声明 `optional` 才放宽）"
+    },
+    {
+      "id": "ap-10-binding-unknown-fail-closed",
+      "scenario": "声明拼错（Optional 大写）→ CONFIG_INVALID 且按 required 生效",
+      "op": "binding",
+      "session": {
+        "visible": null,
+        "granted": null
+      },
+      "declared": "Optional",
+      "expected": {
+        "mode": {
+          "code": "CONFIG_INVALID",
+          "detail": "USER_BINDING_UNKNOWN"
+        }
+      },
+      "source": "《权威方案》§10.2（场景包显式声明 `optional` 才放宽）"
+    }
+  ]
+}

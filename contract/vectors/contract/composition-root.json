@@ -1,0 +1,111 @@
+{
+  "batch": "contract",
+  "group": "composition-root",
+  "generator": "tools/gen_catalog",
+  "note": "由 tools/gen_catalog 统一生成（D-032）；merkle 叶前缀再包 0x00 已由 owner 裁决固化（D-021，定义处 §2.5），非空集 root 按此口径，空集常量不变",
+  "cases": [
+    {
+      "id": "composition-empty",
+      "scenario": "空集取域标签常量",
+      "blocks": null,
+      "edges": null,
+      "settings": {
+        "k": "v"
+      },
+      "budget": {
+        "perf": {
+          "boot_ms": 100
+        }
+      },
+      "expected": "sha256:9d3f366d861f446584d3c4bcbf1378755a1b597107002b27c89bb5ca1b8be835"
+    },
+    {
+      "id": "composition-single-block",
+      "scenario": "单积木 + 设置 + 预算（settings/budget 各一片）",
+      "blocks": [
+        {
+          "digest": "sha256:aa",
+          "id": "blk.a",
+          "type": "L1",
+          "version": 1
+        }
+      ],
+      "edges": null,
+      "settings": {
+        "k": "v"
+      },
+      "budget": {
+        "perf": {
+          "boot_ms": 100
+        }
+      },
+      "expected": "sha256:1f5930b2b9110c0b3d8f55bfbe419c29790c0f27c24f4f6038ab7a324d48b1f7"
+    },
+    {
+      "id": "composition-full",
+      "scenario": "两积木 + 一条绑定边 + 设置 + 预算",
+      "blocks": [
+        {
+          "digest": "sha256:aa",
+          "id": "blk.a",
+          "type": "L1",
+          "version": 1
+        },
+        {
+          "digest": "sha256:bb",
+          "id": "blk.b",
+          "type": "L2",
+          "version": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "blk.a",
+          "key": "svc",
+          "kind": "require",
+          "to": "blk.b"
+        }
+      ],
+      "settings": {
+        "k": "v",
+        "strict": true
+      },
+      "budget": {
+        "perf": {
+          "boot_ms": 100,
+          "mem_mb": 256
+        }
+      },
+      "expected": "sha256:b02ba6932b1f016c5f4fd80779cddbc8ba73a978671a364bd5516b78133a6cb8"
+    },
+    {
+      "id": "composition-slot-budget",
+      "scenario": "预算叶取 §11.4 槽位形状：七键齐备（含可空阈值）参与求根",
+      "blocks": [
+        {
+          "digest": "sha256:aa",
+          "id": "blk.a",
+          "type": "L1",
+          "version": 1
+        }
+      ],
+      "edges": null,
+      "settings": {
+        "k": "v"
+      },
+      "budget": {
+        "degrade_actions": [
+          "shrink-context",
+          "drop-tools"
+        ],
+        "degrade_at": 900,
+        "hard_limit": 1000,
+        "on_exceed": "approval",
+        "per": "session",
+        "soft_limit": 500,
+        "unit": "token"
+      },
+      "expected": "sha256:e4a0dfae342a9c47c436087c72390d9c7e77e902a6f05cbd1299323ebbd0f63b"
+    }
+  ]
+}

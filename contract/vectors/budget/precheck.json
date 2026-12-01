@@ -1,0 +1,282 @@
+{
+  "batch": "budget",
+  "group": "precheck",
+  "generator": "tools/gen_catalog",
+  "note": "P7.2 预置的预算侧条目：计量事件形状与枚举、三级裁决严格者优先、声明配套校验。D-086 起声明配套口径为『有 source 才要求 unit/per；无 source 合法』；**不含**累计账本、超限审批接线与 `cost/meter` 落盘（分别见 budget/quota|approval|meter）。`labels.scope=shape_and_tier_only` 钉住边界，避免本批次被当作配额已完成的单一证据。",
+  "sources": [
+    "《权威方案》§11.2 `cost/meter` 字段与枚举",
+    "《权威方案》§11.3 三级配额裁决",
+    "《权威方案》§11.4 条件必填表（有 source 才必须给 `unit` 与 `per`，D-086）"
+  ],
+  "labels": {
+    "ledger": "budget/quota + budget/approval + budget/meter（P8 已落地）",
+    "scope": "shape_and_tier_only"
+  },
+  "cases": [
+    {
+      "id": "bp-01-meter-hub-valid",
+      "scenario": "llm/token 计量由 Hub 执行、字段齐备 → 合法",
+      "op": "meter",
+      "meter": {
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "source": "llm",
+        "unit": "token",
+        "amount": 42,
+        "scene_ref": "scene:base",
+        "session_id": "s-1",
+        "ts": 1,
+        "digest": "sha256:d",
+        "duration_ms": 12,
+        "executor": "hub"
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§11.2 `cost/meter` 字段与枚举"
+    },
+    {
+      "id": "bp-02-meter-node-valid",
+      "scenario": "tool/call 计量由 Node 执行 → 合法（事件仍由 Hub 单写）",
+      "op": "meter",
+      "meter": {
+        "turn_id": "t-2",
+        "user_id": "u-alice",
+        "source": "tool",
+        "unit": "call",
+        "amount": 1,
+        "scene_ref": "scene:base",
+        "session_id": "s-1",
+        "ts": 2,
+        "digest": "sha256:e",
+        "executor": "node"
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§11.2 `cost/meter` 字段与枚举"
+    },
+    {
+      "id": "bp-03-meter-shadow-valid",
+      "scenario": "offload 场景带 shadow_cost（hub/if_hub_render）→ 合法",
+      "op": "meter",
+      "meter": {
+        "turn_id": "t-3",
+        "user_id": "u-alice",
+        "source": "tool",
+        "unit": "ms",
+        "amount": 30,
+        "scene_ref": "scene:base",
+        "session_id": "s-1",
+        "ts": 3,
+        "digest": "sha256:f",
+        "executor": "node",
+        "shadow_cost": {
+          "unit": "ms",
+          "amount": 90,
+          "executor": "hub",
+          "basis": "if_hub_render"
+        }
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§11.2 `cost/meter` 字段与枚举"
+    },
+    {
+      "id": "bp-04-meter-missing-user",
+      "scenario": "缺 user_id → CONFIG_INVALID(METER_MISSING_FIELD)（归因是硬要求）",
+      "op": "meter",
+      "meter": {
+        "turn_id": "t-4",
+        "user_id": "",
+        "source": "llm",
+        "unit": "token",
+        "amount": 1,
+        "scene_ref": "scene:base",
+        "session_id": "s-2",
+        "ts": 4,
+        "digest": "sha256:g",
+        "executor": "hub"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "METER_MISSING_FIELD"
+      },
+      "source": "《权威方案》§11.2 `cost/meter` 字段与枚举"
+    },
+    {
+      "id": "bp-05-meter-bad-source",
+      "scenario": "source=vision 不属枚举 → CONFIG_INVALID(METER_BAD_SOURCE)",
+      "op": "meter",
+      "meter": {
+        "turn_id": "t-5",
+        "user_id": "u-alice",
+        "source": "vision",
+        "unit": "token",
+        "amount": 1,
+        "scene_ref": "scene:base",
+        "session_id": "s-3",
+        "ts": 5,
+        "digest": "sha256:h",
+        "executor": "hub"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "METER_BAD_SOURCE"
+      },
+      "source": "《权威方案》§11.2 `cost/meter` 字段与枚举"
+    },
+    {
+      "id": "bp-06-meter-currency-unit",
+      "scenario": "unit=usd（货币）→ CONFIG_INVALID(METER_BAD_UNIT)（单位必须中性）",
+      "op": "meter",
+      "meter": {
+        "turn_id": "t-6",
+        "user_id": "u-alice",
+        "source": "llm",
+        "unit": "usd",
+        "amount": 1,
+        "scene_ref": "scene:base",
+        "session_id": "s-4",
+        "ts": 6,
+        "digest": "sha256:i",
+        "executor": "hub"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "METER_BAD_UNIT"
+      },
+      "source": "《权威方案》§11.2 `cost/meter` 字段与枚举"
+    },
+    {
+      "id": "bp-07-meter-shadow-on-node",
+      "scenario": "shadow_cost.executor=node → CONFIG_INVALID(SHADOW_BAD_EXECUTOR)（估算只属 Hub）",
+      "op": "meter",
+      "meter": {
+        "turn_id": "t-7",
+        "user_id": "u-alice",
+        "source": "tool",
+        "unit": "ms",
+        "amount": 10,
+        "scene_ref": "scene:base",
+        "session_id": "s-5",
+        "ts": 7,
+        "digest": "sha256:j",
+        "executor": "node",
+        "shadow_cost": {
+          "unit": "ms",
+          "amount": 10,
+          "executor": "node",
+          "basis": "if_hub_render"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "SHADOW_BAD_EXECUTOR"
+      },
+      "source": "《权威方案》§11.2 `cost/meter` 字段与枚举"
+    },
+    {
+      "id": "bp-08-hard-stop-blocks",
+      "scenario": "超 hard_limit → hard_stop 且阻断，码 BUDGET_HARD_STOP",
+      "op": "decide",
+      "decide": {
+        "used": 900,
+        "delta": 200,
+        "hard": 1000
+      },
+      "expected": {
+        "code": "BUDGET_HARD_STOP",
+        "detail": "HARD_LIMIT_EXCEEDED",
+        "tier": "hard_stop",
+        "blocked": true
+      },
+      "source": "《权威方案》§11.3 三级裁决"
+    },
+    {
+      "id": "bp-09-soft-warn-not-blocking",
+      "scenario": "超 soft_limit 未到 hard → soft_warn 不阻断",
+      "op": "decide",
+      "decide": {
+        "used": 600,
+        "delta": 100,
+        "soft": 500,
+        "hard": 1000
+      },
+      "expected": {
+        "code": "OK",
+        "detail": "SOFT_LIMIT_EXCEEDED",
+        "tier": "soft_warn"
+      },
+      "source": "《权威方案》§11.3 三级裁决"
+    },
+    {
+      "id": "bp-10-degrade-partial",
+      "scenario": "到 degrade_at → degrade（部分收敛，不阻断）",
+      "op": "decide",
+      "decide": {
+        "used": 800,
+        "delta": 200,
+        "hard": 2000,
+        "degrade_at": 900
+      },
+      "expected": {
+        "code": "OK",
+        "detail": "DEGRADE_AT_REACHED",
+        "tier": "degrade"
+      },
+      "source": "《权威方案》§11.3 三级裁决"
+    },
+    {
+      "id": "bp-11-hard-wins-over-degrade",
+      "scenario": "同时命中 hard 与 degrade → 取严格者 hard_stop",
+      "op": "decide",
+      "decide": {
+        "used": 900,
+        "delta": 300,
+        "hard": 1000,
+        "degrade_at": 950
+      },
+      "expected": {
+        "code": "BUDGET_HARD_STOP",
+        "detail": "HARD_LIMIT_EXCEEDED",
+        "tier": "hard_stop",
+        "blocked": true
+      },
+      "source": "《权威方案》§11.3 三级裁决"
+    },
+    {
+      "id": "bp-12-declaration-missing-per",
+      "scenario": "声明了 llm 源但未给 per → CONFIG_INVALID(BUDGET_UNIT_OR_PER_MISSING)",
+      "op": "declaration",
+      "declaration": {
+        "sources": [
+          "llm"
+        ],
+        "unit": "token"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_UNIT_OR_PER_MISSING"
+      },
+      "source": "《权威方案》§11.1 / I1（声明计量源时 `budget` 必须给 `unit` 与 `per`）"
+    },
+    {
+      "id": "bp-13-declaration-valid",
+      "scenario": "llm 源 + unit=token + per=turn → 合法（预算进闭包被 lock 覆盖）",
+      "op": "declaration",
+      "declaration": {
+        "sources": [
+          "llm"
+        ],
+        "unit": "token",
+        "per": "turn"
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§11.1 / I1（声明计量源时 `budget` 必须给 `unit` 与 `per`）"
+    }
+  ]
+}

@@ -1,0 +1,461 @@
+{
+  "batch": "budget",
+  "group": "slot",
+  "generator": "tools/gen_catalog",
+  "note": "`settings.budget` 槽位（`soft_limit/hard_limit/degrade_at/unit/per/on_exceed/degrade_actions`）按 §11.4 校验形状，组合按 §2.6 求交——数值取 min、`on_exceed` 取更严者、`degrade_actions` 取并集，`unit`/`per` 为身份键必须逐字一致；跨层放宽（含显式 null 撤额度、漏降级动作）一律 `CONFIG_FORBIDDEN` 并列出双方。槽位进闭包与被 `closure.lock` 覆盖已于 P8.3 ① 落地（D-085）；条件必填门禁于 P8.3 ② 落地（D-086，`budget/required`）。`scene.json` 已迁到槽位形态，遗留 `max_per_turn` 仅作为拒收回归留一条用例。",
+  "sources": [
+    "《权威方案》§11.4 预算槽位（字段、`unit`/`per`、放宽即 `CONFIG_FORBIDDEN`）",
+    "《权威方案》§2.6 只收紧（`min` 求交、null 与未声明可区分、组合顺序无关）"
+  ],
+  "labels": {
+    "digest": "closure.lock（P8.3 ① 已落地，D-085）",
+    "legacy_form": "budget.max_per_turn（已于 D-085 迁移到 hard_limit，保留拒收回归）",
+    "required_done": "P8.3 ② D-086（budget/required）",
+    "scope": "slot_shape_and_tighten_only"
+  },
+  "cases": [
+    {
+      "id": "bs-01-null-is-legal",
+      "scenario": "`budget: null` 合法（无计量 source 时允许），等价于不施加",
+      "op": "parse",
+      "raw": "null",
+      "source": "《权威方案》§11.4（槽位字段与取值域；`budget` 可为 null）",
+      "expected": {
+        "code": "OK",
+        "effective": {}
+      }
+    },
+    {
+      "id": "bs-02-full-slot",
+      "scenario": "完整槽位逐字段落在生效值上，三档映射为裁决入参形状",
+      "op": "parse",
+      "raw": "{\"soft_limit\":500,\"hard_limit\":1000,\"degrade_at\":900,\"unit\":\"token\",\"per\":\"session\",\"on_exceed\":\"approval\",\"degrade_actions\":[\"drop-tools\"]}",
+      "source": "《权威方案》§11.4（槽位字段与取值域；`budget` 可为 null）",
+      "expected": {
+        "code": "OK",
+        "effective": {
+          "soft_limit": 500,
+          "hard_limit": 1000,
+          "degrade_at": 900,
+          "unit": "token",
+          "per": "session",
+          "on_exceed": "approval",
+          "degrade_actions": [
+            "drop-tools"
+          ]
+        }
+      }
+    },
+    {
+      "id": "bs-03-legacy-key-rejected",
+      "scenario": "遗留 `max_per_turn` 不经槽位：未知键即拒（额度不能有两个定义处）",
+      "op": "parse",
+      "raw": "{\"unit\":\"token\",\"per\":\"turn\",\"max_per_turn\":1000}",
+      "source": "《权威方案》§11.4（槽位字段与取值域；`budget` 可为 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_UNKNOWN_FIELD",
+        "field": "max_per_turn"
+      }
+    },
+    {
+      "id": "bs-04-bad-unit",
+      "scenario": "`unit=widget` → CONFIG_INVALID(BUDGET_BAD_UNIT)",
+      "op": "parse",
+      "raw": "{\"unit\":\"widget\",\"per\":\"turn\",\"hard_limit\":10}",
+      "source": "《权威方案》§11.4（槽位字段与取值域；`budget` 可为 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "METER_BAD_UNIT",
+        "field": "unit"
+      }
+    },
+    {
+      "id": "bs-05-bad-per",
+      "scenario": "`per=fortnight` → CONFIG_INVALID(BUDGET_BAD_PER)",
+      "op": "parse",
+      "raw": "{\"unit\":\"token\",\"per\":\"fortnight\",\"hard_limit\":10}",
+      "source": "《权威方案》§11.4（槽位字段与取值域；`budget` 可为 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_BAD_PER",
+        "field": "per"
+      }
+    },
+    {
+      "id": "bs-06-limit-without-unit",
+      "scenario": "声明了额度却没声明 `unit` → CONFIG_INVALID(BUDGET_UNIT_OR_PER_MISSING)",
+      "op": "parse",
+      "raw": "{\"per\":\"turn\",\"hard_limit\":10}",
+      "source": "《权威方案》§11.4（声明计量 source 则至少声明 `unit` 与 `per`）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_UNIT_OR_PER_MISSING",
+        "field": "unit"
+      }
+    },
+    {
+      "id": "bs-07-negative-limit",
+      "scenario": "`hard_limit=-1` → CONFIG_INVALID(BUDGET_NEGATIVE_LIMIT)",
+      "op": "parse",
+      "raw": "{\"unit\":\"token\",\"per\":\"turn\",\"hard_limit\":-1}",
+      "source": "《权威方案》§11.4（槽位字段与取值域；`budget` 可为 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_NEGATIVE_LIMIT",
+        "field": "hard_limit"
+      }
+    },
+    {
+      "id": "bs-08-order-inverted",
+      "scenario": "`soft_limit=900 \u003e degrade_at=500` → CONFIG_INVALID(BUDGET_LIMIT_ORDER)（让某级永不可达）",
+      "op": "parse",
+      "raw": "{\"unit\":\"token\",\"per\":\"turn\",\"soft_limit\":900,\"degrade_at\":500}",
+      "source": "《权威方案》§11.4（槽位字段与取值域；`budget` 可为 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_LIMIT_ORDER",
+        "field": "soft_limit"
+      }
+    },
+    {
+      "id": "bs-09-bad-on-exceed",
+      "scenario": "`on_exceed=ignore` → CONFIG_INVALID(BUDGET_BAD_ON_EXCEED)",
+      "op": "parse",
+      "raw": "{\"unit\":\"token\",\"per\":\"turn\",\"on_exceed\":\"ignore\"}",
+      "source": "《权威方案》§2.6（严格度枚举取更严者，顺序在槽位 schema 中定义）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_BAD_ON_EXCEED",
+        "field": "on_exceed"
+      }
+    },
+    {
+      "id": "bs-10-tightest-min",
+      "scenario": "L1 与 L2 组合逐档取 min：soft 500→300、hard 1000→800、degrade 900→700",
+      "op": "tighten",
+      "layers": [
+        {
+          "level": "L1",
+          "id": "base-min",
+          "raw": "{\"soft_limit\":500,\"hard_limit\":1000,\"degrade_at\":900,\"unit\":\"token\",\"per\":\"session\",\"on_exceed\":\"approval\",\"degrade_actions\":[\"drop-tools\"]}"
+        },
+        {
+          "level": "L2",
+          "id": "scene",
+          "raw": "{\"soft_limit\":300,\"hard_limit\":800,\"degrade_at\":700,\"unit\":\"token\",\"per\":\"session\"}"
+        }
+      ],
+      "source": "《权威方案》§2.6（预算上限取 `min`，null 视为不施加）",
+      "expected": {
+        "code": "OK",
+        "effective": {
+          "soft_limit": 300,
+          "hard_limit": 800,
+          "degrade_at": 700,
+          "unit": "token",
+          "per": "session",
+          "on_exceed": "approval",
+          "degrade_actions": [
+            "drop-tools"
+          ]
+        }
+      }
+    },
+    {
+      "id": "bs-11-unset-inherits",
+      "scenario": "子层只声明 `hard_limit`（并同步下调 `degrade_at`）→ 其余键继承，不算放宽",
+      "op": "tighten",
+      "layers": [
+        {
+          "level": "L1",
+          "id": "base-min",
+          "raw": "{\"soft_limit\":500,\"hard_limit\":1000,\"degrade_at\":900,\"unit\":\"token\",\"per\":\"session\",\"on_exceed\":\"approval\",\"degrade_actions\":[\"drop-tools\"]}"
+        },
+        {
+          "level": "L2",
+          "id": "scene",
+          "raw": "{\"hard_limit\":600,\"degrade_at\":550,\"unit\":\"token\",\"per\":\"session\"}"
+        }
+      ],
+      "source": "《权威方案》§2.6（预算上限取 `min`，null 视为不施加）",
+      "expected": {
+        "code": "OK",
+        "effective": {
+          "soft_limit": 500,
+          "hard_limit": 600,
+          "degrade_at": 550,
+          "unit": "token",
+          "per": "session",
+          "on_exceed": "approval",
+          "degrade_actions": [
+            "drop-tools"
+          ]
+        }
+      }
+    },
+    {
+      "id": "bs-12-explicit-null-relaxes",
+      "scenario": "子层显式 `hard_limit: null` 撤掉父层额度 → CONFIG_FORBIDDEN(BUDGET_LIMIT_LOOSENED)",
+      "op": "tighten",
+      "layers": [
+        {
+          "level": "L1",
+          "id": "base-min",
+          "raw": "{\"soft_limit\":500,\"hard_limit\":1000,\"degrade_at\":900,\"unit\":\"token\",\"per\":\"session\",\"on_exceed\":\"approval\",\"degrade_actions\":[\"drop-tools\"]}"
+        },
+        {
+          "level": "L2",
+          "id": "scene",
+          "raw": "{\"hard_limit\":null,\"unit\":\"token\",\"per\":\"session\"}"
+        }
+      ],
+      "source": "《权威方案》§2.6（显式声明与未声明在审计上可区分）",
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "BUDGET_LIMIT_LOOSENED",
+        "field": "hard_limit",
+        "parties": [
+          "base-min",
+          "scene"
+        ]
+      }
+    },
+    {
+      "id": "bs-13-limit-increase",
+      "scenario": "子层把 `hard_limit` 从 1000 提到 5000 → CONFIG_FORBIDDEN(BUDGET_LIMIT_LOOSENED) 并列出双方",
+      "op": "tighten",
+      "layers": [
+        {
+          "level": "L1",
+          "id": "base-min",
+          "raw": "{\"soft_limit\":500,\"hard_limit\":1000,\"degrade_at\":900,\"unit\":\"token\",\"per\":\"session\",\"on_exceed\":\"approval\",\"degrade_actions\":[\"drop-tools\"]}"
+        },
+        {
+          "level": "L2",
+          "id": "scene",
+          "raw": "{\"hard_limit\":5000,\"unit\":\"token\",\"per\":\"session\"}"
+        }
+      ],
+      "source": "《权威方案》§11.4（扩展/组合只能降低额度、加严 `on_exceed`；放宽 → `CONFIG_FORBIDDEN`）",
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "BUDGET_LIMIT_LOOSENED",
+        "field": "hard_limit",
+        "parties": [
+          "base-min",
+          "scene"
+        ]
+      }
+    },
+    {
+      "id": "bs-14-unit-changed",
+      "scenario": "子层把 `unit` 从 token 换成 call（记账口径变了）→ CONFIG_FORBIDDEN(BUDGET_UNIT_CHANGED)",
+      "op": "tighten",
+      "layers": [
+        {
+          "level": "L1",
+          "id": "base-min",
+          "raw": "{\"soft_limit\":500,\"hard_limit\":1000,\"degrade_at\":900,\"unit\":\"token\",\"per\":\"session\",\"on_exceed\":\"approval\",\"degrade_actions\":[\"drop-tools\"]}"
+        },
+        {
+          "level": "L2",
+          "id": "scene",
+          "raw": "{\"unit\":\"call\",\"per\":\"session\"}"
+        }
+      ],
+      "source": "《权威方案》§11.4（`unit`/`per` 决定记账口径与累计窗口）",
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "BUDGET_UNIT_CHANGED",
+        "field": "unit",
+        "parties": [
+          "base-min",
+          "scene"
+        ]
+      }
+    },
+    {
+      "id": "bs-15-per-changed",
+      "scenario": "子层把 `per` 从 session 换成 turn（已用额度等于清零）→ CONFIG_FORBIDDEN(BUDGET_PER_CHANGED)",
+      "op": "tighten",
+      "layers": [
+        {
+          "level": "L1",
+          "id": "base-min",
+          "raw": "{\"soft_limit\":500,\"hard_limit\":1000,\"degrade_at\":900,\"unit\":\"token\",\"per\":\"session\",\"on_exceed\":\"approval\",\"degrade_actions\":[\"drop-tools\"]}"
+        },
+        {
+          "level": "L2",
+          "id": "scene",
+          "raw": "{\"unit\":\"token\",\"per\":\"turn\"}"
+        }
+      ],
+      "source": "《权威方案》§11.4（`unit`/`per` 决定记账口径与累计窗口）",
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "BUDGET_PER_CHANGED",
+        "field": "per",
+        "parties": [
+          "base-min",
+          "scene"
+        ]
+      }
+    },
+    {
+      "id": "bs-16-on-exceed-tightened",
+      "scenario": "`on_exceed` 由 warn 加严到 stop → 通过，生效值取更严者",
+      "op": "tighten",
+      "layers": [
+        {
+          "level": "L1",
+          "id": "base-min",
+          "raw": "{\"unit\":\"token\",\"per\":\"session\",\"on_exceed\":\"warn\"}"
+        },
+        {
+          "level": "L2",
+          "id": "scene",
+          "raw": "{\"unit\":\"token\",\"per\":\"session\",\"on_exceed\":\"stop\"}"
+        }
+      ],
+      "source": "《权威方案》§2.6（严格度枚举取更严者，顺序在槽位 schema 中定义）",
+      "expected": {
+        "code": "OK",
+        "effective": {
+          "unit": "token",
+          "per": "session",
+          "on_exceed": "stop"
+        }
+      }
+    },
+    {
+      "id": "bs-17-on-exceed-loosened",
+      "scenario": "`on_exceed` 由 stop 放松到 warn → CONFIG_FORBIDDEN(BUDGET_ON_EXCEED_LOOSENED)",
+      "op": "tighten",
+      "layers": [
+        {
+          "level": "L1",
+          "id": "base-min",
+          "raw": "{\"unit\":\"token\",\"per\":\"session\",\"on_exceed\":\"stop\"}"
+        },
+        {
+          "level": "L2",
+          "id": "scene",
+          "raw": "{\"unit\":\"token\",\"per\":\"session\",\"on_exceed\":\"warn\"}"
+        }
+      ],
+      "source": "《权威方案》§11.4（扩展/组合只能降低额度、加严 `on_exceed`；放宽 → `CONFIG_FORBIDDEN`）",
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "BUDGET_ON_EXCEED_LOOSENED",
+        "field": "on_exceed",
+        "parties": [
+          "base-min",
+          "scene"
+        ]
+      }
+    },
+    {
+      "id": "bs-18-degrade-action-dropped",
+      "scenario": "子层漏掉父层的降级动作（把降级做浅）→ CONFIG_FORBIDDEN(BUDGET_DEGRADE_ACTION_DROPPED)",
+      "op": "tighten",
+      "layers": [
+        {
+          "level": "L1",
+          "id": "base-min",
+          "raw": "{\"unit\":\"token\",\"per\":\"session\",\"degrade_actions\":[\"drop-tools\"]}"
+        },
+        {
+          "level": "L2",
+          "id": "scene",
+          "raw": "{\"unit\":\"token\",\"per\":\"session\",\"degrade_actions\":[\"shrink-context\"]}"
+        }
+      ],
+      "source": "《权威方案》§11.4（扩展/组合只能降低额度、加严 `on_exceed`；放宽 → `CONFIG_FORBIDDEN`）",
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "BUDGET_DEGRADE_ACTION_DROPPED",
+        "field": "degrade_actions",
+        "parties": [
+          "base-min",
+          "scene"
+        ]
+      }
+    },
+    {
+      "id": "bs-19-same-level-folds-by-min",
+      "scenario": "同层两包（L2）给出 500 与 1000 → 取 min=500，同层不判放宽（已定义的 `tightest` 运算）",
+      "op": "tighten",
+      "layers": [
+        {
+          "level": "L2",
+          "id": "pkg-a",
+          "raw": "{\"hard_limit\":500,\"unit\":\"token\",\"per\":\"session\"}"
+        },
+        {
+          "level": "L2",
+          "id": "pkg-b",
+          "raw": "{\"hard_limit\":1000,\"unit\":\"token\",\"per\":\"session\"}"
+        }
+      ],
+      "source": "《权威方案》§2.6（预算上限取 `min`，null 视为不施加）",
+      "expected": {
+        "code": "OK",
+        "effective": {
+          "hard_limit": 500,
+          "unit": "token",
+          "per": "session"
+        }
+      }
+    },
+    {
+      "id": "bs-20-combined-order-inverted",
+      "scenario": "父层只给 hard=100、子层只给 degrade_at=900 → 组合后倒置，CONFIG_INVALID(BUDGET_LIMIT_ORDER)",
+      "op": "tighten",
+      "layers": [
+        {
+          "level": "L1",
+          "id": "base-min",
+          "raw": "{\"hard_limit\":100,\"unit\":\"token\",\"per\":\"session\"}"
+        },
+        {
+          "level": "L2",
+          "id": "scene",
+          "raw": "{\"degrade_at\":900,\"unit\":\"token\",\"per\":\"session\"}"
+        }
+      ],
+      "source": "《权威方案》§11.4（槽位字段与取值域；`budget` 可为 null）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_LIMIT_ORDER",
+        "field": "degrade_at"
+      }
+    },
+    {
+      "id": "bs-21-bad-level",
+      "scenario": "层名不在 L0–L3 → CONFIG_INVALID(BUDGET_BAD_LEVEL)（方向无从判定，不能猜）",
+      "op": "tighten",
+      "layers": [
+        {
+          "level": "L1",
+          "id": "base-min",
+          "raw": "{\"soft_limit\":500,\"hard_limit\":1000,\"degrade_at\":900,\"unit\":\"token\",\"per\":\"session\",\"on_exceed\":\"approval\",\"degrade_actions\":[\"drop-tools\"]}"
+        },
+        {
+          "level": "L9",
+          "id": "scene",
+          "raw": "{\"hard_limit\":800,\"unit\":\"token\",\"per\":\"session\"}"
+        }
+      ],
+      "source": "《权威方案》§2.6（预算上限取 `min`，null 视为不施加）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_BAD_LEVEL",
+        "field": "level",
+        "parties": [
+          "scene"
+        ]
+      }
+    }
+  ]
+}

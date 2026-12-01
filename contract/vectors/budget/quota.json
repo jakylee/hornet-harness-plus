@@ -1,0 +1,506 @@
+{
+  "batch": "budget",
+  "group": "quota",
+  "generator": "tools/gen_catalog",
+  "note": "P8.2 ①落地：累计账本 `used` 按 `(per, unit)` 归集，异单位不混账、窗口关闭即回收；三级裁决走唯一实现 `budgetpre.Decide`，硬停回 `BUDGET_HARD_STOP` 并阻断、软限只发一次 `budget/warn` 不阻断、降级不阻断；限额表封印后改写回 `CONFIG_FORBIDDEN`；账本只记已落事实（append 失败不记账）。**不含**超限复用审批接线（P8.2 ②，`budget/approval`）与预算条件必填（P8.3 ②，`budget/required`）/lock 覆盖（P8.3 ①）。",
+  "sources": [
+    "《权威方案》§11.3 三级配额裁决与 `budget/warn`",
+    "《权威方案》§11.4 预算槽位（`per`/`unit`）与裁决延迟 O(1) 查表",
+    "《权威方案》§9.4 裁决语义不可被配置降掉（I6）"
+  ],
+  "labels": {
+    "approval_pending": "P8.2",
+    "required_done": "P8.3 ② D-086（budget/required）",
+    "scope": "ledger_used_and_tier_verdict"
+  },
+  "cases": [
+    {
+      "id": "bq-01-ledger-accumulates-session",
+      "scenario": "会话窗口两笔 400+500 → used=900（未声明限额则不施加）",
+      "op": "precall",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "call": {
+        "turn_id": "t-2",
+        "user_id": "u-alice",
+        "session_id": "s-1",
+        "scene_ref": "scene:base",
+        "delta": 0
+      },
+      "source": "《权威方案》§11.3（累计账本 `used` 是三级裁决的唯一输入）",
+      "expected": {
+        "code": "OK",
+        "used": 900,
+        "counted": 2
+      }
+    },
+    {
+      "id": "bq-02-hard-stop-blocks-on-ledger",
+      "scenario": "账本已 900、本次 200、hard=1000 → hard_stop 阻断，码 BUDGET_HARD_STOP",
+      "op": "precall",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "call": {
+        "turn_id": "t-2",
+        "user_id": "u-alice",
+        "session_id": "s-1",
+        "scene_ref": "scene:base",
+        "delta": 200
+      },
+      "source": "《权威方案》§11.3（软告警不阻断 / 硬停阻断 / 降级部分收敛）",
+      "expected": {
+        "code": "BUDGET_HARD_STOP",
+        "detail": "HARD_LIMIT_EXCEEDED",
+        "tier": "hard_stop",
+        "blocked": true,
+        "used": 900,
+        "counted": 2
+      }
+    },
+    {
+      "id": "bq-03-soft-warn-not-blocking",
+      "scenario": "账本 600 超 soft=500 未到 hard → soft_warn，发一次 `budget/warn` 不阻断",
+      "op": "precall",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 500,
+        "hard": 1000
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 600
+        }
+      ],
+      "call": {
+        "turn_id": "t-2",
+        "user_id": "u-alice",
+        "session_id": "s-1",
+        "scene_ref": "scene:base",
+        "delta": 0
+      },
+      "source": "《权威方案》§11.3（软告警不阻断 / 硬停阻断 / 降级部分收敛）",
+      "expected": {
+        "code": "OK",
+        "detail": "SOFT_LIMIT_EXCEEDED",
+        "tier": "soft_warn",
+        "used": 600,
+        "warns": 1,
+        "counted": 1
+      }
+    },
+    {
+      "id": "bq-04-degrade-at-reached",
+      "scenario": "账本到 degrade_at=900 → degrade（部分收敛、不阻断）",
+      "op": "precall",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "hard": 2000,
+        "degrade_at": 900
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "call": {
+        "turn_id": "t-2",
+        "user_id": "u-alice",
+        "session_id": "s-1",
+        "scene_ref": "scene:base",
+        "delta": 0
+      },
+      "source": "《权威方案》§11.3（软告警不阻断 / 硬停阻断 / 降级部分收敛）",
+      "expected": {
+        "code": "OK",
+        "detail": "DEGRADE_AT_REACHED",
+        "tier": "degrade",
+        "used": 900,
+        "counted": 2
+      }
+    },
+    {
+      "id": "bq-05-hard-wins-over-degrade",
+      "scenario": "同时命中 degrade 与 hard → 取严格者 hard_stop",
+      "op": "precall",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "hard": 1000,
+        "degrade_at": 900
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 400
+        },
+        {
+          "session_id": "s-1",
+          "amount": 500
+        }
+      ],
+      "call": {
+        "turn_id": "t-2",
+        "user_id": "u-alice",
+        "session_id": "s-1",
+        "scene_ref": "scene:base",
+        "delta": 200
+      },
+      "source": "《权威方案》§11.3（软告警不阻断 / 硬停阻断 / 降级部分收敛）",
+      "expected": {
+        "code": "BUDGET_HARD_STOP",
+        "detail": "HARD_LIMIT_EXCEEDED",
+        "tier": "hard_stop",
+        "blocked": true,
+        "used": 900,
+        "counted": 2
+      }
+    },
+    {
+      "id": "bq-06-no-limits-no-warn",
+      "scenario": "三档全为 null → 不施加、不告警、不额外往返（本地判定）",
+      "op": "precall",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 1000000
+        }
+      ],
+      "call": {
+        "turn_id": "t-2",
+        "user_id": "u-alice",
+        "session_id": "s-1",
+        "scene_ref": "scene:base",
+        "delta": 1000000
+      },
+      "source": "《权威方案》§11.4（`soft_limit=null` 时零额外开销、本地 O(1) 查表）",
+      "expected": {
+        "code": "OK",
+        "used": 1000000,
+        "counted": 1
+      }
+    },
+    {
+      "id": "bq-07-mixed-unit-not-booked",
+      "scenario": "账本 unit=token，投入一条 call=5 → 不计入（混单位求和等于伪造用量）",
+      "op": "precall",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "unit": "call",
+          "amount": 5
+        }
+      ],
+      "call": {
+        "turn_id": "t-2",
+        "user_id": "u-alice",
+        "session_id": "s-1",
+        "scene_ref": "scene:base",
+        "delta": 0
+      },
+      "source": "《权威方案》§11.4（`per` 决定累计窗口，`unit` 决定记账口径）",
+      "expected": {
+        "code": "OK",
+        "skipped": 1
+      }
+    },
+    {
+      "id": "bq-08-per-turn-windows-isolated",
+      "scenario": "per=turn：t-1 记 100、t-2 记 200 → 查 t-1 得 100",
+      "op": "precall",
+      "ledger": {
+        "per": "turn",
+        "unit": "token"
+      },
+      "seed": [
+        {
+          "turn_id": "t-1",
+          "amount": 100
+        },
+        {
+          "turn_id": "t-2",
+          "amount": 200
+        }
+      ],
+      "call": {
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "session_id": "s-1",
+        "scene_ref": "scene:base",
+        "delta": 0
+      },
+      "source": "《权威方案》§11.4（`per` 决定累计窗口，`unit` 决定记账口径）",
+      "expected": {
+        "code": "OK",
+        "used": 100,
+        "counted": 2
+      }
+    },
+    {
+      "id": "bq-09-per-user-sums-sessions",
+      "scenario": "per=user：两个会话各 150 → 用户窗口 300（窗口由 per 决定，不由会话数决定）",
+      "op": "precall",
+      "ledger": {
+        "per": "user",
+        "unit": "token"
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 150
+        },
+        {
+          "session_id": "s-2",
+          "amount": 150
+        }
+      ],
+      "call": {
+        "turn_id": "t-9",
+        "user_id": "u-alice",
+        "session_id": "s-2",
+        "scene_ref": "scene:base",
+        "delta": 0
+      },
+      "source": "《权威方案》§11.4（`per` 决定累计窗口，`unit` 决定记账口径）",
+      "expected": {
+        "code": "OK",
+        "used": 300,
+        "counted": 2
+      }
+    },
+    {
+      "id": "bq-10-retire-releases-window",
+      "scenario": "窗口闭合收回：记 70 后 retire → used 归零（账本不随会话无限增长）",
+      "op": "retire",
+      "ledger": {
+        "per": "turn",
+        "unit": "token"
+      },
+      "seed": [
+        {
+          "turn_id": "t-1",
+          "amount": 70
+        }
+      ],
+      "call": {
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "session_id": "s-1",
+        "scene_ref": "scene:base",
+        "delta": 0
+      },
+      "source": "《权威方案》§11.3（累计账本 `used` 是三级裁决的唯一输入）",
+      "expected": {
+        "code": "OK",
+        "counted": 1
+      }
+    },
+    {
+      "id": "bq-11-sealed-table-immutable",
+      "scenario": "限额表封印后改额度 → CONFIG_FORBIDDEN(BUDGET_SLOT_SEALED)（预算是闭包字段）",
+      "op": "seal",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "hard": 100
+      },
+      "seal_with": {
+        "hard": 10000
+      },
+      "source": "《权威方案》§11.4（预算是闭包字段，封印后不可改写）",
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "BUDGET_SLOT_SEALED"
+      }
+    },
+    {
+      "id": "bq-12-slot-order-inverted",
+      "scenario": "soft=900 \u003e hard=100 → CONFIG_INVALID(BUDGET_LIMIT_ORDER)（倒置让某级永不可达）",
+      "op": "table",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "soft": 900,
+        "hard": 100
+      },
+      "source": "《权威方案》§11.4（预算是闭包字段，封印后不可改写）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_LIMIT_ORDER"
+      }
+    },
+    {
+      "id": "bq-13-negative-limit-rejected",
+      "scenario": "hard=-1 → CONFIG_INVALID(BUDGET_NEGATIVE_LIMIT)",
+      "op": "table",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "hard": -1
+      },
+      "source": "《权威方案》§11.4（预算是闭包字段，封印后不可改写）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_NEGATIVE_LIMIT"
+      }
+    },
+    {
+      "id": "bq-14-negative-delta-rejected",
+      "scenario": "delta=-1 → CONFIG_INVALID(BUDGET_NEGATIVE_DELTA)（不得用负预扣倒刷账本）",
+      "op": "precall",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "hard": 10
+      },
+      "call": {
+        "turn_id": "t-2",
+        "user_id": "u-alice",
+        "session_id": "s-1",
+        "scene_ref": "scene:base",
+        "delta": -1
+      },
+      "source": "《权威方案》§11.3（累计账本 `used` 是三级裁决的唯一输入）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_NEGATIVE_DELTA"
+      }
+    },
+    {
+      "id": "bq-15-missing-scope-rejected",
+      "scenario": "per=session 但请求无 session_id → CONFIG_INVALID(BUDGET_SCOPE_MISSING)（不得落进空窗口）",
+      "op": "precall",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "limits": {
+        "hard": 10
+      },
+      "call": {
+        "turn_id": "t-1",
+        "user_id": "u-alice",
+        "scene_ref": "scene:base",
+        "delta": 0
+      },
+      "source": "《权威方案》§11.3（累计账本 `used` 是三级裁决的唯一输入）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_SCOPE_MISSING"
+      }
+    },
+    {
+      "id": "bq-16-unknown-per-rejected",
+      "scenario": "per=fortnight → CONFIG_INVALID(BUDGET_BAD_PER)（周期取值域单点定义）",
+      "op": "ledger",
+      "ledger": {
+        "per": "fortnight",
+        "unit": "token"
+      },
+      "source": "《权威方案》§11.4（`per` 决定累计窗口，`unit` 决定记账口径）",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "BUDGET_BAD_PER"
+      }
+    },
+    {
+      "id": "bq-17-sink-books-after-fact",
+      "scenario": "落盘即记账：一条 40 入链后账本 40（事实链 1 条）",
+      "op": "sink",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 40
+        }
+      ],
+      "source": "《权威方案》§11.3（累计账本 `used` 是三级裁决的唯一输入）",
+      "expected": {
+        "code": "OK",
+        "used": 40,
+        "facts": 1,
+        "counted": 1
+      }
+    },
+    {
+      "id": "bq-18-sink-fail-no-booking",
+      "scenario": "事实链 append 失败 → 不记账（否则出现“账上有、链上无”的幽灵用量）",
+      "op": "sink",
+      "ledger": {
+        "per": "session",
+        "unit": "token"
+      },
+      "seed": [
+        {
+          "session_id": "s-1",
+          "amount": 40
+        }
+      ],
+      "fact_fail": true,
+      "source": "《权威方案》§11.3（累计账本 `used` 是三级裁决的唯一输入）",
+      "expected": {
+        "code": "OK"
+      }
+    }
+  ]
+}

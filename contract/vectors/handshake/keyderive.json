@@ -1,0 +1,129 @@
+{
+  "batch": "handshake",
+  "group": "keyderive-rekey",
+  "generator": "tools/gen_catalog",
+  "note": "固定 shared 与 transcript 仅用于向量复现，不代表生产密钥策略；派生值由 kdf.Derive 现算，rekey 判定由 rekey.Manager 现跑；salt 中 kid 取 4 字节大端已由 owner 裁决固化（D-022，定义处 §14.1.1）；由 tools/gen_catalog 统一生成（D-032）",
+  "shared_hex": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+  "transcript_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "sid_tag_hex": "00112233",
+  "rounds": [
+    {
+      "kid": 0,
+      "c2s_hex": "a27f2936a6f2fbc8253009be8c0a6de3755320e05cc8f170288e25a45c5054e8",
+      "s2c_hex": "712d8bb8c27a59381717319d183d042efdfa5a3ee75a7cf740b7e43ba3ff3f3d",
+      "mac_hex": "614fe303f1d575033db42600d505a7c7ab5fa498f7294371b0eb28a8b23fe9a5"
+    },
+    {
+      "kid": 1,
+      "c2s_hex": "b9ddfb18be30379ec05ed85f716e87b0362b099debea8ebff678a62a7fa8d7f2",
+      "s2c_hex": "704ea2afd238cfc2fa9beff46afcf527173edcdaa37777b73d1dc1bbaa5d6475",
+      "mac_hex": "232aea7a167a82860fb3617691fd51b117daf495081d8060ce46da000d7549bf"
+    },
+    {
+      "kid": 2,
+      "c2s_hex": "4802936d769e3669265424c1b507f2c52460535d97a772ca523d1f89df0190ee",
+      "s2c_hex": "d3558f1fbcbc88e5d564bbe163a08f8e06d19125797db6100d3462bd169738d1",
+      "mac_hex": "f61f075485c3bde73b89e721073f35631e046ad18a4c49bc4335d6897d56876d"
+    }
+  ],
+  "cases": [
+    {
+      "id": "rekey-increment-ok",
+      "scenario": "kid 0→1 允许",
+      "input": {
+        "from": 0,
+        "to": 1
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "observed": {
+        "code": "OK"
+      },
+      "pass": true
+    },
+    {
+      "id": "rekey-skip-rejected",
+      "scenario": "kid 0→2 跳号",
+      "input": {
+        "from": 0,
+        "to": 2
+      },
+      "expected": {
+        "code": "PROTO_REKEY_INVALID",
+        "detail": "KID_NOT_INCREMENTAL"
+      },
+      "observed": {
+        "code": "PROTO_REKEY_INVALID",
+        "detail": "KID_NOT_INCREMENTAL"
+      },
+      "pass": true
+    },
+    {
+      "id": "rekey-rollback-rejected",
+      "scenario": "kid 1→0 回退",
+      "input": {
+        "from": 1,
+        "to": 0
+      },
+      "expected": {
+        "code": "PROTO_REKEY_INVALID",
+        "detail": "KID_ROLLBACK"
+      },
+      "observed": {
+        "code": "PROTO_REKEY_INVALID",
+        "detail": "KID_ROLLBACK"
+      },
+      "pass": true
+    },
+    {
+      "id": "rekey-duplicate-rejected",
+      "scenario": "kid 1→1 重复",
+      "input": {
+        "from": 1,
+        "to": 1
+      },
+      "expected": {
+        "code": "PROTO_REKEY_INVALID",
+        "detail": "KID_REPLAYED"
+      },
+      "observed": {
+        "code": "PROTO_REKEY_INVALID",
+        "detail": "KID_REPLAYED"
+      },
+      "pass": true
+    },
+    {
+      "id": "rekey-prev-inflight-ok",
+      "scenario": "rekey 后在途帧用上一代解开",
+      "input": {
+        "kid": 0,
+        "seq": 11
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "observed": {
+        "code": "OK"
+      },
+      "pass": true
+    },
+    {
+      "id": "nonce-seq-bound",
+      "scenario": "nonce 绑定 seq，错位必须解封失败",
+      "input": {
+        "open_seq": 13,
+        "seq": 12
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "FRAME_AUTH_FAILED"
+      },
+      "observed": {
+        "code": "AUTH_FAILED",
+        "detail": "FRAME_AUTH_FAILED"
+      },
+      "pass": true
+    }
+  ]
+}

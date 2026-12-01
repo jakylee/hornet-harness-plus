@@ -1,0 +1,886 @@
+{
+  "batch": "scene/snapshot",
+  "group": "scene",
+  "generator": "tools/gen_catalog",
+  "note": "scene/snapshot 向量（P5.1）：字段集与摘要口径按 §4.3，perf 与 budget 分开记录、缺失声明按 null 参与摘要；`turn/start` 前必须已落快照且 seq 严格小于本回合，闭包或场景摘要不一致一律 SCENE_SNAPSHOT_STALE，不提供先跑再补。",
+  "cases": [
+    {
+      "id": "ss-01",
+      "scenario": "strict 场景：十一个摘要齐备，快照摘要由全文给出",
+      "op": "build",
+      "input": {
+        "scene": {
+          "budget": {
+            "max_per_turn": 1000,
+            "per": "turn",
+            "unit": "token"
+          },
+          "capabilities": {
+            "kind_allow": [],
+            "node_declare": "hello"
+          },
+          "contract": {
+            "policy": "compatible"
+          },
+          "name": "minimal-echo",
+          "overlay_policy": {
+            "slots": {},
+            "tighten_only": [
+              "security.profile"
+            ]
+          },
+          "perf": {
+            "boot_ms": 100,
+            "max_rss_mb": 256,
+            "step_p95_ms": 600
+          },
+          "security": {
+            "app_layer": {},
+            "profile": "strict"
+          },
+          "settings": {
+            "loop": {
+              "max_steps": 8
+            },
+            "memory": {
+              "scopes": [
+                "session"
+              ]
+            },
+            "tools": {
+              "allow": [
+                "echo.route"
+              ],
+              "deny": []
+            }
+          }
+        },
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "settings_digest": "sha256:8b9cd3ad5f19125a68143216ca731e0b2d9df72fff4d694e7d957f2cea01b0be",
+          "perf_digest": "sha256:fa0ac689ee315da4c4745fc995ced7c6ba81ef8f30589678b82d5641aeae9660",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:cc50b0e841ff04d6735eae5f2cdff9bc7451227ffd55574413f8fbc19ea44dbb",
+          "memory_scope_digest": "sha256:4c8e1cc72baafbeab69e414b35c559355214ebb047bf63b68fc7fbd82719ba10",
+          "budget_digest": "sha256:1fe166b92cc73521d7de3e3988f0f5cbc9e658b7d5e1c7be77d14fa4bd388f8b",
+          "security_profile_digest": "sha256:eb22f3b98312fea330dc865a8d5a2c6884d50ae02a078cb4dd114dac07d01d37"
+        },
+        "snapshot_digest": "sha256:11ec51e0703444505c4ed31dcb09985dce59f42a9d4422ccb6e23696293b950b"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    },
+    {
+      "id": "ss-02",
+      "scenario": "standard 档：granted_caps 摘要随档位变化",
+      "op": "build",
+      "input": {
+        "scene": {
+          "budget": {
+            "max_per_turn": 1000,
+            "per": "turn",
+            "unit": "token"
+          },
+          "capabilities": {
+            "kind_allow": [],
+            "node_declare": "hello"
+          },
+          "contract": {
+            "policy": "compatible"
+          },
+          "name": "minimal-echo",
+          "overlay_policy": {
+            "slots": {},
+            "tighten_only": [
+              "security.profile"
+            ]
+          },
+          "perf": {
+            "boot_ms": 100,
+            "max_rss_mb": 256,
+            "step_p95_ms": 600
+          },
+          "security": {
+            "app_layer": {},
+            "profile": "standard"
+          },
+          "settings": {
+            "loop": {
+              "max_steps": 8
+            },
+            "memory": {
+              "scopes": [
+                "session"
+              ]
+            },
+            "tools": {
+              "allow": [
+                "echo.route"
+              ],
+              "deny": []
+            }
+          }
+        },
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "settings_digest": "sha256:8b9cd3ad5f19125a68143216ca731e0b2d9df72fff4d694e7d957f2cea01b0be",
+          "perf_digest": "sha256:fa0ac689ee315da4c4745fc995ced7c6ba81ef8f30589678b82d5641aeae9660",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:6adce0148cb39b00186b2c7e061c5057d831c0b9e248c4aa2b84dde2c3544f13",
+          "memory_scope_digest": "sha256:4c8e1cc72baafbeab69e414b35c559355214ebb047bf63b68fc7fbd82719ba10",
+          "budget_digest": "sha256:1fe166b92cc73521d7de3e3988f0f5cbc9e658b7d5e1c7be77d14fa4bd388f8b",
+          "security_profile_digest": "sha256:29221e695491c19f026eccf82ccd3ebc8a911d95071e1469e86fe8a38ffa1e51"
+        },
+        "snapshot_digest": "sha256:ea341497e7bcc13783ffc76594ad71153db0dad1269f3220248822731e31fbab"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    },
+    {
+      "id": "ss-03",
+      "scenario": "app_layer 关闭字段级保护：granted_caps 与 security_profile 两处摘要同时变化",
+      "op": "build",
+      "input": {
+        "scene": {
+          "budget": {
+            "max_per_turn": 1000,
+            "per": "turn",
+            "unit": "token"
+          },
+          "capabilities": {
+            "kind_allow": [],
+            "node_declare": "hello"
+          },
+          "contract": {
+            "policy": "compatible"
+          },
+          "name": "minimal-echo",
+          "overlay_policy": {
+            "slots": {},
+            "tighten_only": [
+              "security.profile"
+            ]
+          },
+          "perf": {
+            "boot_ms": 100,
+            "max_rss_mb": 256,
+            "step_p95_ms": 600
+          },
+          "security": {
+            "app_layer": {
+              "field_level_protection": false
+            },
+            "profile": "strict"
+          },
+          "settings": {
+            "loop": {
+              "max_steps": 8
+            },
+            "memory": {
+              "scopes": [
+                "session"
+              ]
+            },
+            "tools": {
+              "allow": [
+                "echo.route"
+              ],
+              "deny": []
+            }
+          }
+        },
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "settings_digest": "sha256:8b9cd3ad5f19125a68143216ca731e0b2d9df72fff4d694e7d957f2cea01b0be",
+          "perf_digest": "sha256:fa0ac689ee315da4c4745fc995ced7c6ba81ef8f30589678b82d5641aeae9660",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:e9656935ba09509e095ab2d8d22c54278e045456d58c4e6cab97c9b81894ce02",
+          "memory_scope_digest": "sha256:4c8e1cc72baafbeab69e414b35c559355214ebb047bf63b68fc7fbd82719ba10",
+          "budget_digest": "sha256:1fe166b92cc73521d7de3e3988f0f5cbc9e658b7d5e1c7be77d14fa4bd388f8b",
+          "security_profile_digest": "sha256:854fa950130a4e1b9861672db875e2f9a3ff01d4805e46a43ac43756d45ae35e"
+        },
+        "snapshot_digest": "sha256:42ecf284a2697d6bde03d42e9e09e2167f8bdb40c9978d7256ddafb20b4c376e"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    },
+    {
+      "id": "ss-04",
+      "scenario": "改 perf 槽：只动 perf_digest，budget_digest 不变",
+      "op": "build",
+      "input": {
+        "scene": {
+          "budget": {
+            "max_per_turn": 1000,
+            "per": "turn",
+            "unit": "token"
+          },
+          "capabilities": {
+            "kind_allow": [],
+            "node_declare": "hello"
+          },
+          "contract": {
+            "policy": "compatible"
+          },
+          "name": "minimal-echo",
+          "overlay_policy": {
+            "slots": {},
+            "tighten_only": [
+              "security.profile"
+            ]
+          },
+          "perf": {
+            "boot_ms": 120,
+            "max_rss_mb": 256,
+            "step_p95_ms": 600
+          },
+          "security": {
+            "app_layer": {},
+            "profile": "strict"
+          },
+          "settings": {
+            "loop": {
+              "max_steps": 8
+            },
+            "memory": {
+              "scopes": [
+                "session"
+              ]
+            },
+            "tools": {
+              "allow": [
+                "echo.route"
+              ],
+              "deny": []
+            }
+          }
+        },
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "settings_digest": "sha256:8b9cd3ad5f19125a68143216ca731e0b2d9df72fff4d694e7d957f2cea01b0be",
+          "perf_digest": "sha256:4b5f009f57365dbcefe5b3eb74e5f4084bd745c1a264cafde50a21910275a939",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:cc50b0e841ff04d6735eae5f2cdff9bc7451227ffd55574413f8fbc19ea44dbb",
+          "memory_scope_digest": "sha256:4c8e1cc72baafbeab69e414b35c559355214ebb047bf63b68fc7fbd82719ba10",
+          "budget_digest": "sha256:1fe166b92cc73521d7de3e3988f0f5cbc9e658b7d5e1c7be77d14fa4bd388f8b",
+          "security_profile_digest": "sha256:eb22f3b98312fea330dc865a8d5a2c6884d50ae02a078cb4dd114dac07d01d37"
+        },
+        "snapshot_digest": "sha256:422f054cf33eac0934d37f2396aa1bce5dcdc03e0d35e7b10729ca0608eeab6c"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    },
+    {
+      "id": "ss-05",
+      "scenario": "预算声明为 null：仍参与摘要（改预算必落审计）",
+      "op": "build",
+      "input": {
+        "scene": {
+          "budget": null,
+          "capabilities": {
+            "kind_allow": [],
+            "node_declare": "hello"
+          },
+          "contract": {
+            "policy": "compatible"
+          },
+          "name": "minimal-echo",
+          "overlay_policy": {
+            "slots": {},
+            "tighten_only": [
+              "security.profile"
+            ]
+          },
+          "perf": {
+            "boot_ms": 100,
+            "max_rss_mb": 256,
+            "step_p95_ms": 600
+          },
+          "security": {
+            "app_layer": {},
+            "profile": "strict"
+          },
+          "settings": {
+            "loop": {
+              "max_steps": 8
+            },
+            "memory": {
+              "scopes": [
+                "session"
+              ]
+            },
+            "tools": {
+              "allow": [
+                "echo.route"
+              ],
+              "deny": []
+            }
+          }
+        },
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "settings_digest": "sha256:8b9cd3ad5f19125a68143216ca731e0b2d9df72fff4d694e7d957f2cea01b0be",
+          "perf_digest": "sha256:fa0ac689ee315da4c4745fc995ced7c6ba81ef8f30589678b82d5641aeae9660",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:cc50b0e841ff04d6735eae5f2cdff9bc7451227ffd55574413f8fbc19ea44dbb",
+          "memory_scope_digest": "sha256:4c8e1cc72baafbeab69e414b35c559355214ebb047bf63b68fc7fbd82719ba10",
+          "budget_digest": "sha256:ff401e8e943a7e5ce9e81c0144d13655045a5bed686ded81300496eba34b6ad7",
+          "security_profile_digest": "sha256:eb22f3b98312fea330dc865a8d5a2c6884d50ae02a078cb4dd114dac07d01d37"
+        },
+        "snapshot_digest": "sha256:57dfa3e7c87a336106e61c06687f57472b9d3108305269ebe4e5ce3950b32af5"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    },
+    {
+      "id": "ss-06",
+      "scenario": "memory.scopes 缺失（null）与空数组不同：缺失是可归因变更",
+      "op": "build",
+      "input": {
+        "scene": {
+          "budget": {
+            "max_per_turn": 1000,
+            "per": "turn",
+            "unit": "token"
+          },
+          "capabilities": {
+            "kind_allow": [],
+            "node_declare": "hello"
+          },
+          "contract": {
+            "policy": "compatible"
+          },
+          "name": "minimal-echo",
+          "overlay_policy": {
+            "slots": {},
+            "tighten_only": [
+              "security.profile"
+            ]
+          },
+          "perf": {
+            "boot_ms": 100,
+            "max_rss_mb": 256,
+            "step_p95_ms": 600
+          },
+          "security": {
+            "app_layer": {},
+            "profile": "strict"
+          },
+          "settings": {
+            "loop": {
+              "max_steps": 8
+            },
+            "tools": {
+              "allow": [
+                "echo.route"
+              ],
+              "deny": []
+            }
+          }
+        },
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "settings_digest": "sha256:22ba77e17c88d31d8908c3af8935e8b6153ec9be222eb11d2ebcd40a42bc2d58",
+          "perf_digest": "sha256:fa0ac689ee315da4c4745fc995ced7c6ba81ef8f30589678b82d5641aeae9660",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:cc50b0e841ff04d6735eae5f2cdff9bc7451227ffd55574413f8fbc19ea44dbb",
+          "memory_scope_digest": "sha256:4f95088cce1bb15720a6ddd7067ab87918f247a06301d2c9a12d78f4ba502d35",
+          "budget_digest": "sha256:1fe166b92cc73521d7de3e3988f0f5cbc9e658b7d5e1c7be77d14fa4bd388f8b",
+          "security_profile_digest": "sha256:eb22f3b98312fea330dc865a8d5a2c6884d50ae02a078cb4dd114dac07d01d37"
+        },
+        "snapshot_digest": "sha256:7d7b9a03b7a899a716b22bdcc015e134c9c58457fb5b2cca043d9dead74b73a9"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    },
+    {
+      "id": "ss-07",
+      "scenario": "缺 security.profile：CONFIG_INVALID（不得默认档位）",
+      "op": "build",
+      "input": {
+        "scene": {
+          "budget": {
+            "max_per_turn": 1000,
+            "per": "turn",
+            "unit": "token"
+          },
+          "capabilities": {
+            "kind_allow": [],
+            "node_declare": "hello"
+          },
+          "contract": {
+            "policy": "compatible"
+          },
+          "name": "minimal-echo",
+          "overlay_policy": {
+            "slots": {},
+            "tighten_only": [
+              "security.profile"
+            ]
+          },
+          "perf": {
+            "boot_ms": 100,
+            "max_rss_mb": 256,
+            "step_p95_ms": 600
+          },
+          "security": {
+            "app_layer": {}
+          },
+          "settings": {
+            "loop": {
+              "max_steps": 8
+            },
+            "memory": {
+              "scopes": [
+                "session"
+              ]
+            },
+            "tools": {
+              "allow": [
+                "echo.route"
+              ],
+              "deny": []
+            }
+          }
+        },
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start；§9.2 必填"
+    },
+    {
+      "id": "ss-08",
+      "scenario": "app_layer 触及协议层：CONFIG_FORBIDDEN（沿用 P4.1 判定码）",
+      "op": "build",
+      "input": {
+        "scene": {
+          "budget": {
+            "max_per_turn": 1000,
+            "per": "turn",
+            "unit": "token"
+          },
+          "capabilities": {
+            "kind_allow": [],
+            "node_declare": "hello"
+          },
+          "contract": {
+            "policy": "compatible"
+          },
+          "name": "minimal-echo",
+          "overlay_policy": {
+            "slots": {},
+            "tighten_only": [
+              "security.profile"
+            ]
+          },
+          "perf": {
+            "boot_ms": 100,
+            "max_rss_mb": 256,
+            "step_p95_ms": 600
+          },
+          "security": {
+            "app_layer": {
+              "protocol_encryption": false
+            },
+            "profile": "strict"
+          },
+          "settings": {
+            "loop": {
+              "max_steps": 8
+            },
+            "memory": {
+              "scopes": [
+                "session"
+              ]
+            },
+            "tools": {
+              "allow": [
+                "echo.route"
+              ],
+              "deny": []
+            }
+          }
+        },
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start；§9.4"
+    },
+    {
+      "id": "sg-01",
+      "scenario": "快照已落（seq=1）且 turn/start 在 seq=2：允许",
+      "op": "gate",
+      "input": {
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        },
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "settings_digest": "sha256:8b9cd3ad5f19125a68143216ca731e0b2d9df72fff4d694e7d957f2cea01b0be",
+          "perf_digest": "sha256:fa0ac689ee315da4c4745fc995ced7c6ba81ef8f30589678b82d5641aeae9660",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:cc50b0e841ff04d6735eae5f2cdff9bc7451227ffd55574413f8fbc19ea44dbb",
+          "memory_scope_digest": "sha256:4c8e1cc72baafbeab69e414b35c559355214ebb047bf63b68fc7fbd82719ba10",
+          "budget_digest": "sha256:1fe166b92cc73521d7de3e3988f0f5cbc9e658b7d5e1c7be77d14fa4bd388f8b",
+          "security_profile_digest": "sha256:eb22f3b98312fea330dc865a8d5a2c6884d50ae02a078cb4dd114dac07d01d37"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "scene/snapshot",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "payload_digest": "sha256:11ec51e0703444505c4ed31dcb09985dce59f42a9d4422ccb6e23696293b950b",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          }
+        ],
+        "turn_seq": 2
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    },
+    {
+      "id": "sg-02",
+      "scenario": "未落 scene/snapshot：turn/start 失败（SCENE_SNAPSHOT_MISSING）",
+      "op": "gate",
+      "input": {
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        },
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "settings_digest": "sha256:8b9cd3ad5f19125a68143216ca731e0b2d9df72fff4d694e7d957f2cea01b0be",
+          "perf_digest": "sha256:fa0ac689ee315da4c4745fc995ced7c6ba81ef8f30589678b82d5641aeae9660",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:cc50b0e841ff04d6735eae5f2cdff9bc7451227ffd55574413f8fbc19ea44dbb",
+          "memory_scope_digest": "sha256:4c8e1cc72baafbeab69e414b35c559355214ebb047bf63b68fc7fbd82719ba10",
+          "budget_digest": "sha256:1fe166b92cc73521d7de3e3988f0f5cbc9e658b7d5e1c7be77d14fa4bd388f8b",
+          "security_profile_digest": "sha256:eb22f3b98312fea330dc865a8d5a2c6884d50ae02a078cb4dd114dac07d01d37"
+        },
+        "turn_seq": 1
+      },
+      "expected": {
+        "code": "SCENE_SNAPSHOT_MISSING"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    },
+    {
+      "id": "sg-03",
+      "scenario": "快照晚于本回合（seq=1 与 turn/start 同 seq）：SCENE_SNAPSHOT_STALE",
+      "op": "gate",
+      "input": {
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        },
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "settings_digest": "sha256:8b9cd3ad5f19125a68143216ca731e0b2d9df72fff4d694e7d957f2cea01b0be",
+          "perf_digest": "sha256:fa0ac689ee315da4c4745fc995ced7c6ba81ef8f30589678b82d5641aeae9660",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:cc50b0e841ff04d6735eae5f2cdff9bc7451227ffd55574413f8fbc19ea44dbb",
+          "memory_scope_digest": "sha256:4c8e1cc72baafbeab69e414b35c559355214ebb047bf63b68fc7fbd82719ba10",
+          "budget_digest": "sha256:1fe166b92cc73521d7de3e3988f0f5cbc9e658b7d5e1c7be77d14fa4bd388f8b",
+          "security_profile_digest": "sha256:eb22f3b98312fea330dc865a8d5a2c6884d50ae02a078cb4dd114dac07d01d37"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "scene/snapshot",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "payload_digest": "sha256:11ec51e0703444505c4ed31dcb09985dce59f42a9d4422ccb6e23696293b950b",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          }
+        ],
+        "turn_seq": 1
+      },
+      "expected": {
+        "code": "SCENE_SNAPSHOT_STALE"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    },
+    {
+      "id": "sg-04",
+      "scenario": "闭包已换（composition_root 不一致）：SCENE_SNAPSHOT_STALE",
+      "op": "gate",
+      "input": {
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        },
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "composition_root": "sha256:77aaa9937b1f6b016762d8696104e6a2df5bfe8715b8817b9c65938c519190d1",
+          "settings_digest": "sha256:8b9cd3ad5f19125a68143216ca731e0b2d9df72fff4d694e7d957f2cea01b0be",
+          "perf_digest": "sha256:fa0ac689ee315da4c4745fc995ced7c6ba81ef8f30589678b82d5641aeae9660",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:cc50b0e841ff04d6735eae5f2cdff9bc7451227ffd55574413f8fbc19ea44dbb",
+          "memory_scope_digest": "sha256:4c8e1cc72baafbeab69e414b35c559355214ebb047bf63b68fc7fbd82719ba10",
+          "budget_digest": "sha256:1fe166b92cc73521d7de3e3988f0f5cbc9e658b7d5e1c7be77d14fa4bd388f8b",
+          "security_profile_digest": "sha256:eb22f3b98312fea330dc865a8d5a2c6884d50ae02a078cb4dd114dac07d01d37"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "scene/snapshot",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "payload_digest": "sha256:11ec51e0703444505c4ed31dcb09985dce59f42a9d4422ccb6e23696293b950b",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          }
+        ],
+        "turn_seq": 2
+      },
+      "expected": {
+        "code": "SCENE_SNAPSHOT_STALE"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    },
+    {
+      "id": "sg-05",
+      "scenario": "落盘摘要与本回合快照不一致：SCENE_SNAPSHOT_STALE",
+      "op": "gate",
+      "input": {
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        },
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "settings_digest": "sha256:8b9cd3ad5f19125a68143216ca731e0b2d9df72fff4d694e7d957f2cea01b0be",
+          "perf_digest": "sha256:fa0ac689ee315da4c4745fc995ced7c6ba81ef8f30589678b82d5641aeae9660",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:cc50b0e841ff04d6735eae5f2cdff9bc7451227ffd55574413f8fbc19ea44dbb",
+          "memory_scope_digest": "sha256:4c8e1cc72baafbeab69e414b35c559355214ebb047bf63b68fc7fbd82719ba10",
+          "budget_digest": "sha256:1fe166b92cc73521d7de3e3988f0f5cbc9e658b7d5e1c7be77d14fa4bd388f8b",
+          "security_profile_digest": "sha256:eb22f3b98312fea330dc865a8d5a2c6884d50ae02a078cb4dd114dac07d01d37"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "scene/snapshot",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "payload_digest": "sha256:cbddbb972938a09ce40d5f90f992f3f745febc7e4e9733572a658477027d5126",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          }
+        ],
+        "turn_seq": 2
+      },
+      "expected": {
+        "code": "SCENE_SNAPSHOT_STALE"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    },
+    {
+      "id": "sg-06",
+      "scenario": "快照摘要字段非法：SCENE_SNAPSHOT_INVALID",
+      "op": "gate",
+      "input": {
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        },
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "settings_digest": "sha256:8b9cd3ad5f19125a68143216ca731e0b2d9df72fff4d694e7d957f2cea01b0be",
+          "perf_digest": "sha256:fa0ac689ee315da4c4745fc995ced7c6ba81ef8f30589678b82d5641aeae9660",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:cc50b0e841ff04d6735eae5f2cdff9bc7451227ffd55574413f8fbc19ea44dbb",
+          "memory_scope_digest": "sha256:4c8e1cc72baafbeab69e414b35c559355214ebb047bf63b68fc7fbd82719ba10",
+          "budget_digest": "sha256:00",
+          "security_profile_digest": "sha256:eb22f3b98312fea330dc865a8d5a2c6884d50ae02a078cb4dd114dac07d01d37"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "scene/snapshot",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "payload_digest": "sha256:026f9d4fdeb9c8361fc8c84ee6c27a1de59035ac8a078316d273d32e0429932e",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          }
+        ],
+        "turn_seq": 2
+      },
+      "expected": {
+        "code": "SCENE_SNAPSHOT_INVALID"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    },
+    {
+      "id": "sg-07",
+      "scenario": "scene_digest 与部署事实不一致：SCENE_SNAPSHOT_STALE",
+      "op": "gate",
+      "input": {
+        "deployment": {
+          "closure_id": "cl-fixture",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "scene_digest": "sha256:0451e72b3e82f75a5aa0f1fab0c69068e8a70b7bc7001108bf13a6dc405c64f3",
+          "lock_digest": "sha256:bdf842fe14a475de4529252d8584e701635d9840ebe0f63f5c1f7776303a1fcb"
+        },
+        "snapshot": {
+          "scene_id": "minimal-echo",
+          "scene_digest": "sha256:0efec534040db394f54ea94fb57743c1037c06a1f9a80dbd61e271726265ca4a",
+          "composition_root": "sha256:1eafe7a39c174de5d53d00f9e7d3daa7f354afdc8e31b31af8290ad122475751",
+          "settings_digest": "sha256:8b9cd3ad5f19125a68143216ca731e0b2d9df72fff4d694e7d957f2cea01b0be",
+          "perf_digest": "sha256:fa0ac689ee315da4c4745fc995ced7c6ba81ef8f30589678b82d5641aeae9660",
+          "overlay_digest": "sha256:71e3475976e48200f1fc51e3f569fd4c315baf40d246f313e1d38f30050b2f07",
+          "contract_policy": "compatible",
+          "visible_caps_digest": "sha256:a7cd5fa004512db89e7f5e6cebba59419e8c9f654f726732ae09067e8314521f",
+          "granted_caps_digest": "sha256:cc50b0e841ff04d6735eae5f2cdff9bc7451227ffd55574413f8fbc19ea44dbb",
+          "memory_scope_digest": "sha256:4c8e1cc72baafbeab69e414b35c559355214ebb047bf63b68fc7fbd82719ba10",
+          "budget_digest": "sha256:1fe166b92cc73521d7de3e3988f0f5cbc9e658b7d5e1c7be77d14fa4bd388f8b",
+          "security_profile_digest": "sha256:eb22f3b98312fea330dc865a8d5a2c6884d50ae02a078cb4dd114dac07d01d37"
+        },
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "scene/snapshot",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "payload_digest": "sha256:558770006fdceba87c0c8746e25cd29092e5af3f18db9e36f4bcdb67c680195b",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          }
+        ],
+        "turn_seq": 2
+      },
+      "expected": {
+        "code": "SCENE_SNAPSHOT_STALE"
+      },
+      "source": "《权威方案》§4.3 scene/snapshot 字段与必落语义、§13.1 turn/start"
+    }
+  ]
+}

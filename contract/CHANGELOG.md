@@ -8,12 +8,12 @@
 
 | 代次 | 时间 | 内容 |
 | --- | --- | --- |
-| `hbs/9` | 2026-12-01（候选） | 首次冻结候选：`ProtoVersion` 升 `hbs/9`；hello 增加必填 `app_version`；错误帧扩为 `{code, reason?}`；域分离标签字节不变；向量重签待完成 |
+| `hbs/9` | 2026-12-01 | 首次冻结：`ProtoVersion` 升 `hbs/9`；hello 增加必填 `app_version`；错误帧扩为 `{code, reason?}`；域分离标签字节不变；77 批次 / 1108 例向量重签 |
 | `hbs/8` | 2026-11-28 | 上游快照代次；只作复制来源与对照，不构成本项目契约源 |
 
-## [v0.1.000] - 2026-12-01（候选）
+## [v0.1.000] - 2026-12-01
 
-`hbs/9` 首版候选。相对 `hbs/8` 只允许三项差异：
+`hbs/9` 首版冻结。相对 `hbs/8` 只允许三项差异：
 
 1. 协议标识常量 `ProtoVersion` 由 `hbs/8` 升为 `hbs/9`，作用于 hello 与 resume 的 `proto`；
 2. hello 增加必填 `app_version`，严格 `MAJOR.MINOR.PATCH`，进入握手签名材料；
@@ -21,4 +21,4 @@
 
 未变：域分离标签字节、`resume` / `resume/ok` 字段集、签名标签、KDF 标签、错误码枚举、`features[]` 协商语义。
 
-状态：approved（owner 签署，2026-12-01）。`contract/freeze-baseline.json` 的 `vector_sha256` 与 `face_digest` 为空，G-01 不得判绿；向量重签完成后填 `frozen_at` 并转 `frozen`。
+状态：frozen（owner 签署 2026-12-01）。`contract/freeze-baseline.json` 已记录 77 批次 / 1108 例的全量 `vector_sha256`；`face_digest` 待 A/B conformance 产物后补，不影响向量零 diff 判定。

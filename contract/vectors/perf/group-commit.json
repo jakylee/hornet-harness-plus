@@ -1,0 +1,498 @@
+{
+  "batch": "perf/group-commit",
+  "group": "perf",
+  "generator": "tools/gen_catalog",
+  "note": "批提交向量（P5.2 动作③）：批只改落盘次数，不改落成内容——同一批事件按不同批长提交，seq/prev_hash/hash 序列与运行事实摘要逐字相同（F3 等价）；批内先判链连续，任一不接即整批作废且不触达落盘端；审计 checkpoint 位置按审计记录条数每密度取一个，随事件进同一次落盘，批边界不得吞掉或移动它。",
+  "cases": [
+    {
+      "id": "gc-01",
+      "scenario": "三条一次落盘：seq/prev_hash 成链，落盘 1 次",
+      "op": "commit",
+      "input": {
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a225a9a0c1d8f1467b7e65e8ce920b059cea01ba33a5fc73dc7bfa62bd6da355"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a2afd78ec5e6e739bc1f4086ccd44f0aab6156a1d8a331b9b75d3dc2333d755b"
+          }
+        ],
+        "batch_size": 3,
+        "density": 0
+      },
+      "expected": {
+        "code": "OK",
+        "committed": 3,
+        "writes": 1,
+        "runtime_digest": "sha256:ff400578efe4b82b11c9a3f057a10f801c6f7f17fd1f0fc18c65354599cdc2ef",
+        "event_hashes": [
+          "sha256:a225a9a0c1d8f1467b7e65e8ce920b059cea01ba33a5fc73dc7bfa62bd6da355",
+          "sha256:a2afd78ec5e6e739bc1f4086ccd44f0aab6156a1d8a331b9b75d3dc2333d755b",
+          "sha256:bb84cdc23f496e1f54f73dc90c5776ab9bf153c5e2c1b0bafa8721d08478016b"
+        ]
+      },
+      "source": "《权威方案》§12.3 F3 group commit、§13.1 会话事实源、§9.2 审计 checkpoint 密度"
+    },
+    {
+      "id": "gc-02",
+      "scenario": "同样三条逐条提交：落盘 3 次，落成内容与 gc-01 逐字相同（F3 等价）",
+      "op": "commit",
+      "input": {
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a225a9a0c1d8f1467b7e65e8ce920b059cea01ba33a5fc73dc7bfa62bd6da355"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a2afd78ec5e6e739bc1f4086ccd44f0aab6156a1d8a331b9b75d3dc2333d755b"
+          }
+        ],
+        "batch_size": 1,
+        "density": 0
+      },
+      "expected": {
+        "code": "OK",
+        "committed": 3,
+        "writes": 3,
+        "runtime_digest": "sha256:ff400578efe4b82b11c9a3f057a10f801c6f7f17fd1f0fc18c65354599cdc2ef",
+        "event_hashes": [
+          "sha256:a225a9a0c1d8f1467b7e65e8ce920b059cea01ba33a5fc73dc7bfa62bd6da355",
+          "sha256:a2afd78ec5e6e739bc1f4086ccd44f0aab6156a1d8a331b9b75d3dc2333d755b",
+          "sha256:bb84cdc23f496e1f54f73dc90c5776ab9bf153c5e2c1b0bafa8721d08478016b"
+        ]
+      },
+      "source": "《权威方案》§12.3 F3 group commit、§13.1 会话事实源、§9.2 审计 checkpoint 密度"
+    },
+    {
+      "id": "gc-03",
+      "scenario": "七条整批、密度 3：checkpoint 落在 3/6，落盘 1 次",
+      "op": "commit",
+      "input": {
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a225a9a0c1d8f1467b7e65e8ce920b059cea01ba33a5fc73dc7bfa62bd6da355"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a2afd78ec5e6e739bc1f4086ccd44f0aab6156a1d8a331b9b75d3dc2333d755b"
+          },
+          {
+            "seq": 4,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:bb84cdc23f496e1f54f73dc90c5776ab9bf153c5e2c1b0bafa8721d08478016b"
+          },
+          {
+            "seq": 5,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:b6f74da7ffd2b6dc8625276739f3339ba9e362bdf34bc167f71f6c4d5eaab5d6"
+          },
+          {
+            "seq": 6,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:7c579ef91572e02a7e818bf283779ed4af618ed92d643b44b59606e3130b959e"
+          },
+          {
+            "seq": 7,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:b0f05f43ad011ced5b17d44bd8e670c718aae9f5b2f61e1563d2bb122ca86cad"
+          }
+        ],
+        "batch_size": 7,
+        "density": 3
+      },
+      "expected": {
+        "code": "OK",
+        "committed": 7,
+        "writes": 1,
+        "checkpoints": [
+          {
+            "after_seq": 3
+          },
+          {
+            "after_seq": 6
+          }
+        ],
+        "runtime_digest": "sha256:2fe5dc173fe60c33e71dfed47b7d72aea797185aac3672d949c9c8175e7539a8",
+        "event_hashes": [
+          "sha256:a225a9a0c1d8f1467b7e65e8ce920b059cea01ba33a5fc73dc7bfa62bd6da355",
+          "sha256:a2afd78ec5e6e739bc1f4086ccd44f0aab6156a1d8a331b9b75d3dc2333d755b",
+          "sha256:bb84cdc23f496e1f54f73dc90c5776ab9bf153c5e2c1b0bafa8721d08478016b",
+          "sha256:b6f74da7ffd2b6dc8625276739f3339ba9e362bdf34bc167f71f6c4d5eaab5d6",
+          "sha256:7c579ef91572e02a7e818bf283779ed4af618ed92d643b44b59606e3130b959e",
+          "sha256:b0f05f43ad011ced5b17d44bd8e670c718aae9f5b2f61e1563d2bb122ca86cad",
+          "sha256:634ec2e5c1c3fc8d652aba3ac45db739af0166f60558c0c971212562185151c9"
+        ]
+      },
+      "source": "《权威方案》§12.3 F3 group commit、§13.1 会话事实源、§9.2 审计 checkpoint 密度"
+    },
+    {
+      "id": "gc-04",
+      "scenario": "七条每 2 条一批、密度 3：checkpoint 仍在 3/6（批边界不移动位置）",
+      "op": "commit",
+      "input": {
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a225a9a0c1d8f1467b7e65e8ce920b059cea01ba33a5fc73dc7bfa62bd6da355"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a2afd78ec5e6e739bc1f4086ccd44f0aab6156a1d8a331b9b75d3dc2333d755b"
+          },
+          {
+            "seq": 4,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:bb84cdc23f496e1f54f73dc90c5776ab9bf153c5e2c1b0bafa8721d08478016b"
+          },
+          {
+            "seq": 5,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:b6f74da7ffd2b6dc8625276739f3339ba9e362bdf34bc167f71f6c4d5eaab5d6"
+          },
+          {
+            "seq": 6,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:7c579ef91572e02a7e818bf283779ed4af618ed92d643b44b59606e3130b959e"
+          },
+          {
+            "seq": 7,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:b0f05f43ad011ced5b17d44bd8e670c718aae9f5b2f61e1563d2bb122ca86cad"
+          }
+        ],
+        "batch_size": 2,
+        "density": 3
+      },
+      "expected": {
+        "code": "OK",
+        "committed": 7,
+        "writes": 4,
+        "checkpoints": [
+          {
+            "after_seq": 3
+          },
+          {
+            "after_seq": 6
+          }
+        ],
+        "runtime_digest": "sha256:2fe5dc173fe60c33e71dfed47b7d72aea797185aac3672d949c9c8175e7539a8",
+        "event_hashes": [
+          "sha256:a225a9a0c1d8f1467b7e65e8ce920b059cea01ba33a5fc73dc7bfa62bd6da355",
+          "sha256:a2afd78ec5e6e739bc1f4086ccd44f0aab6156a1d8a331b9b75d3dc2333d755b",
+          "sha256:bb84cdc23f496e1f54f73dc90c5776ab9bf153c5e2c1b0bafa8721d08478016b",
+          "sha256:b6f74da7ffd2b6dc8625276739f3339ba9e362bdf34bc167f71f6c4d5eaab5d6",
+          "sha256:7c579ef91572e02a7e818bf283779ed4af618ed92d643b44b59606e3130b959e",
+          "sha256:b0f05f43ad011ced5b17d44bd8e670c718aae9f5b2f61e1563d2bb122ca86cad",
+          "sha256:634ec2e5c1c3fc8d652aba3ac45db739af0166f60558c0c971212562185151c9"
+        ]
+      },
+      "source": "《权威方案》§12.3 F3 group commit、§13.1 会话事实源、§9.2 审计 checkpoint 密度"
+    },
+    {
+      "id": "gc-05",
+      "scenario": "批内 seq 缺口（1 → 3）：整批作废，盘与链都不动",
+      "op": "commit",
+      "input": {
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a225a9a0c1d8f1467b7e65e8ce920b059cea01ba33a5fc73dc7bfa62bd6da355"
+          }
+        ],
+        "batch_size": 2,
+        "density": 0
+      },
+      "expected": {
+        "code": "FACT_CHAIN_BREAK",
+        "break": "seq_gap",
+        "at_seq": 3,
+        "expected_seq": 2,
+        "committed": 0,
+        "rejected": 2,
+        "writes": 0,
+        "runtime_digest": "sha256:ef1f0ae2f361767a13b679d3601f6bf4661743c7fad72abe3aac6fac5afdb8cb"
+      },
+      "source": "《权威方案》§12.3 F3 group commit、§13.1 会话事实源、§9.2 审计 checkpoint 密度"
+    },
+    {
+      "id": "gc-06",
+      "scenario": "批内 prev_hash 指向空链头：整批作废",
+      "op": "commit",
+      "input": {
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          }
+        ],
+        "batch_size": 2,
+        "density": 0
+      },
+      "expected": {
+        "code": "FACT_CHAIN_BREAK",
+        "break": "prev_hash",
+        "at_seq": 2,
+        "expected_seq": 2,
+        "committed": 0,
+        "rejected": 2,
+        "writes": 0,
+        "runtime_digest": "sha256:ef1f0ae2f361767a13b679d3601f6bf4661743c7fad72abe3aac6fac5afdb8cb"
+      },
+      "source": "《权威方案》§12.3 F3 group commit、§13.1 会话事实源、§9.2 审计 checkpoint 密度"
+    },
+    {
+      "id": "gc-07",
+      "scenario": "落盘端故障：FACT_COMMIT_FAILED，链上零事件",
+      "op": "commit",
+      "input": {
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a225a9a0c1d8f1467b7e65e8ce920b059cea01ba33a5fc73dc7bfa62bd6da355"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a2afd78ec5e6e739bc1f4086ccd44f0aab6156a1d8a331b9b75d3dc2333d755b"
+          }
+        ],
+        "batch_size": 3,
+        "density": 0,
+        "sink_fail_at": 1
+      },
+      "expected": {
+        "code": "FACT_COMMIT_FAILED",
+        "committed": 0,
+        "rejected": 3,
+        "writes": 0,
+        "runtime_digest": "sha256:ef1f0ae2f361767a13b679d3601f6bf4661743c7fad72abe3aac6fac5afdb8cb"
+      },
+      "source": "《权威方案》§12.3 F3 group commit、§13.1 会话事实源、§9.2 审计 checkpoint 密度"
+    },
+    {
+      "id": "gc-08",
+      "scenario": "批内跨代际（epoch 1 → 2）：允许，落成与逐条一致",
+      "op": "commit",
+      "input": {
+        "events": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a225a9a0c1d8f1467b7e65e8ce920b059cea01ba33a5fc73dc7bfa62bd6da355"
+          },
+          {
+            "seq": 3,
+            "epoch": 2,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a2afd78ec5e6e739bc1f4086ccd44f0aab6156a1d8a331b9b75d3dc2333d755b"
+          }
+        ],
+        "batch_size": 3,
+        "density": 0
+      },
+      "expected": {
+        "code": "OK",
+        "committed": 3,
+        "writes": 1,
+        "runtime_digest": "sha256:590f1d10b173394d68d397b299c6ac107341f5e5663f2885cb053e8b5057c536",
+        "event_hashes": [
+          "sha256:a225a9a0c1d8f1467b7e65e8ce920b059cea01ba33a5fc73dc7bfa62bd6da355",
+          "sha256:a2afd78ec5e6e739bc1f4086ccd44f0aab6156a1d8a331b9b75d3dc2333d755b",
+          "sha256:4fd0c514eeed7c407a02b4a10661ee64ee6ca438ef73b302804f6339eccc5075"
+        ]
+      },
+      "source": "《权威方案》§12.3 F3 group commit、§13.1 会话事实源、§9.2 审计 checkpoint 密度"
+    },
+    {
+      "id": "gc-09",
+      "scenario": "空批：不落盘、不改链",
+      "op": "commit",
+      "input": {
+        "events": null,
+        "batch_size": 4,
+        "density": 0
+      },
+      "expected": {
+        "code": "OK",
+        "committed": 0,
+        "writes": 0,
+        "runtime_digest": "sha256:ef1f0ae2f361767a13b679d3601f6bf4661743c7fad72abe3aac6fac5afdb8cb"
+      },
+      "source": "《权威方案》§12.3 F3 group commit、§13.1 会话事实源、§9.2 审计 checkpoint 密度"
+    },
+    {
+      "id": "gc-10",
+      "scenario": "空链首条 seq=2：seq_gap，整批作废",
+      "op": "commit",
+      "input": {
+        "events": [
+          {
+            "seq": 2,
+            "epoch": 1,
+            "type": "intent/echo",
+            "scene_ref": "cl-fixture",
+            "user_id": "user-1",
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5"
+          }
+        ],
+        "batch_size": 1,
+        "density": 0
+      },
+      "expected": {
+        "code": "FACT_CHAIN_BREAK",
+        "break": "seq_gap",
+        "at_seq": 2,
+        "expected_seq": 1,
+        "committed": 0,
+        "rejected": 1,
+        "writes": 0,
+        "runtime_digest": "sha256:ef1f0ae2f361767a13b679d3601f6bf4661743c7fad72abe3aac6fac5afdb8cb"
+      },
+      "source": "《权威方案》§12.3 F3 group commit、§13.1 会话事实源、§9.2 审计 checkpoint 密度"
+    }
+  ]
+}

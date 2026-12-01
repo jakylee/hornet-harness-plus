@@ -1,0 +1,184 @@
+{
+  "batch": "perf/equivalence",
+  "group": "perf",
+  "generator": "tools/gen_catalog",
+  "note": "效率等价性向量索引与新增用例（P9.3）：§12.7 六组全部登记到具体批次与用例，每组给出可复跑的入口门禁；新增两组（积木开关、下沉语义等价）在本文件内给出可复算用例。语义等价的判定式一律为'两侧相等/不等'，不把 root 与摘要写进向量（避免第二事实源）。",
+  "groups": [
+    {
+      "name": "blocks_switch",
+      "title": "积木开关",
+      "source": "《权威方案》§12.7 积木开关",
+      "cases_path": "contract/vectors/perf/equivalence.json",
+      "case_ids": [
+        "bs-01",
+        "bs-02"
+      ],
+      "gate": "check_perf -equiv",
+      "note": "可选积木开关只改 composition_root 与装载集合，不改 settings/result_ir；本组在闭包面判定，运行期同语义由 fastpath_state 组守"
+    },
+    {
+      "name": "lazy_integrity",
+      "title": "懒加载完整性",
+      "source": "《权威方案》§12.7 懒加载完整性",
+      "cases_path": "contract/vectors/tools/tools.json",
+      "case_ids": [
+        "td-lazy-01",
+        "td-lazy-02",
+        "td-lazy-03",
+        "td-lazy-04",
+        "td-lazy-05",
+        "td-lazy-06",
+        "td-lazy-07",
+        "td-lazy-08"
+      ],
+      "gate": "check_dispatch",
+      "note": "P6.3 已落地：首次使用能装载、digest 校验通过、不漏块、不重复装载"
+    },
+    {
+      "name": "fastpath_state",
+      "title": "快路径状态一致",
+      "source": "《权威方案》§12.7 快路径状态一致",
+      "cases_path": "contract/vectors/perf/echo-state.json",
+      "case_ids": [
+        "es-01",
+        "es-02"
+      ],
+      "gate": "check_perf -echo",
+      "note": "P9.2 已落地：短路与全路径的 seq 序列、计量条数、事件链摘要、审计链头一致"
+    },
+    {
+      "name": "revoke_pierce",
+      "title": "撤销穿透",
+      "source": "《权威方案》§12.7 撤销穿透",
+      "cases_path": "contract/vectors/authz/chain.json",
+      "case_ids": [
+        "ac-09-key-revoked-next-frame",
+        "ac-11-token-revoked"
+      ],
+      "gate": "check_ports",
+      "note": "P7.3 已落地：缓存命中与未命中都在下一帧拒（按代数失效，不靠 TTL）"
+    },
+    {
+      "name": "batch_semantics",
+      "title": "批处理语义",
+      "source": "《权威方案》§12.7 批处理语义",
+      "cases_path": "contract/vectors/perf/batch.json",
+      "case_ids": [
+        "pb-01",
+        "pb-02",
+        "pb-03",
+        "pb-04",
+        "pb-05",
+        "pb-06",
+        "pb-07"
+      ],
+      "gate": "check_perf -batch",
+      "note": "P9.1 已落地：合并前后事件序列、seq 顺序、prev_hash 链与 checkpoint 位置完全一致"
+    },
+    {
+      "name": "offload_equiv",
+      "title": "下沉语义等价",
+      "source": "《权威方案》§12.7 下沉语义等价",
+      "cases_path": "contract/vectors/perf/equivalence.json",
+      "case_ids": [
+        "of-01",
+        "of-02",
+        "of-03"
+      ],
+      "gate": "check_perf -equiv",
+      "note": "本步新增：同 IR 两执行方内容摘要与 outcome 一致；不可下沉项的判定不变"
+    }
+  ],
+  "cases": [
+    {
+      "id": "bs-01",
+      "group": "blocks_switch",
+      "op": "blocks_switch",
+      "scenario": "全开（含观测型可选积木 plugin.minimal.trace）与只留必需：语义槽位（settings/result_ir）不变，composition_root 必变",
+      "input": {
+        "variant": "drop_optional",
+        "drop_block": "plugin.minimal.trace@v0.1.000"
+      },
+      "expected": {
+        "build_ok": true,
+        "same_root": false,
+        "same_settings_digest": true,
+        "same_result_ir": true
+      },
+      "source": "《权威方案》§12.3 F5/F8、§12.6 语义等价检查项、§12.7 效率等价性向量六组"
+    },
+    {
+      "id": "bs-02",
+      "group": "blocks_switch",
+      "op": "blocks_switch",
+      "scenario": "去掉观测型可选积木后仍可构建，且装载块数严格更少（F5 只减装载不减语义）",
+      "input": {
+        "variant": "drop_optional",
+        "drop_block": "plugin.minimal.trace@v0.1.000"
+      },
+      "expected": {
+        "build_ok": true,
+        "fewer_blocks": true
+      },
+      "source": "《权威方案》§12.3 F5/F8、§12.6 语义等价检查项、§12.7 效率等价性向量六组"
+    },
+    {
+      "id": "of-01",
+      "group": "offload_equiv",
+      "op": "offload_equiv",
+      "scenario": "同一能力无关 IR：offload（Node 执行回报）与 hub_render 的内容摘要与 outcome 一致，仅执行方不同",
+      "input": {
+        "slot": "render.card",
+        "payload": "ir:card|{title:hello}",
+        "node_caps": [
+          "cap.render"
+        ],
+        "kind": "render"
+      },
+      "expected": {
+        "same_digest": true,
+        "same_outcome": true,
+        "executor_differs": true,
+        "both_committed": true
+      },
+      "source": "《权威方案》§12.3 F5/F8、§12.6 语义等价检查项、§12.7 效率等价性向量六组"
+    },
+    {
+      "id": "of-02",
+      "group": "offload_equiv",
+      "op": "offload_equiv",
+      "scenario": "Node 当前不具备能力：派发成立但 Node 拒执行（CAPABILITY_UNAVAILABLE，可重试），回退 hub_render 后摘要与本地复算一致",
+      "input": {
+        "slot": "render.card",
+        "payload": "ir:card|{title:hello}",
+        "kind": "render"
+      },
+      "expected": {
+        "node_code": "CAPABILITY_UNAVAILABLE",
+        "hub_committed": true,
+        "digest_matches_local": true
+      },
+      "source": "《权威方案》§12.3 F5/F8、§12.6 语义等价检查项、§12.7 效率等价性向量六组"
+    },
+    {
+      "id": "of-03",
+      "group": "offload_equiv",
+      "op": "offload_equiv",
+      "scenario": "治理项（fact_append）不得下沉（OFFLOAD_REDLINE_VIOLATION），但 hub_render 合法：写事实本来就在 Hub 侧",
+      "input": {
+        "slot": "fact.slot",
+        "payload": "ir:fact|{k:v}",
+        "node_caps": [
+          "cap.fact_append"
+        ],
+        "kind": "fact_append"
+      },
+      "expected": {
+        "plan_code": "OFFLOAD_REDLINE_VIOLATION",
+        "hub_committed": true,
+        "digest_matches_local": true
+      },
+      "source": "《权威方案》§12.3 F5/F8、§12.6 语义等价检查项、§12.7 效率等价性向量六组"
+    }
+  ]
+}

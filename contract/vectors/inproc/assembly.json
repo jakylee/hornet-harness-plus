@@ -1,0 +1,110 @@
+{
+  "batch": "inproc",
+  "group": "assembly",
+  "generator": "tools/gen_catalog",
+  "note": "由 tools/gen_catalog 统一生成（D-032）；期望值为装配摘要复算结果，两侧各自复算后比对",
+  "cases": [
+    {
+      "id": "inproc-base-min",
+      "scenario": "与 P0.4 固定装配等价（单链四节点、无工具）",
+      "input": {
+        "layers": [
+          {
+            "name": "base-min",
+            "values": {
+              "budget.soft_limit": null,
+              "perf.echo_round": "declared-by-scene-pack",
+              "scene.pack": ""
+            }
+          }
+        ],
+        "nodes": [
+          {
+            "name": "config",
+            "requires": []
+          },
+          {
+            "name": "bus",
+            "requires": [
+              "config"
+            ]
+          },
+          {
+            "name": "tools",
+            "requires": [
+              "bus"
+            ]
+          },
+          {
+            "name": "echo",
+            "requires": [
+              "tools"
+            ]
+          }
+        ],
+        "tools": []
+      },
+      "expected": {
+        "state_digest": "sha256:72e5b5028ea4915ffd214d68f73a69651c1567bcf20b24bb27a79a047c4be32f"
+      }
+    },
+    {
+      "id": "inproc-layered-star",
+      "scenario": "双层配置覆盖 + 星形图（同层按名字典序）+ 工具名排序",
+      "input": {
+        "layers": [
+          {
+            "name": "scene",
+            "values": {
+              "scene.pack": "demo"
+            }
+          },
+          {
+            "name": "override",
+            "values": {
+              "budget.soft_limit": null,
+              "scene.pack": "demo-tight"
+            }
+          }
+        ],
+        "nodes": [
+          {
+            "name": "core",
+            "requires": []
+          },
+          {
+            "name": "left",
+            "requires": [
+              "core"
+            ]
+          },
+          {
+            "name": "right",
+            "requires": [
+              "core"
+            ]
+          }
+        ],
+        "tools": [
+          "t.write",
+          "t.read"
+        ]
+      },
+      "expected": {
+        "state_digest": "sha256:2b9ae5e9d2592c05acf69697954df794b9bf0347d127ff937d624f83bb2e7221"
+      }
+    },
+    {
+      "id": "inproc-empty",
+      "scenario": "空装配：空层、空图、无工具，摘要只含域标签与空序",
+      "input": {
+        "layers": [],
+        "nodes": [],
+        "tools": []
+      },
+      "expected": {
+        "state_digest": "sha256:86217877d4a01fb21205c288567b19fe44c9610c64fdb0ff147c7becd2105780"
+      }
+    }
+  ]
+}

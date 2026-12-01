@@ -1,0 +1,260 @@
+{
+  "batch": "security",
+  "group": "layers",
+  "generator": "tools/gen_catalog",
+  "note": "三层安全边界向量（P4.1）：L1 协议层与 L3 审计层不可关，L2 应用载荷/字段保护可配；app_layer 不得触及协议层或审计层，未知键与类型错 CONFIG_INVALID，试图提权 CONFIG_FORBIDDEN。期望是定义处声明，生成器不调用任一实现。L1/L3 的 enabled 恒真；L3 强度只由 profile 决定。",
+  "cases": [
+    {
+      "id": "sl-01",
+      "scenario": "minimal：L2 全关，L1/L3 仍不可关",
+      "profile": "minimal",
+      "expected": {
+        "code": "OK",
+        "l1_enabled": true,
+        "l2_enabled": false,
+        "l3_enabled": true,
+        "l3_strength": "metadata+chain"
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sl-02",
+      "scenario": "standard：敏感命名空间签名 + 凭据字段加密",
+      "profile": "standard",
+      "expected": {
+        "code": "OK",
+        "l1_enabled": true,
+        "l2_enabled": true,
+        "l3_enabled": true,
+        "l3_strength": "metadata+checkpoint_1000",
+        "l2_caps": [
+          "sensitive_namespace_signature",
+          "credential_field_encryption"
+        ]
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sl-03",
+      "scenario": "strict：全载荷加密 + 全动作签名 + 字段级保护",
+      "profile": "strict",
+      "expected": {
+        "code": "OK",
+        "l1_enabled": true,
+        "l2_enabled": true,
+        "l3_enabled": true,
+        "l3_strength": "digest+checkpoint_100",
+        "l2_caps": [
+          "payload_encryption",
+          "all_action_signature",
+          "field_level_protection",
+          "sensitive_namespace_signature",
+          "credential_field_encryption"
+        ]
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sl-04",
+      "scenario": "app_layer 关闭 protocol_encryption：协议层不可关",
+      "profile": "strict",
+      "app_layer": {
+        "protocol_encryption": false
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "parties": [
+          "app_layer.protocol_encryption"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sl-05",
+      "scenario": "app_layer 写 frame_aead=off：即使值为字符串也越界",
+      "profile": "standard",
+      "app_layer": {
+        "frame_aead": "off"
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "parties": [
+          "app_layer.frame_aead"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sl-06",
+      "scenario": "app_layer 关闭 audit_chain：审计层不可关",
+      "profile": "strict",
+      "app_layer": {
+        "audit_chain": false
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "parties": [
+          "app_layer.audit_chain"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sl-07",
+      "scenario": "app_layer 触及 approval：不得影响审批裁决",
+      "profile": "standard",
+      "app_layer": {
+        "approval": true
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "parties": [
+          "app_layer.approval"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sl-08",
+      "scenario": "app_layer 触及 handshake：不得影响握手",
+      "profile": "strict",
+      "app_layer": {
+        "handshake": false
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "parties": [
+          "app_layer.handshake"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sl-09",
+      "scenario": "app_layer 两个越界键：参与方全列出且排序确定",
+      "profile": "standard",
+      "app_layer": {
+        "audit": false,
+        "frame_aead": "off"
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "parties": [
+          "app_layer.audit",
+          "app_layer.frame_aead"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sl-10",
+      "scenario": "app_layer 未知键：CONFIG_INVALID（不是宽松忽略）",
+      "profile": "standard",
+      "app_layer": {
+        "mystery": true
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "parties": [
+          "app_layer.mystery"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sl-11",
+      "scenario": "app_layer L2 开关非布尔：CONFIG_INVALID",
+      "profile": "strict",
+      "app_layer": {
+        "field_level_protection": "yes"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "parties": [
+          "app_layer.field_level_protection:type"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sl-12",
+      "scenario": "app_layer 关闭已声明的 L2 能力：L2 可配，允许",
+      "profile": "strict",
+      "app_layer": {
+        "all_action_signature": false,
+        "payload_encryption": false
+      },
+      "expected": {
+        "code": "OK",
+        "l1_enabled": true,
+        "l2_enabled": true,
+        "l3_enabled": true,
+        "l3_strength": "digest+checkpoint_100",
+        "l2_caps": [
+          "field_level_protection",
+          "sensitive_namespace_signature",
+          "credential_field_encryption"
+        ]
+      },
+      "source": "《权威方案》§9.1 三层、§9.4 配置降不掉协议层"
+    },
+    {
+      "id": "sl-13",
+      "scenario": "app_layer 试图开启档位未声明的能力：不得提权",
+      "profile": "standard",
+      "app_layer": {
+        "payload_encryption": true
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "parties": [
+          "app_layer.payload_encryption",
+          "security.profile#l2_caps"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    },
+    {
+      "id": "sl-14",
+      "scenario": "档位名 std 不在谱系：CONFIG_INVALID",
+      "profile": "std",
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "parties": [
+          "security.profile"
+        ],
+        "l1_enabled": false,
+        "l2_enabled": false,
+        "l3_enabled": false
+      },
+      "source": "《权威方案》§9.2 档位谱系与必填约束"
+    }
+  ]
+}

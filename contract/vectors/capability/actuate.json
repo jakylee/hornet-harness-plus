@@ -1,0 +1,854 @@
+{
+  "batch": "capability/actuate",
+  "group": "capability",
+  "generator": "tools/gen_catalog",
+  "note": "§5.6 / §5.7 / §5.8 / §12.4 / §14.3 逐条落成用例：审批请求与挂载点（ap-01…ap-04）、ref 核验四种拒绝面与自审拦截（ap-05…ap-12）、只读自主回报义务（ap-13/ap-14）、红线五项构建期拒绑定与运行期拒帧（rl-01…rl-10）、影子成本只并列不计费（sh-01…sh-05）、executor 标注率 100%（an-01/an-02）。期望不含任何摘要字面量。",
+  "decisions": [
+    "actuate_approval",
+    "redline_guard",
+    "shadow_meter",
+    "meter_annotation"
+  ],
+  "events": [
+    "approval/request",
+    "approval/response",
+    "act/result",
+    "tool/result",
+    "cost/meter"
+  ],
+  "cases": [
+    {
+      "id": "ap-01",
+      "op": "approval-plan",
+      "scenario": "副作用 state_change 一律经 approval，挂载点固定 actuate/pre-execute",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.actuate.lamp",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "state_change"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "allowed": true,
+        "need_approval": true,
+        "mount": "actuate/pre-execute"
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-02",
+      "op": "approval-plan",
+      "scenario": "副作用缺省按最严 state_change（不得当只读放行）",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.actuate.lamp",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": ""
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "need_approval": true,
+        "mount": "actuate/pre-execute"
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-03",
+      "op": "approval-plan",
+      "scenario": "read_only 展示类可自主（S13/D-104），不造审批依赖",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.render.badge",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "read_only"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "allowed": true,
+        "need_approval": false
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-04",
+      "op": "approval-plan",
+      "scenario": "域外副作用档位即拒，不把未知当只读",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.actuate.lamp",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "state_change_maybe"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "ACTUATE_BAD_SIDE_EFFECT"
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-05",
+      "op": "approval-check",
+      "scenario": "相符 approval_ref（挂载点与 params_digest 均一致）放行",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.actuate.lamp",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "state_change"
+        },
+        "grant": {
+          "mount": "actuate/pre-execute",
+          "request_id": "req-1",
+          "params_digest": "sha256:params",
+          "decision": "allow",
+          "approver": "u-owner",
+          "decided_offset_ms": 30000
+        },
+        "ref": "req-1",
+        "now_offset_ms": 100000
+      },
+      "expected": {
+        "code": "OK",
+        "allowed": true,
+        "need_approval": true
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-06",
+      "op": "approval-check",
+      "scenario": "缺 approval_ref：Node 不得自审自批，按无审批服务拒",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.actuate.lamp",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "state_change"
+        },
+        "grant": {
+          "mount": "actuate/pre-execute",
+          "request_id": "req-1",
+          "params_digest": "sha256:params",
+          "decision": "allow",
+          "approver": "u-owner",
+          "decided_offset_ms": 30000
+        },
+        "now_offset_ms": 100000
+      },
+      "expected": {
+        "code": "APPROVAL_UNAVAILABLE",
+        "detail": "APPROVAL_UNAVAILABLE/NO_APPROVAL_REF",
+        "retryable": true
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-07",
+      "op": "approval-check",
+      "scenario": "未登记过的 ref 不等于已批准",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.actuate.lamp",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "state_change"
+        },
+        "grant": {
+          "mount": "actuate/pre-execute",
+          "request_id": "req-1",
+          "params_digest": "sha256:params",
+          "decision": "allow",
+          "approver": "u-owner",
+          "decided_offset_ms": 30000
+        },
+        "ref": "req-404",
+        "now_offset_ms": 100000
+      },
+      "expected": {
+        "code": "APPROVAL_REF_INVALID",
+        "detail": "APPROVAL_REF_INVALID/REF_UNKNOWN",
+        "retryable": false
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-08",
+      "op": "approval-check",
+      "scenario": "params_digest 不符：批准的不是这一次动作",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.actuate.lamp",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "state_change"
+        },
+        "grant": {
+          "mount": "actuate/pre-execute",
+          "request_id": "req-stale",
+          "params_digest": "sha256:stale",
+          "decision": "allow",
+          "approver": "u-owner",
+          "decided_offset_ms": 30000
+        },
+        "ref": "req-stale",
+        "now_offset_ms": 100000
+      },
+      "expected": {
+        "code": "APPROVAL_REF_INVALID",
+        "detail": "APPROVAL_REF_INVALID/ACTION_MISMATCH",
+        "retryable": false
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-09",
+      "op": "approval-check",
+      "scenario": "拿工具的审批放行 actuate 属跨面复用（挂载点不符）",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.actuate.lamp",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "state_change"
+        },
+        "grant": {
+          "mount": "tools/pre-execute",
+          "request_id": "req-tool",
+          "params_digest": "sha256:params",
+          "decision": "allow",
+          "approver": "u-owner",
+          "decided_offset_ms": 30000
+        },
+        "ref": "req-tool",
+        "now_offset_ms": 100000
+      },
+      "expected": {
+        "code": "APPROVAL_REF_INVALID",
+        "detail": "APPROVAL_REF_INVALID/MOUNT_MISMATCH",
+        "retryable": false
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-10",
+      "op": "approval-check",
+      "scenario": "审批被拒即不得执行",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.actuate.lamp",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "state_change"
+        },
+        "grant": {
+          "mount": "actuate/pre-execute",
+          "request_id": "req-deny",
+          "params_digest": "sha256:params",
+          "decision": "deny",
+          "approver": "u-owner",
+          "decided_offset_ms": 30000
+        },
+        "ref": "req-deny",
+        "now_offset_ms": 100000
+      },
+      "expected": {
+        "code": "APPROVAL_DENIED",
+        "detail": "APPROVAL_DENIED/APPROVER_DENY",
+        "allowed": false,
+        "retryable": false
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-11",
+      "op": "approval-check",
+      "scenario": "发起人自批（approver 与 user_id 相同）即 APPROVAL_SELF_DENIED",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.actuate.lamp",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "state_change"
+        },
+        "grant": {
+          "mount": "actuate/pre-execute",
+          "request_id": "req-self",
+          "params_digest": "sha256:params",
+          "decision": "allow",
+          "approver": "u-1",
+          "decided_offset_ms": 30000
+        },
+        "ref": "req-self",
+        "now_offset_ms": 100000
+      },
+      "expected": {
+        "code": "APPROVAL_SELF_DENIED",
+        "detail": "APPROVAL_SELF_DENIED/SELF_APPROVAL",
+        "allowed": false,
+        "retryable": false
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-12",
+      "op": "approval-check",
+      "scenario": "决策晚于截止时刻：过期即 APPROVAL_REF_INVALID（并审计）",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.actuate.lamp",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "state_change"
+        },
+        "grant": {
+          "mount": "actuate/pre-execute",
+          "request_id": "req-late",
+          "params_digest": "sha256:params",
+          "decision": "allow",
+          "approver": "u-owner",
+          "decided_offset_ms": 600000
+        },
+        "ref": "req-late",
+        "now_offset_ms": 100000
+      },
+      "expected": {
+        "code": "APPROVAL_REF_INVALID",
+        "detail": "APPROVAL_TIMEOUT/DECIDED_AFTER_DEADLINE",
+        "retryable": false,
+        "audited": true
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-13",
+      "op": "autonomous",
+      "scenario": "read_only 自主执行且已落 act/result 回报",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.render.badge",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "read_only"
+        },
+        "result": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "outcome": "OK",
+          "executor": "node"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "allowed": true,
+        "need_approval": false
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "ap-14",
+      "op": "autonomous",
+      "scenario": "read_only 自主执行但缺回报：等于执行了没人知道",
+      "input": {
+        "action": {
+          "turn_id": "t-1",
+          "action_id": "a-1",
+          "user_id": "u-1",
+          "capability_id": "node.render.badge",
+          "method": "actuate",
+          "params_digest": "sha256:params",
+          "side_effect": "read_only"
+        }
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "AUTONOMOUS_RESULT_MISSING",
+        "allowed": false
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "rl-01",
+      "op": "redline-binding",
+      "scenario": "红线①会话事实源写入绑定 host:node → 构建期即拒",
+      "input": {
+        "binding": {
+          "id": "cap.fact",
+          "kind": "fact_append",
+          "host": "node"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "OFFLOAD_REDLINE_BINDING",
+        "retryable": false
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "rl-02",
+      "op": "redline-binding",
+      "scenario": "红线②审批裁决绑定 host:node → 构建期即拒",
+      "input": {
+        "binding": {
+          "id": "cap.judge",
+          "kind": "approval_judge",
+          "host": "node"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "OFFLOAD_REDLINE_BINDING"
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "rl-03",
+      "op": "redline-binding",
+      "scenario": "红线③信任根/密钥绑定 host:node → 构建期即拒",
+      "input": {
+        "binding": {
+          "id": "cap.trust",
+          "kind": "trust_root",
+          "host": "node"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "OFFLOAD_REDLINE_BINDING"
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "rl-04",
+      "op": "redline-binding",
+      "scenario": "红线④契约对账绑定 host:node → 构建期即拒",
+      "input": {
+        "binding": {
+          "id": "cap.recon",
+          "kind": "contract_recon",
+          "host": "node"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "OFFLOAD_REDLINE_BINDING"
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "rl-05",
+      "op": "redline-binding",
+      "scenario": "红线⑤计量裁决绑定 host:node → 构建期即拒",
+      "input": {
+        "binding": {
+          "id": "cap.budget",
+          "kind": "budget_judge",
+          "host": "node"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "OFFLOAD_REDLINE_BINDING"
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "rl-06",
+      "op": "redline-binding",
+      "scenario": "同一红线绑定 host:hub 合法（红线只禁下沉，不禁 Hub 执行）",
+      "input": {
+        "binding": {
+          "id": "cap.trust.hub",
+          "kind": "trust_root",
+          "host": "hub"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "allowed": true
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "rl-07",
+      "op": "redline-binding",
+      "scenario": "普通展示能力绑定 host:node 合法（不要把红线外溢成全面禁下沉）",
+      "input": {
+        "binding": {
+          "id": "cap.tts",
+          "kind": "speak_tts",
+          "host": "node"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "allowed": true
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "rl-08",
+      "op": "redline-frame",
+      "scenario": "运行期把红线项分派到 node：越线即拒且不可重试",
+      "input": {
+        "frame": {
+          "type": "result/dispatch",
+          "kind": "fact_append",
+          "actor": "hub",
+          "to": "node",
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "session": "s-1",
+          "scene_ref": "scene.minimal.echo"
+        }
+      },
+      "expected": {
+        "code": "OFFLOAD_REDLINE_VIOLATION",
+        "detail": "OFFLOAD_REDLINE_FRAME",
+        "retryable": false,
+        "audited": true
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "rl-09",
+      "op": "redline-frame",
+      "scenario": "治理区帧来自 node：治理只允许 Hub 产生",
+      "input": {
+        "frame": {
+          "type": "act/result",
+          "kind": "approval_judge",
+          "actor": "node",
+          "to": "hub",
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "session": "s-1",
+          "scene_ref": "scene.minimal.echo"
+        }
+      },
+      "expected": {
+        "code": "OFFLOAD_REDLINE_VIOLATION",
+        "detail": "OFFLOAD_REDLINE_ZONE_FROM_NODE",
+        "retryable": false,
+        "audited": true
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "rl-10",
+      "op": "redline-frame",
+      "scenario": "普通能力下沉帧放行（红线判定不得误伤受控执行）",
+      "input": {
+        "frame": {
+          "type": "result/dispatch",
+          "kind": "speak_tts",
+          "actor": "hub",
+          "to": "node"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "allowed": true,
+        "audited": false
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "sh-01",
+      "op": "shadow",
+      "scenario": "off 档：零估算、零落盘、不计费（默认档）",
+      "input": {
+        "policy": "off",
+        "meter": {
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "source": "tool",
+          "unit": "ms",
+          "amount": 40,
+          "scene_ref": "scene.minimal.echo",
+          "session_id": "s-1",
+          "digest": "sha256:meter",
+          "duration_ms": 12,
+          "executor": "node"
+        },
+        "shadow_estimate": {
+          "unit": "ms",
+          "amount": 170,
+          "executor": "hub",
+          "basis": "if_hub_render"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "sampled": false,
+        "billed": false
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "sh-02",
+      "op": "shadow",
+      "scenario": "full 档：影子成本与实际成本并列落同一事件，executor/basis 固定",
+      "input": {
+        "policy": "full",
+        "meter": {
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "source": "tool",
+          "unit": "ms",
+          "amount": 40,
+          "scene_ref": "scene.minimal.echo",
+          "session_id": "s-1",
+          "digest": "sha256:meter",
+          "duration_ms": 12,
+          "executor": "node"
+        },
+        "shadow_estimate": {
+          "unit": "ms",
+          "amount": 170,
+          "executor": "hub",
+          "basis": "if_hub_render"
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "sampled": true,
+        "billed": false,
+        "shadow_unit": "ms",
+        "shadow_executor": "hub",
+        "shadow_basis": "if_hub_render"
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "sh-03",
+      "op": "shadow",
+      "scenario": "影子 executor 标成 node：那不是估算，是第二事实",
+      "input": {
+        "policy": "full",
+        "meter": {
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "source": "tool",
+          "unit": "ms",
+          "amount": 40,
+          "scene_ref": "scene.minimal.echo",
+          "session_id": "s-1",
+          "digest": "sha256:meter",
+          "duration_ms": 12,
+          "executor": "node"
+        },
+        "shadow_estimate": {
+          "unit": "ms",
+          "amount": 170,
+          "executor": "node",
+          "basis": "if_hub_render"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "SHADOW_BAD_EXECUTOR"
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "sh-04",
+      "op": "shadow",
+      "scenario": "影子单位绑定货币即拒（影子不计费、不绑货币）",
+      "input": {
+        "policy": "full",
+        "meter": {
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "source": "tool",
+          "unit": "ms",
+          "amount": 40,
+          "scene_ref": "scene.minimal.echo",
+          "session_id": "s-1",
+          "digest": "sha256:meter",
+          "duration_ms": 12,
+          "executor": "node"
+        },
+        "shadow_estimate": {
+          "unit": "usd",
+          "amount": 1,
+          "executor": "hub",
+          "basis": "if_hub_render"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "SHADOW_BAD_UNIT"
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "sh-05",
+      "op": "shadow",
+      "scenario": "sampled 档按 turn_id 确定性抽样：同一 turn 两次判定一致",
+      "input": {
+        "policy": "sampled",
+        "meter": {
+          "turn_id": "t-1",
+          "user_id": "u-1",
+          "source": "tool",
+          "unit": "ms",
+          "amount": 40,
+          "scene_ref": "scene.minimal.echo",
+          "session_id": "s-1",
+          "digest": "sha256:meter",
+          "duration_ms": 12,
+          "executor": "node"
+        },
+        "shadow_estimate": {
+          "unit": "ms",
+          "amount": 170,
+          "executor": "hub",
+          "basis": "if_hub_render"
+        },
+        "repeat_same_turn": true
+      },
+      "expected": {
+        "code": "OK",
+        "billed": false
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "an-01",
+      "op": "annotation",
+      "scenario": "全标注：executor 标注率 100%",
+      "input": {
+        "meters": [
+          {
+            "turn_id": "t-1",
+            "user_id": "u-1",
+            "source": "tool",
+            "unit": "ms",
+            "amount": 40,
+            "scene_ref": "scene.minimal.echo",
+            "session_id": "s-1",
+            "digest": "sha256:meter",
+            "duration_ms": 12,
+            "executor": "node"
+          },
+          {
+            "turn_id": "t-1",
+            "user_id": "u-1",
+            "source": "tool",
+            "unit": "ms",
+            "amount": 40,
+            "scene_ref": "scene.minimal.echo",
+            "session_id": "s-1",
+            "digest": "sha256:meter",
+            "duration_ms": 12,
+            "executor": "hub"
+          }
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "annotation_rate": 1
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    },
+    {
+      "id": "an-02",
+      "op": "annotation",
+      "scenario": "有一条计量未标 executor：标注率不足即拒（事件仍由 Hub 单写）",
+      "input": {
+        "meters": [
+          {
+            "turn_id": "t-1",
+            "user_id": "u-1",
+            "source": "tool",
+            "unit": "ms",
+            "amount": 40,
+            "scene_ref": "scene.minimal.echo",
+            "session_id": "s-1",
+            "digest": "sha256:meter",
+            "duration_ms": 12,
+            "executor": "node"
+          },
+          {
+            "turn_id": "t-1",
+            "user_id": "u-1",
+            "source": "tool",
+            "unit": "ms",
+            "amount": 40,
+            "scene_ref": "scene.minimal.echo",
+            "session_id": "s-1",
+            "digest": "sha256:meter",
+            "duration_ms": 12,
+            "executor": "hub"
+          },
+          {
+            "turn_id": "t-1",
+            "user_id": "u-1",
+            "source": "tool",
+            "unit": "ms",
+            "amount": 40,
+            "scene_ref": "scene.minimal.echo",
+            "session_id": "s-1",
+            "digest": "sha256:meter",
+            "duration_ms": 12,
+            "executor": ""
+          }
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "detail": "METER_EXECUTOR_UNANNOTATED",
+        "annotation_rate": 0.6666666666666666
+      },
+      "source": "《权威方案》§5.6 actuate 与审批归属、§5.7 下沉红线五项、§5.8 计量归属与影子成本、§12.4 F8 下沉红线、§14.3 OFFLOAD_REDLINE_VIOLATION 不可重试"
+    }
+  ]
+}

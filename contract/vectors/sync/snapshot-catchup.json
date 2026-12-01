@@ -1,0 +1,737 @@
+{
+  "batch": "sync/snapshot-catchup",
+  "group": "sync",
+  "generator": "tools/gen_catalog",
+  "note": "快照追赶向量（P5.3）：判定顺序固定为「代际 → 分叉 → 保留窗口 → 同 seq 状态 → 补尾部」，先看代际是因为换代后缺口大小没有意义。状态摘要按事件哈希逐条折叠且**含 seq**（换序/重复应用都会变），快照只是起点：从快照点继续折到链头，终点必须等于 Hub 声明值，否则快照自身不可信。缺口、分叉、摘要不符都不是会话生命周期事件，不借用 session/* 的审计名；只有跨代际要求落 session/epoch_changed。窗口只能收紧（≤10000），放宽即 CONFIG_INVALID；需要换态而没有快照时返回 SESSION_CATCHUP_FAILED，不存在\"跳过\"分支。",
+  "cases": [
+    {
+      "id": "sc-01",
+      "scenario": "已追平（last_seq=head_seq 且状态一致）：不换态、不补条",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 3,
+          "last_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1"
+        },
+        "hub": {
+          "epoch": 1,
+          "head_seq": 3,
+          "head_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+          "snapshot": {
+            "seq": 3,
+            "epoch": 1,
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+            "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1"
+          }
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "prev_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b"
+          }
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "via": "none",
+        "applied": 0,
+        "from_seq": 3,
+        "last_seq": 3,
+        "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+        "preview_discarded": false,
+        "epoch_changed": false
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    },
+    {
+      "id": "sc-02",
+      "scenario": "落后 2 条：按 last_seq 补尾部，折到链头状态一致",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 1,
+          "last_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+          "state_hash": "sha256:0e3659c5928131b30e1fe86dac8a36821680bada39ce08f88283fc263d1a2028"
+        },
+        "hub": {
+          "epoch": 1,
+          "head_seq": 3,
+          "head_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+          "snapshot": {
+            "seq": 3,
+            "epoch": 1,
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+            "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1"
+          }
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "prev_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b"
+          }
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "via": "tail",
+        "applied": 2,
+        "from_seq": 1,
+        "last_seq": 3,
+        "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+        "preview_discarded": false,
+        "epoch_changed": false
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    },
+    {
+      "id": "sc-03",
+      "scenario": "全新 Node（空链）：从空链头补全链 3 条",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 0,
+          "last_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+          "state_hash": "sha256:64d73026bfd659d9bc212b2f2416c123f2779563b53be7494be3ab0677ab7370"
+        },
+        "hub": {
+          "epoch": 1,
+          "head_seq": 3,
+          "head_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+          "snapshot": {
+            "seq": 3,
+            "epoch": 1,
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+            "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1"
+          }
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "prev_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b"
+          }
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "via": "tail",
+        "applied": 3,
+        "from_seq": 0,
+        "last_seq": 3,
+        "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+        "preview_discarded": false,
+        "epoch_changed": false
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    },
+    {
+      "id": "sc-04",
+      "scenario": "同 seq 但本地状态摘要不同：本地态不可信，换快照",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 2,
+          "last_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+          "state_hash": "sha256:72b82f610e9f924ca566d602b81001cba94c6e00cb971bc9be4d98d334d9e2ad"
+        },
+        "hub": {
+          "epoch": 1,
+          "head_seq": 3,
+          "head_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+          "snapshot": {
+            "seq": 3,
+            "epoch": 1,
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+            "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1"
+          }
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "prev_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SESSION_STATE_MISMATCH",
+        "via": "snapshot",
+        "applied": 0,
+        "from_seq": 3,
+        "last_seq": 3,
+        "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+        "preview_discarded": false,
+        "epoch_changed": false
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    },
+    {
+      "id": "sc-05",
+      "scenario": "epoch 1→2：丢弃预览态、拉快照（快照在链头）",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 2,
+          "last_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+          "state_hash": "sha256:758254d1843658dec7556219b17051454425257fd41a3e038c90e539265064fa",
+          "has_preview": true
+        },
+        "hub": {
+          "epoch": 2,
+          "head_seq": 3,
+          "head_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+          "snapshot": {
+            "seq": 3,
+            "epoch": 1,
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+            "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1"
+          }
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "prev_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SESSION_EPOCH_CHANGED",
+        "via": "snapshot",
+        "applied": 0,
+        "from_seq": 3,
+        "last_seq": 3,
+        "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+        "preview_discarded": true,
+        "epoch_changed": true,
+        "audit": [
+          "session/epoch_changed"
+        ]
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    },
+    {
+      "id": "sc-06",
+      "scenario": "epoch 切换且快照在 seq=2：丢预览态、换态后仍折到链头（applied=1）",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 1,
+          "last_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+          "state_hash": "sha256:0e3659c5928131b30e1fe86dac8a36821680bada39ce08f88283fc263d1a2028",
+          "has_preview": true
+        },
+        "hub": {
+          "epoch": 2,
+          "head_seq": 3,
+          "head_hash": "sha256:a3d20f083804d2e58314e765e4b05a44bb74b70c4969fdef065595789e083822",
+          "state_hash": "sha256:7039b0fbd12be801142fd36032e2810fb6085bc3c92487d479e11feb696b9788",
+          "snapshot": {
+            "seq": 2,
+            "epoch": 1,
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "state_hash": "sha256:758254d1843658dec7556219b17051454425257fd41a3e038c90e539265064fa"
+          }
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          },
+          {
+            "seq": 3,
+            "epoch": 2,
+            "prev_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "hash": "sha256:a3d20f083804d2e58314e765e4b05a44bb74b70c4969fdef065595789e083822"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SESSION_EPOCH_CHANGED",
+        "via": "snapshot",
+        "applied": 1,
+        "from_seq": 2,
+        "last_seq": 3,
+        "state_hash": "sha256:7039b0fbd12be801142fd36032e2810fb6085bc3c92487d479e11feb696b9788",
+        "preview_discarded": true,
+        "epoch_changed": true,
+        "audit": [
+          "session/epoch_changed"
+        ]
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    },
+    {
+      "id": "sc-07",
+      "scenario": "缺口 2 条超出窗口 1：强制快照，不尝试补尾部",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 1,
+          "last_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+          "state_hash": "sha256:0e3659c5928131b30e1fe86dac8a36821680bada39ce08f88283fc263d1a2028"
+        },
+        "hub": {
+          "epoch": 1,
+          "head_seq": 3,
+          "head_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+          "window": 1,
+          "snapshot": {
+            "seq": 3,
+            "epoch": 1,
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+            "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1"
+          }
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "prev_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SESSION_SEQ_GAP",
+        "via": "snapshot",
+        "applied": 0,
+        "from_seq": 3,
+        "last_seq": 3,
+        "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+        "preview_discarded": false,
+        "epoch_changed": false
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    },
+    {
+      "id": "sc-08",
+      "scenario": "尾部只到 seq=2（缺最后一条）：整段回退到快照",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 1,
+          "last_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+          "state_hash": "sha256:0e3659c5928131b30e1fe86dac8a36821680bada39ce08f88283fc263d1a2028"
+        },
+        "hub": {
+          "epoch": 1,
+          "head_seq": 3,
+          "head_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+          "snapshot": {
+            "seq": 3,
+            "epoch": 1,
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+            "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1"
+          }
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SESSION_CATCHUP_BROKEN",
+        "via": "snapshot",
+        "applied": 0,
+        "from_seq": 3,
+        "last_seq": 3,
+        "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+        "preview_discarded": false,
+        "epoch_changed": false
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    },
+    {
+      "id": "sc-09",
+      "scenario": "尾部第 2 条 prev_hash 被改坏：回退到快照点，快照之后仍能接上（applied=1）",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 1,
+          "last_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+          "state_hash": "sha256:0e3659c5928131b30e1fe86dac8a36821680bada39ce08f88283fc263d1a2028"
+        },
+        "hub": {
+          "epoch": 1,
+          "head_seq": 3,
+          "head_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+          "snapshot": {
+            "seq": 2,
+            "epoch": 1,
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "state_hash": "sha256:758254d1843658dec7556219b17051454425257fd41a3e038c90e539265064fa"
+          }
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3ee91cd62b39817967e900833ebf0d20c99d7239c6c393cf7ef0d584436ff3a8",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "prev_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SESSION_CATCHUP_BROKEN",
+        "via": "snapshot",
+        "applied": 1,
+        "from_seq": 2,
+        "last_seq": 3,
+        "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+        "preview_discarded": false,
+        "epoch_changed": false
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    },
+    {
+      "id": "sc-10",
+      "scenario": "本地 last_seq 超前于 Hub（分叉）：回到 Hub 链头",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 5,
+          "last_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:2a4df37484a360a11ada26afa36304926bf876b920043d40a6f2e4862aea780b"
+        },
+        "hub": {
+          "epoch": 1,
+          "head_seq": 3,
+          "head_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+          "snapshot": {
+            "seq": 3,
+            "epoch": 1,
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+            "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1"
+          }
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "prev_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SESSION_STATE_FORK",
+        "via": "snapshot",
+        "applied": 0,
+        "from_seq": 3,
+        "last_seq": 3,
+        "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+        "preview_discarded": false,
+        "epoch_changed": false
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    },
+    {
+      "id": "sc-11",
+      "scenario": "需要换态但 Hub 未提供快照：SESSION_CATCHUP_FAILED（不是静默跳过）",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 2,
+          "last_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+          "state_hash": "sha256:758254d1843658dec7556219b17051454425257fd41a3e038c90e539265064fa"
+        },
+        "hub": {
+          "epoch": 2,
+          "head_seq": 3,
+          "head_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1"
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "prev_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SESSION_CATCHUP_FAILED",
+        "via": "snapshot",
+        "applied": 0,
+        "from_seq": 0,
+        "last_seq": 0,
+        "state_hash": "",
+        "preview_discarded": false,
+        "epoch_changed": true,
+        "audit": [
+          "session/epoch_changed"
+        ]
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    },
+    {
+      "id": "sc-12",
+      "scenario": "快照状态摘要被改：从快照折出的终点与 Hub 不符，按状态不符拒绝",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 3,
+          "last_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:8e06cded4696d49aedaf90881196b4c3964f2efc825377439a8c548986f6f6ac"
+        },
+        "hub": {
+          "epoch": 1,
+          "head_seq": 3,
+          "head_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+          "snapshot": {
+            "seq": 2,
+            "epoch": 1,
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "state_hash": "sha256:07783c5f895e0d14cf40b2e3fde3238e013ce33d82998d1db4f95ccd44d6403c"
+          }
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "prev_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b"
+          }
+        ]
+      },
+      "expected": {
+        "code": "SESSION_STATE_MISMATCH",
+        "via": "snapshot",
+        "applied": 1,
+        "from_seq": 2,
+        "last_seq": 3,
+        "state_hash": "sha256:70a910b00b1f9d35f538f88719dd6f99d26ca9f470f3a0576890aa9bb8a1f97d",
+        "preview_discarded": false,
+        "epoch_changed": false
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    },
+    {
+      "id": "sc-13",
+      "scenario": "窗口声明 10001（放宽）：CONFIG_INVALID，窗口只能收紧",
+      "op": "resolve",
+      "input": {
+        "node": {
+          "epoch": 1,
+          "last_seq": 3,
+          "last_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1"
+        },
+        "hub": {
+          "epoch": 1,
+          "head_seq": 3,
+          "head_hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+          "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1",
+          "window": 10001,
+          "snapshot": {
+            "seq": 3,
+            "epoch": 1,
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b",
+            "state_hash": "sha256:a80a039aa7de2fb00057a524529c7851c9fe93aba4d7fb81e65f840d9a0135d1"
+          }
+        },
+        "tail": [
+          {
+            "seq": 1,
+            "epoch": 1,
+            "prev_hash": "sha256:a3ec56cfc0b8af59b0a5307f5a6008da3d412f4a9161b6d6de833269e024c9f5",
+            "hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a"
+          },
+          {
+            "seq": 2,
+            "epoch": 1,
+            "prev_hash": "sha256:3d47d69e0dff7abb1e433505d8c20fcb8231c8fcd56f73fd282fe0672ba83a6a",
+            "hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73"
+          },
+          {
+            "seq": 3,
+            "epoch": 1,
+            "prev_hash": "sha256:8b451f2e38097326adf8470779173bb6be8cb0c2736dea5cd7f316af0e46fb73",
+            "hash": "sha256:10d422a0ef77a07ff219492e5e7a5024f856b3c3faeb75a543b3fc8e4fd5410b"
+          }
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "via": "",
+        "applied": 0,
+        "from_seq": 0,
+        "last_seq": 0,
+        "state_hash": "",
+        "preview_discarded": false,
+        "epoch_changed": false
+      },
+      "source": "《权威方案》§13.1 快照追赶（snapshot {seq,state_hash} → 补尾部、SESSION_SEQ_GAP 强制快照）、§8.4 epoch 变化丢弃预览态"
+    }
+  ]
+}

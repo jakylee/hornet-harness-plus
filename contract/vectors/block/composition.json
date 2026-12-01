@@ -1,0 +1,262 @@
+{
+  "batch": "block/composition",
+  "group": "block",
+  "generator": "tools/gen_catalog",
+  "note": "P3.3 构建期四类叶向量（空集 / leaf_block / leaf_edge / leaf_settings / leaf_budget / sort_by_bytes 乱序不变 / 逐项敏感性）。期望 root 与叶子清单只由 P2.2 冻结口径算出；A/B 两侧各自装配判定，不进 conformance 七面、不改冻结基线。",
+  "cases": [
+    {
+      "id": "cr-01",
+      "scenario": "空集：blocks/edges 皆无，取域标签常量",
+      "blocks": null,
+      "edges": null,
+      "settings": {
+        "k": "v"
+      },
+      "budget": {
+        "perf": {
+          "boot_ms": 100
+        }
+      },
+      "source": "《权威方案》§2.5 composition_root 精确口径；D-021 叶前缀再包 0x00",
+      "expected": "sha256:9d3f366d861f446584d3c4bcbf1378755a1b597107002b27c89bb5ca1b8be835",
+      "expected_leaves": []
+    },
+    {
+      "id": "cr-02",
+      "scenario": "leaf_block：单积木 + settings + budget",
+      "blocks": [
+        {
+          "digest": "sha256:aa",
+          "id": "blk.a",
+          "type": "L1",
+          "version": 1
+        }
+      ],
+      "edges": null,
+      "settings": {
+        "k": "v"
+      },
+      "budget": {
+        "perf": {
+          "boot_ms": 100
+        }
+      },
+      "source": "《权威方案》§2.5 composition_root 精确口径；D-021 叶前缀再包 0x00",
+      "expected": "sha256:1f5930b2b9110c0b3d8f55bfbe419c29790c0f27c24f4f6038ab7a324d48b1f7",
+      "expected_leaves": [
+        "sha256:14f1fb23e60763ca8cb3e6a475a2f526aaab0054a6df6b01aa21bbc1086a34a0",
+        "sha256:24859b66346881369943fc8271c54bb5f849c06d16f02d76e24d8b2768be3495",
+        "sha256:9f3e8e12d913d78c896d10098d704161d9e54ddab0bc801c245a5de753b75135"
+      ]
+    },
+    {
+      "id": "cr-03",
+      "scenario": "四类叶齐备：两积木 + 绑定边 + settings + budget",
+      "blocks": [
+        {
+          "digest": "sha256:aa",
+          "id": "blk.a",
+          "type": "L1",
+          "version": 1
+        },
+        {
+          "digest": "sha256:bb",
+          "id": "blk.b",
+          "type": "L2",
+          "version": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "blk.a",
+          "key": "svc",
+          "kind": "require",
+          "to": "blk.b"
+        }
+      ],
+      "settings": {
+        "k": "v",
+        "strict": true
+      },
+      "budget": {
+        "perf": {
+          "boot_ms": 100,
+          "mem_mb": 256
+        }
+      },
+      "source": "《权威方案》§2.5 composition_root 精确口径；D-021 叶前缀再包 0x00",
+      "expected": "sha256:b02ba6932b1f016c5f4fd80779cddbc8ba73a978671a364bd5516b78133a6cb8",
+      "expected_leaves": [
+        "sha256:24859b66346881369943fc8271c54bb5f849c06d16f02d76e24d8b2768be3495",
+        "sha256:34f95e50ae82f45e23fa854738adedd9898213d15bd06e9396a776e0b43a725a",
+        "sha256:52b1834b2177442d6ff47c133fc8c263d6e5a1feb8cdc32eabd438c2ed6f40d0",
+        "sha256:7716fdc689e5f7acf8616666b6cfd74f3a9f518021dedced5ec29b23376d573e",
+        "sha256:82794f8baa231f96d2e8bb0b4ef991398fde66d8ee963a53237b2abe9ffb74b0"
+      ]
+    },
+    {
+      "id": "cr-04",
+      "scenario": "settings 参与求根：与 cr-02 仅 settings 不同",
+      "blocks": [
+        {
+          "digest": "sha256:aa",
+          "id": "blk.a",
+          "type": "L1",
+          "version": 1
+        }
+      ],
+      "edges": null,
+      "settings": {
+        "k": "v2"
+      },
+      "budget": {
+        "perf": {
+          "boot_ms": 100
+        }
+      },
+      "source": "《权威方案》§2.5 composition_root 精确口径；D-021 叶前缀再包 0x00",
+      "expected": "sha256:a231617e6901037477b9074c62e0dae137b6077fc02403534e798bb37076a77c",
+      "expected_leaves": [
+        "sha256:24859b66346881369943fc8271c54bb5f849c06d16f02d76e24d8b2768be3495",
+        "sha256:9f3e8e12d913d78c896d10098d704161d9e54ddab0bc801c245a5de753b75135",
+        "sha256:d5c4c1c9cc9ebd1cd9d3ae16627eb43a2144b8157be6197983b52526a3078a68"
+      ]
+    },
+    {
+      "id": "cr-05",
+      "scenario": "budget 参与求根：与 cr-02 仅 budget 不同",
+      "blocks": [
+        {
+          "digest": "sha256:aa",
+          "id": "blk.a",
+          "type": "L1",
+          "version": 1
+        }
+      ],
+      "edges": null,
+      "settings": {
+        "k": "v"
+      },
+      "budget": {
+        "perf": {
+          "boot_ms": 200
+        }
+      },
+      "source": "《权威方案》§2.5 composition_root 精确口径；D-021 叶前缀再包 0x00",
+      "expected": "sha256:37e267bf7ba04b9993b3af53826939cec57ca8388d7d99934bcb7be0a974f7cc",
+      "expected_leaves": [
+        "sha256:017845db4234dc3c9953adcd360d73916a9635afd0d86db667eaeb3619f94756",
+        "sha256:14f1fb23e60763ca8cb3e6a475a2f526aaab0054a6df6b01aa21bbc1086a34a0",
+        "sha256:24859b66346881369943fc8271c54bb5f849c06d16f02d76e24d8b2768be3495"
+      ]
+    },
+    {
+      "id": "cr-06",
+      "scenario": "sort_by_bytes：与 cr-03 同叶集、打乱输入顺序",
+      "blocks": [
+        {
+          "digest": "sha256:bb",
+          "id": "blk.b",
+          "type": "L2",
+          "version": 1
+        },
+        {
+          "digest": "sha256:aa",
+          "id": "blk.a",
+          "type": "L1",
+          "version": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "blk.a",
+          "key": "svc",
+          "kind": "require",
+          "to": "blk.b"
+        }
+      ],
+      "settings": {
+        "k": "v",
+        "strict": true
+      },
+      "budget": {
+        "perf": {
+          "boot_ms": 100,
+          "mem_mb": 256
+        }
+      },
+      "source": "《权威方案》§2.5 composition_root 精确口径；D-021 叶前缀再包 0x00",
+      "expected": "sha256:b02ba6932b1f016c5f4fd80779cddbc8ba73a978671a364bd5516b78133a6cb8",
+      "expected_leaves": [
+        "sha256:24859b66346881369943fc8271c54bb5f849c06d16f02d76e24d8b2768be3495",
+        "sha256:34f95e50ae82f45e23fa854738adedd9898213d15bd06e9396a776e0b43a725a",
+        "sha256:52b1834b2177442d6ff47c133fc8c263d6e5a1feb8cdc32eabd438c2ed6f40d0",
+        "sha256:7716fdc689e5f7acf8616666b6cfd74f3a9f518021dedced5ec29b23376d573e",
+        "sha256:82794f8baa231f96d2e8bb0b4ef991398fde66d8ee963a53237b2abe9ffb74b0"
+      ]
+    },
+    {
+      "id": "cr-07",
+      "scenario": "digest 参与 leaf_block：与 cr-02 仅 digest 不同",
+      "blocks": [
+        {
+          "digest": "sha256:cc",
+          "id": "blk.a",
+          "type": "L1",
+          "version": 1
+        }
+      ],
+      "edges": null,
+      "settings": {
+        "k": "v"
+      },
+      "budget": {
+        "perf": {
+          "boot_ms": 100
+        }
+      },
+      "source": "《权威方案》§2.5 composition_root 精确口径；D-021 叶前缀再包 0x00",
+      "expected": "sha256:3967fe2205b0572a0013ae554bdb4333ad9a66f7510c8124fc814b00e6c0e5d1",
+      "expected_leaves": [
+        "sha256:14f1fb23e60763ca8cb3e6a475a2f526aaab0054a6df6b01aa21bbc1086a34a0",
+        "sha256:9f3e8e12d913d78c896d10098d704161d9e54ddab0bc801c245a5de753b75135",
+        "sha256:b6604cb3e2b76eb51fdb948c5cc161b9c0a3327c21fd59f606546fc1074a9f1f"
+      ]
+    },
+    {
+      "id": "cr-08",
+      "scenario": "leaf_budget 取槽位形态：七键齐备（含可空阈值）参与求根",
+      "blocks": [
+        {
+          "digest": "sha256:aa",
+          "id": "blk.a",
+          "type": "L1",
+          "version": 1
+        }
+      ],
+      "edges": null,
+      "settings": {
+        "k": "v"
+      },
+      "budget": {
+        "degrade_actions": [
+          "shrink-context",
+          "drop-tools"
+        ],
+        "degrade_at": 900,
+        "hard_limit": 1000,
+        "on_exceed": "approval",
+        "per": "session",
+        "soft_limit": 500,
+        "unit": "token"
+      },
+      "source": "《权威方案》§2.5 composition_root 精确口径；D-021 叶前缀再包 0x00",
+      "expected": "sha256:e4a0dfae342a9c47c436087c72390d9c7e77e902a6f05cbd1299323ebbd0f63b",
+      "expected_leaves": [
+        "sha256:14f1fb23e60763ca8cb3e6a475a2f526aaab0054a6df6b01aa21bbc1086a34a0",
+        "sha256:24859b66346881369943fc8271c54bb5f849c06d16f02d76e24d8b2768be3495",
+        "sha256:aa006f92447497f72f652aef536f5a641d5bf6a36cddc739a4d6cd78339dbdf4"
+      ]
+    }
+  ]
+}

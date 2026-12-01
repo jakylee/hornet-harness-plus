@@ -1,0 +1,460 @@
+{
+  "batch": "runtime/cap",
+  "group": "runtime",
+  "generator": "tools/gen_catalog",
+  "note": "§5.3 / §6.2 / §7.6 / §14.4 逐条落成用例：hello 摘要重算与四种拒绝面（rc-01…rc-06）、announce 基线与漂移只 reconcile（rc-07…rc-10）、运行事实只记摘要与计数且拒授权面（rc-11…rc-13）、事件名闭集（rc-14/rc-15）。摘要一律由清单现算，生成物不含摘要字面量。",
+  "decisions": [
+    "capability_digest_runtime",
+    "node_capability_fact",
+    "event_type_closed_set"
+  ],
+  "events": [
+    "node/capability",
+    "contract/reconcile"
+  ],
+  "cases": [
+    {
+      "id": "rc-01",
+      "op": "hello-verify",
+      "scenario": "摘要与清单相符：握手期放行（§6.2）",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "claim": "match"
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-02",
+      "op": "hello-verify",
+      "scenario": "摘要与清单不符：AUTH_FAILED(CAPABILITY_DIGEST_MISMATCH)，不降级",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "state_change",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "capabilities_prev": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "claim": "mismatch"
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "CAPABILITY_DIGEST_MISMATCH"
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-03",
+      "op": "hello-verify",
+      "scenario": "hello 缺 capability_digest：按缺失拒，不默认放行",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "claim": "missing"
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "CAPABILITY_DIGEST_MISSING"
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-04",
+      "op": "hello-verify",
+      "scenario": "把别人的清单贴到自己头上：摘要绑定 node_pub，换设备即不符",
+      "input": {
+        "node_pub": "node-a",
+        "claim_pub": "node-b",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "claim": "match"
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "CAPABILITY_DIGEST_MISMATCH"
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-05",
+      "op": "hello-verify",
+      "scenario": "清单形状非法（side_effect 域外）：先拒形状再谈摘要",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "state_change_maybe",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "claim": "match"
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_SIDE_EFFECT_INVALID"
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-06",
+      "op": "hello-verify",
+      "scenario": "缺 node_pub：没有设备锚点即 AUTH_FAILED，不落事实",
+      "input": {
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ]
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "CAPABILITY_NODE_PUB_MISSING"
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-07",
+      "op": "announce",
+      "scenario": "首次声明是基线：不标 changed、不落 reconcile",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "sig": "sig:device"
+      },
+      "expected": {
+        "code": "OK",
+        "changed": false,
+        "reconcile": false
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-08",
+      "op": "announce",
+      "scenario": "摘要不变：changed=false，reconcile 不落",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "capabilities_prev": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "sig": "sig:device",
+        "prev_known": true
+      },
+      "expected": {
+        "code": "OK",
+        "changed": false,
+        "reconcile": false
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-09",
+      "op": "announce",
+      "scenario": "能力变多：changed=true、reason=capability_drift、只 reconcile 不冻结 cap",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          },
+          {
+            "id": "hbs.dev.actuate.lamp",
+            "kind": "actuate",
+            "input_types": [
+              "command"
+            ],
+            "output_types": [
+              "state"
+            ],
+            "side_effect": "state_change",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "capabilities_prev": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "sig": "sig:device",
+        "prev_known": true
+      },
+      "expected": {
+        "code": "OK",
+        "changed": true,
+        "reason": "capability_drift",
+        "reconcile": true
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-10",
+      "op": "announce",
+      "scenario": "announce 无签名：无签名的能力声明不可信",
+      "input": {
+        "node_pub": "node-a",
+        "capabilities": [
+          {
+            "id": "hbs.dev.speak_tts.echo",
+            "kind": "speak_tts",
+            "input_types": [
+              "text"
+            ],
+            "output_types": [
+              "media_ref"
+            ],
+            "side_effect": "read_only",
+            "cost_unit": "call",
+            "per_use": 1,
+            "executor": "node"
+          }
+        ],
+        "prev_known": true
+      },
+      "expected": {
+        "code": "AUTH_FAILED",
+        "detail": "CAPABILITY_ANNOUNCE_UNSIGNED"
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-11",
+      "op": "fact-write",
+      "scenario": "运行事实只写摘要与计数：落 node/capability 首条",
+      "input": {
+        "fact": {
+          "node_pub": "node-a",
+          "capability_count": 1
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "event_type": "node/capability",
+        "seq": 1,
+        "digest_shape_ok": true
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-12",
+      "op": "fact-write",
+      "scenario": "运行事实携带授权面字段：CONFIG_FORBIDDEN(NODE_CAPABILITY_AUTHZ_LEAK)",
+      "input": {
+        "fact": {
+          "node_pub": "node-a",
+          "capability_count": 1,
+          "leak_field": "granted_caps"
+        }
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "detail": "NODE_CAPABILITY_AUTHZ_LEAK"
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-13",
+      "op": "fact-write",
+      "scenario": "摘要写成占位串（cap-digest-1）：形态非法即拒",
+      "input": {
+        "fact": {
+          "node_pub": "node-a",
+          "capability_count": 1,
+          "digest": "placeholder"
+        }
+      },
+      "expected": {
+        "code": "SCHEMA_INCOMPATIBLE",
+        "detail": "CAPABILITY_DIGEST_MISMATCH"
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-14",
+      "op": "event-type",
+      "scenario": "事件名未登记：PROTO_BAD_REQUEST(PROTO_EVENT_TYPE_UNKNOWN)",
+      "input": {
+        "event_type": "node/capabilities"
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "PROTO_EVENT_TYPE_UNKNOWN"
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    },
+    {
+      "id": "rc-15",
+      "op": "event-type",
+      "scenario": "事件名已登记：放行（render/plan 属 §14.4 闭集）",
+      "input": {
+        "event_type": "render/plan"
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§5.3 能力声明与摘要锚定、§6.2 hello 摘要 fail-closed、§7.6 漂移只 reconcile、§14.4 node/capability 事件"
+    }
+  ]
+}

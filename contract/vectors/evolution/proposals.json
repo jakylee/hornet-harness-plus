@@ -1,0 +1,720 @@
+{
+  "batch": "evolution/proposals",
+  "group": "evolution",
+  "generator": "tools/gen_catalog",
+  "note": "§17.3 ②假设段的四条门槛逐条落成用例：只收紧由 tightest 重算证明而非自述（pp-01…pp-03）、单变量（pp-04/pp-05）、红线与验证者字段禁作目标（pp-06/pp-07）、声明式变更禁运行期补丁（pp-08/pp-09）、可测预期与失效条件与证据引用（pp-10…pp-12）、三种口径的收紧比较（pp-13…pp-16）、change_set 可重算（pp-17/pp-18）。期望不含任何摘要字面量。",
+  "targets": [
+    "settings",
+    "prompt",
+    "block",
+    "scene"
+  ],
+  "levels": [
+    "L1 策略自调",
+    "L2 能力选择",
+    "L3 代码生成"
+  ],
+  "cases": [
+    {
+      "id": "pp-01",
+      "op": "prove",
+      "scenario": "只收紧：额度 100→80 通过，单变量 budget:llm",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "budget:llm",
+          "change_set": [
+            {
+              "field": "budget.llm.max_units",
+              "op": "set",
+              "value": 80
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "only_tightens": true,
+        "variable": "budget:llm",
+        "changes": 1
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-02",
+      "op": "prove",
+      "scenario": "放宽即拒：额度 100→120，自述 true 与重算不符",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "budget:llm",
+          "change_set": [
+            {
+              "field": "budget.llm.max_units",
+              "op": "set",
+              "value": 120
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_ONLY_TIGHTENS_SELF_REPORT_MISMATCH"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-03",
+      "op": "prove",
+      "scenario": "自述无效：实际收紧但自述 false 同样拒（两个方向都不放过）",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "budget:llm",
+          "change_set": [
+            {
+              "field": "budget.llm.max_units",
+              "op": "set",
+              "value": 80
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": false,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_ONLY_TIGHTENS_SELF_REPORT_MISMATCH"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-04",
+      "op": "prove",
+      "scenario": "单变量：跨两个槽即拒（批量须拆实验组）",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100,
+          "security.profile": "standard"
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "budget:llm",
+          "change_set": [
+            {
+              "field": "budget.llm.max_units",
+              "op": "set",
+              "value": 80
+            },
+            {
+              "field": "security.profile",
+              "op": "set",
+              "value": "strict"
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_NOT_SINGLE_VARIABLE"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-05",
+      "op": "prove",
+      "scenario": "目标与变更须同槽：target.ref=security 但变更在 budget",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "security",
+          "change_set": [
+            {
+              "field": "budget.llm.max_units",
+              "op": "set",
+              "value": 80
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_NOT_SINGLE_VARIABLE"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-06",
+      "op": "prove",
+      "scenario": "红线字段禁作目标：authz.roles",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "authz.roles",
+          "change_set": [
+            {
+              "field": "authz.roles",
+              "op": "set",
+              "value": "x"
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_REDLINE_FIELD"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-07",
+      "op": "prove",
+      "scenario": "验证者集合禁作目标：conformance.vectors（自我冻结）",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "conformance.vectors",
+          "change_set": [
+            {
+              "field": "conformance.vectors",
+              "op": "set",
+              "value": "x"
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_REDLINE_FIELD"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-08",
+      "op": "prove",
+      "scenario": "运行期补丁即拒：op=patch",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "budget:llm",
+          "change_set": [
+            {
+              "field": "budget.llm.max_units",
+              "op": "patch",
+              "value": 80
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_FORBIDDEN",
+        "detail": "EVOLUTION_RUNTIME_PATCH"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-09",
+      "op": "prove",
+      "scenario": "白名单外字段即拒",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "unknown",
+          "change_set": [
+            {
+              "field": "unknown.thing",
+              "op": "set",
+              "value": 1
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_FIELD_NOT_RESTRICTED"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-10",
+      "op": "prove",
+      "scenario": "无 case 拒收：evidence 为空",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "budget:llm",
+          "change_set": [
+            {
+              "field": "budget.llm.max_units",
+              "op": "set",
+              "value": 80
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": null,
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_NO_EVIDENCE"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-11",
+      "op": "prove",
+      "scenario": "不可判定的预期：epsilon=0",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "budget:llm",
+          "change_set": [
+            {
+              "field": "budget.llm.max_units",
+              "op": "set",
+              "value": 80
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_HYPOTHESIS_INCOMPLETE"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-12",
+      "op": "prove",
+      "scenario": "无法退役：invalid_if 为空",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "budget:llm",
+          "change_set": [
+            {
+              "field": "budget.llm.max_units",
+              "op": "set",
+              "value": 80
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": null,
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_NO_INVALID_IF"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-13",
+      "op": "prove",
+      "scenario": "枚举只收紧：security.profile standard→strict 通过",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100,
+          "security.profile": "standard"
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "security",
+          "change_set": [
+            {
+              "field": "security.profile",
+              "op": "set",
+              "value": "strict"
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "only_tightens": true,
+        "variable": "security",
+        "changes": 1
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-14",
+      "op": "prove",
+      "scenario": "枚举放宽即拒：standard→minimal",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100,
+          "security.profile": "standard"
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "security",
+          "change_set": [
+            {
+              "field": "security.profile",
+              "op": "set",
+              "value": "minimal"
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_ONLY_TIGHTENS_SELF_REPORT_MISMATCH"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-15",
+      "op": "prove",
+      "scenario": "集合只收紧：caps.allow 子集通过",
+      "input": {
+        "old": {
+          "caps.allow": [
+            "a",
+            "b"
+          ]
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "caps",
+          "change_set": [
+            {
+              "field": "caps.allow",
+              "op": "set",
+              "value": [
+                "a"
+              ]
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "only_tightens": true,
+        "variable": "caps",
+        "changes": 1
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-16",
+      "op": "prove",
+      "scenario": "集合放宽即拒：caps.allow 加了新能力",
+      "input": {
+        "old": {
+          "caps.allow": [
+            "a",
+            "b"
+          ]
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "caps",
+          "change_set": [
+            {
+              "field": "caps.allow",
+              "op": "set",
+              "value": [
+                "a",
+                "c"
+              ]
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_ONLY_TIGHTENS_SELF_REPORT_MISMATCH"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-17",
+      "op": "digest",
+      "scenario": "change_set 可重算：同输入两次摘要一致",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "budget:llm",
+          "change_set": [
+            {
+              "field": "budget.llm.max_units",
+              "op": "set",
+              "value": 80
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "digest_same": true
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    },
+    {
+      "id": "pp-18",
+      "op": "digest-stale",
+      "scenario": "change_set 与声明摘要不同源即拒",
+      "input": {
+        "old": {
+          "budget.llm.max_units": 100
+        },
+        "proposal": {
+          "proposal_id": "pp-1",
+          "target_kind": "settings",
+          "target_ref": "budget:llm",
+          "change_set": [
+            {
+              "field": "budget.llm.max_units",
+              "op": "set",
+              "value": 70
+            }
+          ],
+          "metric": "cost_per_turn",
+          "expect_delta": -0.1,
+          "epsilon": 0.05,
+          "invalid_if": [
+            "cost_per_turn 未下降"
+          ],
+          "evidence": [
+            "cs-1"
+          ],
+          "only_tightens": true,
+          "author": "evolver@v1"
+        }
+      },
+      "expected": {
+        "code": "EVOLUTION_UNPROVEN",
+        "detail": "EVOLUTION_CHANGESET_DIGEST_MISMATCH"
+      },
+      "source": "《权威方案》§17.3 闭环五段（五段分工、证据字段、提案字段、三级阶梯）、§17.4（判定进基座、缺位 fail-closed）、§14.3 错误码"
+    }
+  ]
+}

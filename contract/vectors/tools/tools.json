@@ -1,0 +1,1115 @@
+{
+  "batch": "tools/tools",
+  "group": "tools",
+  "generator": "tools/gen_catalog",
+  "note": "P6.3 dispatcher / spill / 取消补记 / 懒加载 / host:node 执行与回报。错误码全部复用已登记码（CONFIG_INVALID/CONFIG_FORBIDDEN/CAPABILITY_UNAVAILABLE/OFFLOAD_REDLINE_VIOLATION/APPROVAL_REF_INVALID），不新增协议码；ABORTED/TOOL_NOT_STARTED 是 §14.3 既定 tool/result 终态取值、不是错误码。cancel 用例证明终态由 Begin 记录推导，不由调用方自选。",
+  "cases": [
+    {
+      "id": "td-disp-01",
+      "scenario": "正例：串行按 start_order 派发",
+      "op": "dispatcher",
+      "input": {
+        "table": [
+          {
+            "key": "tool.echo",
+            "impl_id": "impl.echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.read",
+            "impl_id": "impl.read",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.write",
+            "impl_id": "impl.write",
+            "version": "v0.1.000"
+          }
+        ],
+        "start_order": [
+          "tool.echo",
+          "tool.read",
+          "tool.write"
+        ],
+        "max_fanout": 4,
+        "keys": [
+          "tool.echo",
+          "tool.read"
+        ],
+        "parallel": false
+      },
+      "expected": {
+        "code": "OK",
+        "steps": [
+          "tool.echo",
+          "tool.read"
+        ],
+        "fanout": 1
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-disp-02",
+      "scenario": "并行派发扇出等于键数且在 max_fanout 内",
+      "op": "dispatcher",
+      "input": {
+        "table": [
+          {
+            "key": "tool.echo",
+            "impl_id": "impl.echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.read",
+            "impl_id": "impl.read",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.write",
+            "impl_id": "impl.write",
+            "version": "v0.1.000"
+          }
+        ],
+        "start_order": [
+          "tool.echo",
+          "tool.read",
+          "tool.write"
+        ],
+        "max_fanout": 4,
+        "keys": [
+          "tool.echo",
+          "tool.read",
+          "tool.write"
+        ],
+        "parallel": true
+      },
+      "expected": {
+        "code": "OK",
+        "steps": [
+          "tool.echo",
+          "tool.read",
+          "tool.write"
+        ],
+        "waves": 1,
+        "fanout": 3
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-disp-03",
+      "scenario": "并行扇出超 max_fanout：拒绝整次派发（不截断）",
+      "op": "dispatcher",
+      "input": {
+        "table": [
+          {
+            "key": "tool.echo",
+            "impl_id": "impl.echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.read",
+            "impl_id": "impl.read",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.write",
+            "impl_id": "impl.write",
+            "version": "v0.1.000"
+          }
+        ],
+        "start_order": [
+          "tool.echo",
+          "tool.read",
+          "tool.write"
+        ],
+        "max_fanout": 2,
+        "keys": [
+          "tool.echo",
+          "tool.read",
+          "tool.write"
+        ],
+        "parallel": true
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "max_fanout"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-disp-04",
+      "scenario": "max_fanout 未声明即拒（§12.2 必填）",
+      "op": "dispatcher",
+      "input": {
+        "table": [
+          {
+            "key": "tool.echo",
+            "impl_id": "impl.echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.read",
+            "impl_id": "impl.read",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.write",
+            "impl_id": "impl.write",
+            "version": "v0.1.000"
+          }
+        ],
+        "start_order": [
+          "tool.echo",
+          "tool.read",
+          "tool.write"
+        ],
+        "max_fanout": 0,
+        "keys": [
+          "tool.echo"
+        ],
+        "parallel": false
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "max_fanout"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-disp-05",
+      "scenario": "键未在 binding table 固化：运行期不得重新求解",
+      "op": "dispatcher",
+      "input": {
+        "table": [
+          {
+            "key": "tool.echo",
+            "impl_id": "impl.echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.read",
+            "impl_id": "impl.read",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.write",
+            "impl_id": "impl.write",
+            "version": "v0.1.000"
+          }
+        ],
+        "start_order": [
+          "tool.echo",
+          "tool.read",
+          "tool.write"
+        ],
+        "max_fanout": 4,
+        "keys": [
+          "tool.ghost"
+        ],
+        "parallel": false
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "field": "key"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-disp-06",
+      "scenario": "键不在 start_order 内：不得派发未固化项",
+      "op": "dispatcher",
+      "input": {
+        "table": [
+          {
+            "key": "tool.echo",
+            "impl_id": "impl.echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.read",
+            "impl_id": "impl.read",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.write",
+            "impl_id": "impl.write",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.extra",
+            "impl_id": "impl.x",
+            "version": "v0.1.000"
+          }
+        ],
+        "start_order": [
+          "tool.echo",
+          "tool.read",
+          "tool.write"
+        ],
+        "max_fanout": 4,
+        "keys": [
+          "tool.extra"
+        ],
+        "parallel": false
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "field": "key"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-disp-07",
+      "scenario": "派发顺序违反 start_order：满足递增才放行",
+      "op": "dispatcher",
+      "input": {
+        "table": [
+          {
+            "key": "tool.echo",
+            "impl_id": "impl.echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.read",
+            "impl_id": "impl.read",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.write",
+            "impl_id": "impl.write",
+            "version": "v0.1.000"
+          }
+        ],
+        "start_order": [
+          "tool.echo",
+          "tool.read",
+          "tool.write"
+        ],
+        "max_fanout": 4,
+        "keys": [
+          "tool.read",
+          "tool.echo"
+        ],
+        "parallel": false
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "keys"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-disp-08",
+      "scenario": "本次派发含重复键即拒",
+      "op": "dispatcher",
+      "input": {
+        "table": [
+          {
+            "key": "tool.echo",
+            "impl_id": "impl.echo",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.read",
+            "impl_id": "impl.read",
+            "version": "v0.1.000"
+          },
+          {
+            "key": "tool.write",
+            "impl_id": "impl.write",
+            "version": "v0.1.000"
+          }
+        ],
+        "start_order": [
+          "tool.echo",
+          "tool.read",
+          "tool.write"
+        ],
+        "max_fanout": 4,
+        "keys": [
+          "tool.echo",
+          "tool.echo"
+        ],
+        "parallel": false
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "keys"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-spill-01",
+      "scenario": "未超 max_output_chars：内联，不落 spill",
+      "op": "spill",
+      "input": {
+        "result": "short",
+        "max_output_chars": 100
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-spill-02",
+      "scenario": "等于上限：不落 spill（严格大于才落）",
+      "op": "spill",
+      "input": {
+        "result": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "max_output_chars": 100
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-spill-03",
+      "scenario": "超上限：落 spill 且引用可解析回原内容",
+      "op": "spill",
+      "input": {
+        "result": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+        "max_output_chars": 100
+      },
+      "expected": {
+        "code": "OK",
+        "spilled": true,
+        "resolved": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-spill-04",
+      "scenario": "max_output_chars 未声明：拒（不默认放行）",
+      "op": "spill",
+      "input": {
+        "result": "x",
+        "max_output_chars": 0
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "max_output_chars"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-spill-05",
+      "scenario": "多字节字符按 rune 计数而非字节",
+      "op": "spill",
+      "input": {
+        "result": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+        "max_output_chars": 50
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-spill-06",
+      "scenario": "容量已满：拒绝新增而不淘汰（避免旧引用悬空）",
+      "op": "spill",
+      "input": {
+        "result": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+        "max_output_chars": 100,
+        "store_capacity": 2,
+        "preseed": 2
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "capacity"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-cancel-01",
+      "scenario": "已开始执行后取消：ABORTED",
+      "op": "cancel",
+      "input": {
+        "tool_name": "fs.read",
+        "intent_id": "i-1",
+        "started": true
+      },
+      "expected": {
+        "code": "OK",
+        "outcome": "ABORTED",
+        "written": 1
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-cancel-02",
+      "scenario": "未开始执行即取消：TOOL_NOT_STARTED",
+      "op": "cancel",
+      "input": {
+        "tool_name": "fs.read",
+        "intent_id": "i-2",
+        "started": false
+      },
+      "expected": {
+        "code": "OK",
+        "outcome": "TOOL_NOT_STARTED",
+        "written": 1
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-cancel-03",
+      "scenario": "已落终态：不重复补记",
+      "op": "cancel",
+      "input": {
+        "tool_name": "fs.read",
+        "intent_id": "i-3",
+        "started": true,
+        "already_terminal": true
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-cancel-04",
+      "scenario": "未开始但已落终态：以既有终态为准，不覆盖",
+      "op": "cancel",
+      "input": {
+        "tool_name": "fs.read",
+        "intent_id": "i-4",
+        "started": false,
+        "already_terminal": true
+      },
+      "expected": {
+        "code": "OK"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-lazy-01",
+      "scenario": "正例：冷启动 2 块 + 首次使用装载 1 块，不漏不重",
+      "op": "lazyload",
+      "input": {
+        "cold_start": [
+          "l0.trustroot",
+          "base.min"
+        ],
+        "blocks": [
+          {
+            "id": "l0.trustroot",
+            "version": "v0.1.000",
+            "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "lazy_loadable": false,
+            "scene_required": false,
+            "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "id": "base.min",
+            "version": "v0.1.000",
+            "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "lazy_loadable": false,
+            "scene_required": false,
+            "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "id": "l3.tts",
+            "version": "v0.1.000",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "lazy_loadable": true,
+            "scene_required": true,
+            "lock_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "max_blocks_loaded": 8,
+        "touch": [
+          "l3.tts"
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "loaded": [
+          "l3.tts"
+        ],
+        "cold_start": 2
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-lazy-02",
+      "scenario": "重复 Touch：第二次幂等命中，不重复装载",
+      "op": "lazyload",
+      "input": {
+        "cold_start": [
+          "l0.trustroot"
+        ],
+        "blocks": [
+          {
+            "id": "l0.trustroot",
+            "version": "v0.1.000",
+            "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "lazy_loadable": false,
+            "scene_required": false,
+            "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "id": "l3.tts",
+            "version": "v0.1.000",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "lazy_loadable": true,
+            "scene_required": false,
+            "lock_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "max_blocks_loaded": 8,
+        "touch": [
+          "l3.tts",
+          "l3.tts"
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "loaded": [
+          "l3.tts"
+        ],
+        "repeated": [
+          "l3.tts"
+        ],
+        "cold_start": 1
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-lazy-03",
+      "scenario": "漏块：积木既非冷启动也未标 lazy_loadable",
+      "op": "lazyload",
+      "input": {
+        "cold_start": [
+          "l0.trustroot"
+        ],
+        "blocks": [
+          {
+            "id": "l0.trustroot",
+            "version": "v0.1.000",
+            "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "lazy_loadable": false,
+            "scene_required": false,
+            "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "id": "l3.orphan",
+            "version": "v0.1.000",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "lazy_loadable": false,
+            "scene_required": false,
+            "lock_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "max_blocks_loaded": 8
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "field": "blocks"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-lazy-04",
+      "scenario": "lock 未覆盖某积木：拒绝（F5 装载仍须校验 lock）",
+      "op": "lazyload",
+      "input": {
+        "cold_start": [
+          "l0.trustroot"
+        ],
+        "blocks": [
+          {
+            "id": "l0.trustroot",
+            "version": "v0.1.000",
+            "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "lazy_loadable": false,
+            "scene_required": false,
+            "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "id": "l3.tts",
+            "version": "v0.1.000",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "lazy_loadable": true,
+            "scene_required": false,
+            "lock_digest": ""
+          }
+        ],
+        "max_blocks_loaded": 8
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "field": "lock_digests"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-lazy-05",
+      "scenario": "lock 摘要与声明不一致：拒绝装载",
+      "op": "lazyload",
+      "input": {
+        "cold_start": [
+          "l0.trustroot"
+        ],
+        "blocks": [
+          {
+            "id": "l0.trustroot",
+            "version": "v0.1.000",
+            "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "lazy_loadable": false,
+            "scene_required": false,
+            "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "id": "l3.tts",
+            "version": "v0.1.000",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "lazy_loadable": true,
+            "scene_required": false,
+            "lock_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        ],
+        "max_blocks_loaded": 8
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "field": "digest"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-lazy-06",
+      "scenario": "冷启动块数超 max_blocks_loaded：拒绝",
+      "op": "lazyload",
+      "input": {
+        "cold_start": [
+          "l0.trustroot",
+          "base.min"
+        ],
+        "blocks": [
+          {
+            "id": "l0.trustroot",
+            "version": "v0.1.000",
+            "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "lazy_loadable": false,
+            "scene_required": false,
+            "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "id": "base.min",
+            "version": "v0.1.000",
+            "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "lazy_loadable": false,
+            "scene_required": false,
+            "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "max_blocks_loaded": 1
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "max_blocks_loaded"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-lazy-07",
+      "scenario": "未 Touch 的懒加载积木如实列为 pending（不假装已装）",
+      "op": "lazyload",
+      "input": {
+        "cold_start": [
+          "l0.trustroot"
+        ],
+        "blocks": [
+          {
+            "id": "l0.trustroot",
+            "version": "v0.1.000",
+            "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "lazy_loadable": false,
+            "scene_required": false,
+            "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "id": "l3.tts",
+            "version": "v0.1.000",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "lazy_loadable": true,
+            "scene_required": false,
+            "lock_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "id": "l3.asr",
+            "version": "v0.1.000",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "lazy_loadable": true,
+            "scene_required": false,
+            "lock_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "max_blocks_loaded": 8,
+        "touch": [
+          "l3.tts"
+        ]
+      },
+      "expected": {
+        "code": "OK",
+        "loaded": [
+          "l3.tts"
+        ],
+        "cold_start": 1,
+        "pending": [
+          "l3.asr"
+        ]
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-lazy-08",
+      "scenario": "冷启动清单含闭包外积木：拒绝",
+      "op": "lazyload",
+      "input": {
+        "cold_start": [
+          "l0.trustroot",
+          "ghost.block"
+        ],
+        "blocks": [
+          {
+            "id": "l0.trustroot",
+            "version": "v0.1.000",
+            "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "lazy_loadable": false,
+            "scene_required": false,
+            "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "max_blocks_loaded": 8
+      },
+      "expected": {
+        "code": "CONFIG_FORBIDDEN",
+        "field": "cold_start"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-nx-01",
+      "scenario": "正例：派发 → 执行 → 回报，Hub 单写一条 tool/result",
+      "op": "nodeexec",
+      "input": {
+        "cap": {
+          "id": "node.tts",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "pinned_slots": [
+          "speak"
+        ],
+        "slot": "speak",
+        "capability_id": "node.tts",
+        "turn_id": "t-1",
+        "node_caps": [
+          "node.tts"
+        ],
+        "payload": "hello",
+        "action_id": "a-1",
+        "user_id": "u-1",
+        "sig": "sig-1",
+        "approval_ref": "ap-1"
+      },
+      "expected": {
+        "code": "OK",
+        "outcome": "OK",
+        "written": 1
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-nx-02",
+      "scenario": "slot 未 pin：不得下沉（运行期不按 node 能力择优）",
+      "op": "nodeexec",
+      "input": {
+        "cap": {
+          "id": "node.tts",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "pinned_slots": [
+          "display"
+        ],
+        "slot": "speak",
+        "capability_id": "node.tts",
+        "turn_id": "t-2",
+        "node_caps": [
+          "node.tts"
+        ]
+      },
+      "expected": {
+        "code": "CAPABILITY_UNAVAILABLE",
+        "field": "slot",
+        "retryable": true
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-nx-03",
+      "scenario": "治理项能力（会话事实写入）永不下沉",
+      "op": "nodeexec",
+      "input": {
+        "cap": {
+          "id": "node.gov",
+          "kind": "fact_append",
+          "input_types": [
+            "event/json"
+          ]
+        },
+        "pinned_slots": [
+          "append"
+        ],
+        "slot": "append",
+        "capability_id": "node.gov",
+        "turn_id": "t-3",
+        "node_caps": [
+          "node.gov"
+        ]
+      },
+      "expected": {
+        "code": "OFFLOAD_REDLINE_VIOLATION",
+        "field": "kind"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-nx-04",
+      "scenario": "Node 当前不具备该能力：可重试的 CAPABILITY_UNAVAILABLE",
+      "op": "nodeexec",
+      "input": {
+        "cap": {
+          "id": "node.tts",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "pinned_slots": [
+          "speak"
+        ],
+        "slot": "speak",
+        "capability_id": "node.tts",
+        "turn_id": "t-4",
+        "node_caps": [
+          "node.asr"
+        ],
+        "payload": "hi",
+        "action_id": "a-4",
+        "user_id": "u-1",
+        "sig": "s",
+        "approval_ref": "ap"
+      },
+      "expected": {
+        "code": "CAPABILITY_UNAVAILABLE",
+        "field": "capability_id",
+        "retryable": true
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-nx-05",
+      "scenario": "缺 approval_ref：Node 不得自审自批",
+      "op": "nodeexec",
+      "input": {
+        "cap": {
+          "id": "node.tts",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "pinned_slots": [
+          "speak"
+        ],
+        "slot": "speak",
+        "capability_id": "node.tts",
+        "turn_id": "t-5",
+        "node_caps": [
+          "node.tts"
+        ],
+        "payload": "hi",
+        "action_id": "a-5",
+        "user_id": "u-1",
+        "sig": "s"
+      },
+      "expected": {
+        "code": "APPROVAL_REF_INVALID",
+        "field": "approval_ref"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-nx-06",
+      "scenario": "executor 不是 node：拒收",
+      "op": "nodeexec",
+      "input": {
+        "cap": {
+          "id": "node.tts",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "pinned_slots": [
+          "speak"
+        ],
+        "slot": "speak",
+        "capability_id": "node.tts",
+        "turn_id": "t-6",
+        "node_caps": [
+          "node.tts"
+        ],
+        "payload": "hi",
+        "action_id": "a-6",
+        "user_id": "u-1",
+        "sig": "s",
+        "approval_ref": "ap",
+        "executor": "hub"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "executor"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-nx-07",
+      "scenario": "effects_digest 与执行结果不符：结果被改，拒收",
+      "op": "nodeexec",
+      "input": {
+        "cap": {
+          "id": "node.tts",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "pinned_slots": [
+          "speak"
+        ],
+        "slot": "speak",
+        "capability_id": "node.tts",
+        "turn_id": "t-7",
+        "node_caps": [
+          "node.tts"
+        ],
+        "payload": "hi",
+        "action_id": "a-7",
+        "user_id": "u-1",
+        "sig": "s",
+        "approval_ref": "ap",
+        "digest_override": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "effects_digest"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-nx-08",
+      "scenario": "执行失败仍产出结果事实（outcome=failed，Hub 照记）",
+      "op": "nodeexec",
+      "input": {
+        "cap": {
+          "id": "node.tts",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "pinned_slots": [
+          "speak"
+        ],
+        "slot": "speak",
+        "capability_id": "node.tts",
+        "turn_id": "t-8",
+        "node_caps": [
+          "node.tts"
+        ],
+        "action_id": "a-8",
+        "user_id": "u-1",
+        "sig": "s",
+        "approval_ref": "ap",
+        "exec_error": true
+      },
+      "expected": {
+        "code": "OK",
+        "outcome": "failed",
+        "written": 1
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-nx-09",
+      "scenario": "capability_id 与已 pin 能力不一致：拒绝派发",
+      "op": "nodeexec",
+      "input": {
+        "cap": {
+          "id": "node.tts",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "pinned_slots": [
+          "speak"
+        ],
+        "slot": "speak",
+        "capability_id": "node.other",
+        "turn_id": "t-9",
+        "node_caps": [
+          "node.tts"
+        ]
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "capability_id"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    },
+    {
+      "id": "td-nx-10",
+      "scenario": "act/result 缺 sig：拒收（字段齐备优先于摘要核对）",
+      "op": "nodeexec",
+      "input": {
+        "cap": {
+          "id": "node.tts",
+          "kind": "speak_tts",
+          "input_types": [
+            "text/plain"
+          ]
+        },
+        "pinned_slots": [
+          "speak"
+        ],
+        "slot": "speak",
+        "capability_id": "node.tts",
+        "turn_id": "t-10",
+        "node_caps": [
+          "node.tts"
+        ],
+        "payload": "hi",
+        "action_id": "a-10",
+        "user_id": "u-1",
+        "approval_ref": "ap"
+      },
+      "expected": {
+        "code": "CONFIG_INVALID",
+        "field": "act_result"
+      },
+      "source": "《权威方案》§12.3 F5（懒加载仍校验 digest 与 lock）、§12.2（max_fanout / max_blocks_loaded 必填）、§12.7（懒加载完整性：不漏块/不重装）、§15.2（超 max_output_chars 落 spill）、§14.3（取消后必补记 tool/result：ABORTED / TOOL_NOT_STARTED）、§5.6/§5.7/§14.4（host:node 执行与回报、下沉红线）"
+    }
+  ]
+}

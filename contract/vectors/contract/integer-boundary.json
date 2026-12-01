@@ -1,0 +1,279 @@
+{
+  "batch": "contract",
+  "group": "integer-boundary",
+  "generator": "tools/gen_catalog",
+  "note": "配置层整数精度与字段取值域向量：整数字面量 |v| \u003e 2^53 一律 CONFIG_INVALID（不得静默转浮点），字段须有声明类型与闭区间，未声明键/类型不符/越界同样 CONFIG_INVALID。`expect`/`error` 是**声明**而非算出值——生成器不调用任一实现的校验代码，两侧各自判定。与 `jcs` 批次分层：RFC 8785 的数字序列化口径不变（见 ib-17 对照）。",
+  "cases": [
+    {
+      "id": "ib-01-exact-max-accepted",
+      "scenario": "2^53 是双精度可精确表示的最大整数，落在声明域内 → 接受",
+      "schema": [
+        {
+          "path": "budget.max_tokens",
+          "kind": "int",
+          "min": 0,
+          "max": 9007199254740992
+        }
+      ],
+      "input": "{\"budget\":{\"max_tokens\":9007199254740992}}",
+      "expect": "ok",
+      "source": "《技术选型方案》§3.3 整数边界 + `build/jcs-policy.json#acceptance_pits.integer_boundary`"
+    },
+    {
+      "id": "ib-02-exact-max-plus-one-rejected",
+      "scenario": "2^53+1 在双精度里被舍入到 2^53（静默丢精度）→ CONFIG_INVALID",
+      "schema": [
+        {
+          "path": "budget.max_tokens",
+          "kind": "int",
+          "min": 0,
+          "max": 9007199254740992
+        }
+      ],
+      "input": "{\"budget\":{\"max_tokens\":9007199254740993}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "《技术选型方案》§3.3 整数边界 + `build/jcs-policy.json#acceptance_pits.integer_boundary`"
+    },
+    {
+      "id": "ib-03-exact-min-accepted",
+      "scenario": "−2^53 同样精确可表示，下界取 −2^53 时接受",
+      "schema": [
+        {
+          "path": "budget.delta",
+          "kind": "int",
+          "min": -9007199254740992,
+          "max": 0
+        }
+      ],
+      "input": "{\"budget\":{\"delta\":-9007199254740992}}",
+      "expect": "ok",
+      "source": "《技术选型方案》§3.3 整数边界 + `build/jcs-policy.json#acceptance_pits.integer_boundary`"
+    },
+    {
+      "id": "ib-04-exact-min-minus-one-rejected",
+      "scenario": "−(2^53+1) 越界 → CONFIG_INVALID（符号不影响闸）",
+      "schema": [
+        {
+          "path": "budget.delta",
+          "kind": "int",
+          "min": -9007199254740992,
+          "max": 0
+        }
+      ],
+      "input": "{\"budget\":{\"delta\":-9007199254740993}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "《技术选型方案》§3.3 整数边界 + `build/jcs-policy.json#acceptance_pits.integer_boundary`"
+    },
+    {
+      "id": "ib-05-i64-scale-rejected",
+      "scenario": "2^63 双精度可精确表示，但已在 ±2^53 域外：闸按域判、不按可表示性判",
+      "schema": [
+        {
+          "path": "budget.max_tokens",
+          "kind": "int",
+          "min": 0,
+          "max": 9007199254740992
+        }
+      ],
+      "input": "{\"budget\":{\"max_tokens\":9223372036854775808}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "《技术选型方案》§3.3 整数边界 + `build/jcs-policy.json#acceptance_pits.integer_boundary`"
+    },
+    {
+      "id": "ib-06-domain-max-exceeded",
+      "scenario": "字段声明域 [0,1024]，取 1025 → CONFIG_INVALID（与 2^53 无关的普通越界）",
+      "schema": [
+        {
+          "path": "tools.max_inflight",
+          "kind": "int",
+          "min": 0,
+          "max": 1024
+        }
+      ],
+      "input": "{\"tools\":{\"max_inflight\":1025}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "《技术选型方案》§3.3 整数边界 + `build/jcs-policy.json#acceptance_pits.integer_boundary`"
+    },
+    {
+      "id": "ib-07-domain-min-exceeded",
+      "scenario": "字段声明域 [0,1024]，取 −1 → CONFIG_INVALID",
+      "schema": [
+        {
+          "path": "tools.max_inflight",
+          "kind": "int",
+          "min": 0,
+          "max": 1024
+        }
+      ],
+      "input": "{\"tools\":{\"max_inflight\":-1}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "《技术选型方案》§3.3 整数边界 + `build/jcs-policy.json#acceptance_pits.integer_boundary`"
+    },
+    {
+      "id": "ib-08-int-as-decimal-rejected",
+      "scenario": "整数字段写 `12.0` 属类型不符：配置层不做浮点→整数收敛",
+      "schema": [
+        {
+          "path": "tools.max_inflight",
+          "kind": "int",
+          "min": 0,
+          "max": 1024
+        }
+      ],
+      "input": "{\"tools\":{\"max_inflight\":12.0}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "《技术选型方案》§3.3 整数边界 + `build/jcs-policy.json#acceptance_pits.integer_boundary`"
+    },
+    {
+      "id": "ib-09-int-as-string-rejected",
+      "scenario": "整数字段写字符串 `\"12\"` 属类型不符 → CONFIG_INVALID",
+      "schema": [
+        {
+          "path": "tools.max_inflight",
+          "kind": "int",
+          "min": 0,
+          "max": 1024
+        }
+      ],
+      "input": "{\"tools\":{\"max_inflight\":\"12\"}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "《权威方案》§9.4（严格类型化解析）"
+    },
+    {
+      "id": "ib-10-unknown-key-rejected",
+      "scenario": "未声明键 `burst` → CONFIG_INVALID（未知键即失败，不靠宽松解析兼容）",
+      "schema": [
+        {
+          "path": "budget.max_tokens",
+          "kind": "int",
+          "min": 0,
+          "max": 9007199254740992
+        }
+      ],
+      "input": "{\"budget\":{\"max_tokens\":1,\"burst\":2}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "《权威方案》§9.4（未知键即 CONFIG_INVALID）"
+    },
+    {
+      "id": "ib-11-missing-required-rejected",
+      "scenario": "必填字段缺失 → CONFIG_INVALID（缺失不得按默认值补）",
+      "schema": [
+        {
+          "path": "budget.max_tokens",
+          "kind": "int",
+          "min": 0,
+          "max": 9007199254740992
+        }
+      ],
+      "input": "{\"budget\":{}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "《技术选型方案》§3.3 整数边界 + `build/jcs-policy.json#acceptance_pits.integer_boundary`"
+    },
+    {
+      "id": "ib-12-optional-absent-accepted",
+      "scenario": "显式声明 optional 的字段可缺省 → 接受",
+      "schema": [
+        {
+          "path": "budget.max_tokens",
+          "kind": "int",
+          "min": 0,
+          "max": 9007199254740992
+        },
+        {
+          "path": "budget.reserve",
+          "kind": "int",
+          "min": 0,
+          "max": 1024,
+          "optional": true
+        }
+      ],
+      "input": "{\"budget\":{\"max_tokens\":8}}",
+      "expect": "ok",
+      "source": "《技术选型方案》§3.3 整数边界 + `build/jcs-policy.json#acceptance_pits.integer_boundary`"
+    },
+    {
+      "id": "ib-13-float-exponent-accepted",
+      "scenario": "浮点字段的指数形式不受整数精度闸约束：1e16 = 10^16 双精度精确可表示 → 接受",
+      "schema": [
+        {
+          "path": "perf.ratio",
+          "kind": "float"
+        }
+      ],
+      "input": "{\"perf\":{\"ratio\":1e16}}",
+      "expect": "ok",
+      "source": "RFC 8785 §3.2.2.3（数字按双精度取值）"
+    },
+    {
+      "id": "ib-14-float-overflow-rejected",
+      "scenario": "1e400 超出双精度取值域，不得静默改写为 Infinity → CONFIG_INVALID",
+      "schema": [
+        {
+          "path": "perf.ratio",
+          "kind": "float"
+        }
+      ],
+      "input": "{\"perf\":{\"ratio\":1e400}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "RFC 8785 §3.2.2.3（NaN/Infinity 不在 JSON 取值域）"
+    },
+    {
+      "id": "ib-15-schema-domain-over-exact-rejected",
+      "scenario": "声明本身越界（max = 2^53+1）→ 构建期即拒，不进入取值比对",
+      "schema": [
+        {
+          "path": "budget.max_tokens",
+          "kind": "int",
+          "min": 0,
+          "max": 9007199254740993
+        }
+      ],
+      "input": "{\"budget\":{\"max_tokens\":1}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "《技术选型方案》§3.3 整数边界 + `build/jcs-policy.json#acceptance_pits.integer_boundary`"
+    },
+    {
+      "id": "ib-16-schema-min-greater-than-max-rejected",
+      "scenario": "声明 min \u003e max（空域）→ 构建期即拒",
+      "schema": [
+        {
+          "path": "tools.max_inflight",
+          "kind": "int",
+          "min": 10,
+          "max": 1
+        }
+      ],
+      "input": "{\"tools\":{\"max_inflight\":5}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "《技术选型方案》§3.3 整数边界 + `build/jcs-policy.json#acceptance_pits.integer_boundary`"
+    },
+    {
+      "id": "ib-17-jcs-passes-config-rejects",
+      "scenario": "分层对照：2^68 在 `jcs` 批次是正例（序列化按双精度），在配置层是负例（字段域 ±2^53）",
+      "schema": [
+        {
+          "path": "budget.max_tokens",
+          "kind": "int",
+          "min": 0,
+          "max": 9007199254740992
+        }
+      ],
+      "input": "{\"budget\":{\"max_tokens\":295147905179352830000}}",
+      "expect": "error",
+      "error": "CONFIG_INVALID",
+      "source": "对照 `contract/vectors/jcs/numbers.json#num-09-2pow68`"
+    }
+  ]
+}

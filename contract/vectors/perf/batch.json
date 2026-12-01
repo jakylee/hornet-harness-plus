@@ -1,0 +1,365 @@
+{
+  "batch": "perf/batch",
+  "group": "perf",
+  "generator": "tools/gen_catalog",
+  "note": "批处理语义向量（P9.1 动作④）：group commit 与帧合并在**合并前后**的事件序列、`seq` 顺序、`prev_hash` 链与 checkpoint 位置必须完全一致——合并只改落盘次数与物理承载，不改语义；turn 级合并额外守住阶段缝（后阶段首条 `prev_hash` 必须接前阶段末条）；帧合并只并同 `chan/kind` 的小帧，子帧保留各自 `seq`，跨撤销点一律不并；credit 批量预授一次给足。",
+  "cases": [
+    {
+      "id": "pb-01",
+      "scenario": "三阶段 2/3/1 条合并一次落盘，密度 3：checkpoint 在 3、6",
+      "op": "turn_merge",
+      "input": {
+        "turn_id": "turn-a",
+        "phases": [
+          {
+            "name": "contract/ready",
+            "count": 2
+          },
+          {
+            "name": "cost/meter",
+            "count": 3
+          },
+          {
+            "name": "reply",
+            "count": 1
+          }
+        ],
+        "density": 3
+      },
+      "expected": {
+        "code": "OK",
+        "seqs": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "checkpoints": [
+          {
+            "after_seq": 3
+          },
+          {
+            "after_seq": 6
+          }
+        ],
+        "writes": 1,
+        "per_stage_writes": 3
+      },
+      "source": "《权威方案》§12.3 F3/F4、§14.2 credit 预分配、§12.7 批处理语义向量"
+    },
+    {
+      "id": "pb-02",
+      "scenario": "同样 6 条分 3 阶段各自落盘：seq 与 checkpoint 位置与 pb-01 逐字相同，只多 2 次落盘",
+      "op": "turn_merge",
+      "input": {
+        "turn_id": "turn-a",
+        "phases": [
+          {
+            "name": "contract/ready",
+            "count": 2
+          },
+          {
+            "name": "cost/meter",
+            "count": 3
+          },
+          {
+            "name": "reply",
+            "count": 1
+          }
+        ],
+        "density": 3
+      },
+      "expected": {
+        "code": "OK",
+        "seqs": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "checkpoints": [
+          {
+            "after_seq": 3
+          },
+          {
+            "after_seq": 6
+          }
+        ],
+        "writes": 1,
+        "per_stage_writes": 3
+      },
+      "source": "《权威方案》§12.3 F3/F4、§14.2 credit 预分配、§12.7 批处理语义向量"
+    },
+    {
+      "id": "pb-03",
+      "scenario": "中间一条不审计：checkpoint 计数按审计记录走（落在第 5 条）",
+      "op": "turn_merge",
+      "input": {
+        "turn_id": "turn-b",
+        "phases": [
+          {
+            "name": "cost/meter",
+            "count": 3,
+            "audited": [
+              true,
+              false,
+              true
+            ]
+          },
+          {
+            "name": "reply",
+            "count": 2
+          }
+        ],
+        "density": 2
+      },
+      "expected": {
+        "code": "OK",
+        "seqs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "checkpoints": [
+          {
+            "after_seq": 3
+          },
+          {
+            "after_seq": 5
+          }
+        ],
+        "writes": 1,
+        "per_stage_writes": 2
+      },
+      "source": "《权威方案》§12.3 F3/F4、§14.2 credit 预分配、§12.7 批处理语义向量"
+    },
+    {
+      "id": "pb-04",
+      "scenario": "阶段缝断链：整 turn 作废，落盘 0 次",
+      "op": "turn_merge",
+      "input": {
+        "turn_id": "turn-c",
+        "phases": [
+          {
+            "name": "contract/ready",
+            "count": 2
+          },
+          {
+            "name": "reply",
+            "count": 2
+          }
+        ],
+        "seam_broken": true
+      },
+      "expected": {
+        "code": "FACT_CHAIN_BREAK",
+        "break": "phase_seam",
+        "writes": 0,
+        "per_stage_writes": 2
+      },
+      "source": "《权威方案》§12.3 F3/F4、§14.2 credit 预分配、§12.7 批处理语义向量"
+    },
+    {
+      "id": "pb-05",
+      "scenario": "同 chan/kind/rev_point 的小帧并一个载体；跨 kind、跨撤销点、大帧各自成载体",
+      "op": "coalesce",
+      "input": {
+        "frames": [
+          {
+            "seq": 1,
+            "chan": 2,
+            "kind": 1,
+            "payload_len": 1,
+            "rev_point": 7
+          },
+          {
+            "seq": 2,
+            "chan": 2,
+            "kind": 1,
+            "payload_len": 2,
+            "rev_point": 7
+          },
+          {
+            "seq": 3,
+            "chan": 2,
+            "kind": 2,
+            "payload_len": 1,
+            "rev_point": 7
+          },
+          {
+            "seq": 4,
+            "chan": 2,
+            "kind": 1,
+            "payload_len": 4,
+            "rev_point": 8
+          },
+          {
+            "seq": 5,
+            "chan": 2,
+            "kind": 1,
+            "payload_len": 40,
+            "rev_point": 8
+          }
+        ],
+        "policy": {
+          "small_max": 16,
+          "max_subs": 4
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "writes": 0,
+        "carriers": [
+          [
+            1,
+            2
+          ],
+          [
+            3
+          ],
+          [
+            4
+          ],
+          [
+            5
+          ]
+        ]
+      },
+      "source": "《权威方案》§12.3 F3/F4、§14.2 credit 预分配、§12.7 批处理语义向量"
+    },
+    {
+      "id": "pb-06",
+      "scenario": "上限 2：五条同组小帧切成 2/2/1",
+      "op": "coalesce",
+      "input": {
+        "frames": [
+          {
+            "seq": 1,
+            "chan": 3,
+            "kind": 1,
+            "payload_len": 1,
+            "rev_point": 0
+          },
+          {
+            "seq": 2,
+            "chan": 3,
+            "kind": 1,
+            "payload_len": 1,
+            "rev_point": 0
+          },
+          {
+            "seq": 3,
+            "chan": 3,
+            "kind": 1,
+            "payload_len": 1,
+            "rev_point": 0
+          },
+          {
+            "seq": 4,
+            "chan": 3,
+            "kind": 1,
+            "payload_len": 1,
+            "rev_point": 0
+          },
+          {
+            "seq": 5,
+            "chan": 3,
+            "kind": 1,
+            "payload_len": 1,
+            "rev_point": 0
+          }
+        ],
+        "policy": {
+          "small_max": 16,
+          "max_subs": 2
+        }
+      },
+      "expected": {
+        "code": "OK",
+        "writes": 0,
+        "carriers": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ]
+      },
+      "source": "《权威方案》§12.3 F3/F4、§14.2 credit 预分配、§12.7 批处理语义向量"
+    },
+    {
+      "id": "pb-07",
+      "scenario": "五条 event 帧 + 一条 control：预授 5×unit 一次给足，control 不计",
+      "op": "credit",
+      "input": {
+        "frames": [
+          {
+            "seq": 1,
+            "chan": 2,
+            "kind": 1,
+            "payload_len": 1,
+            "rev_point": 0
+          },
+          {
+            "seq": 2,
+            "chan": 2,
+            "kind": 1,
+            "payload_len": 1,
+            "rev_point": 0
+          },
+          {
+            "seq": 3,
+            "chan": 2,
+            "kind": 1,
+            "payload_len": 1,
+            "rev_point": 0
+          },
+          {
+            "seq": 4,
+            "chan": 3,
+            "kind": 1,
+            "payload_len": 1,
+            "rev_point": 0
+          },
+          {
+            "seq": 5,
+            "chan": 4,
+            "kind": 1,
+            "payload_len": 1,
+            "rev_point": 0
+          },
+          {
+            "seq": 6,
+            "chan": 1,
+            "kind": 9,
+            "payload_len": 1,
+            "rev_point": 0
+          }
+        ],
+        "policy": {
+          "small_max": 16,
+          "max_subs": 4
+        },
+        "unit": 3
+      },
+      "expected": {
+        "code": "OK",
+        "writes": 0,
+        "granted": 15
+      },
+      "source": "《权威方案》§12.3 F3/F4、§14.2 credit 预分配、§12.7 批处理语义向量"
+    }
+  ]
+}

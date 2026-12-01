@@ -1,0 +1,255 @@
+{
+  "batch": "trace/projection",
+  "group": "trace",
+  "generator": "tools/gen_catalog",
+  "note": "§18.3 访问控制的四条规则逐条落成可复算用例：谁能看（tp-02/03）、是否需审批（tp-05/06/08/09/12）、如何脱敏（tp-01/07 + tp-05 的范围外不放行）、审计（每条用例都断言事件序列）、以及归因投影不搬正文的前置判定（tp-04）。期望只有结论码、字段集合与事件序列，不含任何摘要值。",
+  "fields": [
+    "scene",
+    "composition_root",
+    "settings_digest",
+    "capability_digest",
+    "caps",
+    "authz",
+    "events",
+    "hit_digests",
+    "meter",
+    "approval"
+  ],
+  "sensitive_fields": [
+    "hit_digests",
+    "meter",
+    "approval"
+  ],
+  "cases": [
+    {
+      "id": "tp-01",
+      "op": "query",
+      "scenario": "具备 \u003ctrace:read\u003e 且是会话主角：全字段默认投影，敏感三项一律占位，非敏感只给摘要前缀",
+      "input": {},
+      "expected": {
+        "code": "",
+        "redacted": [
+          "hit_digests",
+          "meter",
+          "approval"
+        ],
+        "audit_types": [
+          "trace/query"
+        ],
+        "has_full_digest": false
+      },
+      "source": "《权威方案》§18.3 trace 访问控制表、§18.4 回溯审计口径、§10.2 授权求值"
+    },
+    {
+      "id": "tp-02",
+      "op": "query_no_cap",
+      "scenario": "无 \u003ctrace:read\u003e：拒绝且返回空投影，拒绝本身也落 trace/query",
+      "input": {},
+      "expected": {
+        "code": "CAP_DENIED",
+        "audit_types": [
+          "trace/query"
+        ]
+      },
+      "source": "《权威方案》§18.3 trace 访问控制表、§18.4 回溯审计口径、§10.2 授权求值"
+    },
+    {
+      "id": "tp-03",
+      "op": "query_cross_user",
+      "scenario": "跨 user 查询他人 turn：AUTHZ_CROSS_USER，另落 §10.5 既有事件 authz/cross_user",
+      "input": {},
+      "expected": {
+        "code": "AUTHZ_CROSS_USER",
+        "audit_types": [
+          "trace/query",
+          "authz/cross_user"
+        ]
+      },
+      "source": "《权威方案》§18.3 trace 访问控制表、§18.4 回溯审计口径、§10.2 授权求值"
+    },
+    {
+      "id": "tp-04",
+      "op": "body_reject",
+      "scenario": "投影源把正文塞进 hit_digests：形态即拒（TRACE_BODY_REJECTED），不落链也不给字段",
+      "input": {
+        "mutation": "body"
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "TRACE_BODY_REJECTED"
+      },
+      "source": "《权威方案》§18.3 trace 访问控制表、§18.4 回溯审计口径、§10.2 授权求值"
+    },
+    {
+      "id": "tp-05",
+      "op": "reveal_allow",
+      "scenario": "allow_scope 只批 hit_digests：该字段揭示为复算摘要，其余敏感字段仍占位",
+      "input": {
+        "fields": [
+          "hit_digests",
+          "meter"
+        ],
+        "approve": "grant",
+        "grant_fields": [
+          "hit_digests"
+        ],
+        "ttl": 300
+      },
+      "expected": {
+        "code": "",
+        "redacted": [
+          "meter"
+        ],
+        "revealed": [
+          "hit_digests"
+        ],
+        "audit_types": [
+          "trace/query",
+          "trace_reveal"
+        ],
+        "approval_requests": 1
+      },
+      "source": "《权威方案》§18.3 trace 访问控制表、§18.4 回溯审计口径、§10.2 授权求值"
+    },
+    {
+      "id": "tp-06",
+      "op": "reveal_deny",
+      "scenario": "审批人 deny：字段保持占位，Denied 记 APPROVAL_DENIED，落 trace_reveal",
+      "input": {
+        "fields": [
+          "approval"
+        ],
+        "approve": "deny"
+      },
+      "expected": {
+        "code": "APPROVAL_DENIED",
+        "redacted": [
+          "approval"
+        ],
+        "audit_types": [
+          "trace/query",
+          "trace_reveal"
+        ]
+      },
+      "source": "《权威方案》§18.3 trace 访问控制表、§18.4 回溯审计口径、§10.2 授权求值"
+    },
+    {
+      "id": "tp-07",
+      "op": "reveal_expired",
+      "scenario": "allow_scope 有效期已过（TTL 10s、裁决在 20s 前）：按失效拒，不缓存批准",
+      "input": {
+        "fields": [
+          "meter"
+        ],
+        "approve": "expired",
+        "grant_fields": [
+          "meter"
+        ],
+        "ttl": 10
+      },
+      "expected": {
+        "code": "APPROVAL_DENIED",
+        "redacted": [
+          "meter"
+        ],
+        "audit_types": [
+          "trace/query",
+          "trace_reveal"
+        ]
+      },
+      "source": "《权威方案》§18.3 trace 访问控制表、§18.4 回溯审计口径、§10.2 授权求值"
+    },
+    {
+      "id": "tp-08",
+      "op": "reveal_no_service",
+      "scenario": "无审批服务：默认投影可用，揭示一律 APPROVAL_UNAVAILABLE（fail-closed）",
+      "input": {
+        "fields": [
+          "hit_digests"
+        ]
+      },
+      "expected": {
+        "code": "APPROVAL_UNAVAILABLE",
+        "redacted": [
+          "hit_digests"
+        ],
+        "audit_types": [
+          "trace/query",
+          "trace_reveal"
+        ]
+      },
+      "source": "《权威方案》§18.3 trace 访问控制表、§18.4 回溯审计口径、§10.2 授权求值"
+    },
+    {
+      "id": "tp-09",
+      "op": "mount_mismatch",
+      "scenario": "揭示请求误挂 tools/pre-execute：按类别错配拒（MOUNT_KIND_MISMATCH），trace 只能挂 trace/pre-call",
+      "input": {
+        "mount": "tools/pre-execute"
+      },
+      "expected": {
+        "code": "PROTO_BAD_REQUEST",
+        "detail": "MOUNT_KIND_MISMATCH"
+      },
+      "source": "《权威方案》§18.3 trace 访问控制表、§18.4 回溯审计口径、§10.2 授权求值"
+    },
+    {
+      "id": "tp-10",
+      "op": "audit_break",
+      "scenario": "审计链写失败：读也 fail-closed（AUDIT_DEGRADED），不返回任何字段值",
+      "input": {},
+      "expected": {
+        "code": "AUDIT_DEGRADED"
+      },
+      "source": "《权威方案》§18.3 trace 访问控制表、§18.4 回溯审计口径、§10.2 授权求值"
+    },
+    {
+      "id": "tp-11",
+      "op": "query_subset",
+      "scenario": "只申请两个非敏感字段：投影行数等于申请数，敏感集合为空",
+      "input": {
+        "fields": [
+          "scene",
+          "events"
+        ]
+      },
+      "expected": {
+        "code": "",
+        "audit_types": [
+          "trace/query"
+        ]
+      },
+      "source": "《权威方案》§18.3 trace 访问控制表、§18.4 回溯审计口径、§10.2 授权求值"
+    },
+    {
+      "id": "tp-12",
+      "op": "reveal_partial_scope",
+      "scenario": "allow_scope 只批了 approval：同批申请的 hit_digests 仍占位（范围外不放行）",
+      "input": {
+        "fields": [
+          "approval",
+          "hit_digests"
+        ],
+        "approve": "grant",
+        "grant_fields": [
+          "approval"
+        ],
+        "ttl": 120
+      },
+      "expected": {
+        "code": "",
+        "redacted": [
+          "hit_digests"
+        ],
+        "revealed": [
+          "approval"
+        ],
+        "audit_types": [
+          "trace/query",
+          "trace_reveal"
+        ]
+      },
+      "source": "《权威方案》§18.3 trace 访问控制表、§18.4 回溯审计口径、§10.2 授权求值"
+    }
+  ]
+}
