@@ -1,0 +1,49 @@
+{
+  "protocol": "hbs/9",
+  "status": "approved",
+  "version": "v0.1.000",
+  "frozen_at": null,
+  "owner_approved_at": "2026-12-01",
+  "owner_approved_scope": "hbs/9 change list and freeze procedure; vector hashes pending",
+  "notice": "hbs/9-freeze-notice",
+  "supersedes": {
+    "protocol": "hbs/8",
+    "version": "v0.2.010",
+    "frozen_at": "2026-11-25"
+  },
+  "vector_sha256": {},
+  "face_digest": {},
+  "counts": {
+    "batches": null,
+    "cases": null,
+    "faces": null
+  },
+  "delta": [
+    {
+      "item": "proto_version",
+      "from": "hbs/8",
+      "to": "hbs/9",
+      "affects": ["hello.proto", "resume.proto", "signature_material"]
+    },
+    {
+      "item": "hello.app_version",
+      "from": "absent",
+      "to": "required strict MAJOR.MINOR.PATCH",
+      "affects": ["hello", "challenge/auth/welcome signatures", "transcript_hash"]
+    },
+    {
+      "item": "error.reason",
+      "from": "absent",
+      "to": "optional; closed set admission|backup_drain|version|provider_failed",
+      "affects": ["error frame"]
+    }
+  ],
+  "invariants": [
+    "domain separation label bytes remain hbs/8|<domain>|",
+    "resume / resume/ok shape unchanged",
+    "signature labels unchanged",
+    "error code enum unchanged",
+    "features[] negotiation semantics unchanged"
+  ],
+  "note": "owner 已签署变更清单（2026-12-01）；向量重签后填入 vector_sha256 与 face_digest，再填 frozen_at 并转 frozen。未填前 G-01 不得判绿。定义处为项目规划方案 §3.3、§6.4、§13 与 A-01。"
+}
