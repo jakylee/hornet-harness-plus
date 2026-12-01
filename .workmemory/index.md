@@ -18,4 +18,12 @@
 
 ## 活跃任务
 
-当前无已认领任务。阶段 0 开工后在此登记 `task-id` 与 owner。
+| task_id | scope | owner | status |
+| --- | --- | --- | --- |
+| T-0-001 | A-01 启动顺序、准入点、终态表、错误码与 `hbs/9` | main | done |
+| T-0-002 | A-02～A-05 核心机制 ADR | main | done |
+| T-0-003 | A-06 复制边界、来源与 `fork-manifest` | main | done |
+| T-0-004 | A-07 拓展层边界 | main | done |
+| T-0-005 | G-00 registry、门禁挂载与能力矩阵 | main | done |
+| T-0-006 | `hbs/9` 变更清单、向量重签与冻结基线 | main | in_progress |
+| T-0-007 | 阶段 0 spike 与复制闭包规模报告 | main | in_progress |

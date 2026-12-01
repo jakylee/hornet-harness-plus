@@ -13,3 +13,12 @@
 | D-16 | 复制代码命名 | 保留上游命名；G-01 逐字比对，不再要求 rename-map |
 
 关闭后已同步：`decisions.md` 状态、规划 §19、当日日志与 ADR 索引。后续若出现新决策，按 D-17 起递增。
+
+## 阶段 0 签署记录
+
+| 项 | 状态 | 说明 |
+| --- | --- | --- |
+| A-01～A-07 | accepted | owner 于 2026-12-01 签署；ADR 索引已同步 |
+| `hbs/9` 变更清单 | approved | owner 签署三项差异与冻结程序；域分离标签字节不变 |
+| `hbs/9` 冻结 | pending | `vector_sha256` 与 `face_digest` 为空；完成重签并填 `frozen_at` 后转 `frozen` |
+| D-04 重估 | pending | 闭包规模报告已出；工期数字待 owner 依据插件、记忆（含 durable）、Web 三项裁决 |
