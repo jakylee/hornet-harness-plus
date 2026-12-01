@@ -29,7 +29,8 @@
 
 ## 当前状态
 
-* 规划方案：V0.16（2026-12-01）。
+* 规划方案：V0.17（2026-12-01）。
 * 工程规范：V2.7（2026-12-01）。
 * D-01～D-16 已由 owner 裁决关闭（D-06 Windows Server 优先；D-08 拓展层实现；D-16 保留上游命名）。
-* 阶段 0 出口完成（2026-12-01，评审见 `docs/ops/stage0-exit-review.md`）：`hbs/9` 冻结、`internal/basecopy/` 最小闭包落盘、四项 spike 通过、G-00 `active`。
+* 阶段 0 出口完成（2026-12-01，评审见 `docs/ops/stage0-exit-review.md`）：`hbs/9` 冻结、`internal/basecopy/` 最小闭包落盘、Windows/Unix 锁与备份 spike 通过、G-00 `active`、D-04 已按插件 3–4 / 记忆 6–8 / Web 2–3 重估并签署。
+* 下一阶段：阶段 1 Walking Skeleton（单入口、F-01、F-07、echo 回合、G-01/G-02）。

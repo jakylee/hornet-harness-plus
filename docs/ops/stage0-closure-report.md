@@ -74,7 +74,7 @@ D-04 工期重估必须分列三项，不得合并：
 2. 长期记忆：`memory*` 接线、scope、截断 / spill、保留 / forget cascade、durable 后端。
 3. Web 控制台：loopback / token / Origin、管理面代理、Client intent 转发。
 
-本报告只给可复算规模与改动面，不替代 owner 的工期裁决；重估前不对外承诺。
+本报告只给可复算规模与改动面，不替代 owner 的工期裁决；D-04 已于 2026-12-01 签署，签署值见 `docs/ops/stage0-exit-review.md` §3。
 
 ## 6 实际复制结果（2026-12-01）
 

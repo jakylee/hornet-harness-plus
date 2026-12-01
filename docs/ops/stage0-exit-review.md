@@ -1,8 +1,17 @@
 # 阶段 0 出口评审
 
-版本：V1.0（2026-12-01）
+版本：V1.1（2026-12-01）
 
-状态：阶段 0 出口完成；第 7 项 D-04 重估待 owner 签字
+状态：阶段 0 出口已签署（2026-12-01）
+
+范围：阶段 0 七项出口条件的结论、证据指针、D-04 重估签署值、G-00/G-01 状态与移交阶段 1 事项。
+
+变更记录：
+
+| # | 日期 | 类型 | 摘要 |
+| --- | --- | --- | --- |
+| R1 | 2026-12-01 | L3 | 首版：阶段 0 七项出口条件与证据指针 |
+| R2 | 2026-12-01 | L3 | D-04 签署值、G-00 active / G-01 skeleton、Unix 锁与 Windows 服务清单回填 |
 
 本文件逐条对照《项目规划方案》§15 阶段 0 出口条件给出结论与证据指针，作为阶段 1 的准入凭证。结论只写「通过 / 有条件通过 / 未通过」，证据一律指向仓库内可复现的代码或日志入口，不复制结论正文。
 
@@ -11,14 +20,14 @@
 | # | 出口条件 | 结论 | 证据指针 |
 | --- | --- | --- | --- |
 | 1 | 握手可复现日志 | 通过 | `tools/spike/handshake/run.ps1` |
-| 2 | Unix 锁删除 / 替换测试 | 通过 | `tools/spike/unixlock/`，`bin/unixlock_linux` |
+| 2 | Unix 锁删除 / 替换测试 | 通过 | `tools/spike/unixlock/`，WSL `Ubuntu-22.04` 实机运行 |
 | 3 | Windows 锁可行性结论 | 通过（结论可用） | `tools/spike/winlock/` |
 | 4 | 设备清单原子保存且失败拒启 | 通过 | `tools/spike/inventory/` |
 | 5 | 备份暂停与恢复吞吐首轮数据 | 通过 | `tools/spike/backup/` |
 | 6 | 闭包规模报告 | 通过 | `docs/ops/stage0-closure-report.md` |
-| 7 | owner 重估 D-04 并确认 §1.4 与 §19 | 有条件通过（待 owner 签字） | 本文 §3 |
+| 7 | owner 重估 D-04 并确认 §1.4 与 §19 | 通过（owner 2026-12-01 签署） | 本文 §3 |
 
-阶段 0 判定为**出口完成**：前 6 项证据齐备且可重跑，第 7 项的技术输入已备齐，签字是 owner 动作，不阻塞实施，但签字前不得对外承诺工期。
+阶段 0 判定为**出口完成**：七项证据齐备，D-04 已签署；签字前不得对外承诺已解除。
 
 ## 2. 逐条证据
 
@@ -28,7 +37,7 @@
 
 1. 上游 `hornet-base` 的 `internal/l1/handshake`、`internal/l2/wire` 测试，作为 `hbs/8` 对照基线，不修改上游；
 2. 本项目复制闭包 `internal/basecopy/...` 的构建，证明复制后可编译；
-3. `patches/F-10-hbs9` 的差异回归，覆盖 hello 携带 `app_version`、错误帧 `reason` 可选、`min_client_version` 协商三项。
+3. `patches/F-10-hbs9` 的差异回归，覆盖 `ProtoVersion` 升版、hello 携带 `app_version`、错误帧 `reason` 可选三项；`min_client_version` 握手拒绝属阶段 2，尚未实现。
 
 实跑结果：上游通过；basecopy 构建通过；F-10 三项回归通过。
 
@@ -41,7 +50,7 @@
 - 首实例取排他锁成功；
 - 第二实例被拒，错误为 `resource temporarily unavailable`；
 - 持锁期间文件被重命名成功——Unix 允许重命名已打开文件，锁不因路径变化而释放；
-- 因此实体校验（fd 的 dev/ino 与路径的 dev/ino 比对）能识别 `2096/50672` 与 `2096/50673` 的差异。
+- 因此实体校验（fd 的 dev/ino 与路径的 dev/ino 比对）能识别替换后的不同对象；实测两边的 dev/ino 不一致。
 
 结论写入实现约束：Unix 下实例唯一性**必须**依赖 dev/ino 实体校验，不能只依赖路径锁。
 
@@ -56,9 +65,7 @@
 
 实测发现 Windows 上目录 fsync 不可用（`FlushFileBuffers` 对目录句柄返 `Access denied`），A-05 已回填为 `MoveFileEx(MOVEFILE_WRITE_THROUGH)` 方案。
 
-失败拒启用「目录拒写」模型验证：对目标目录加 deny-write ACE 后以 `-expect-fail` 运行 spike，结果写入 `Access is denied`、清单未被创建或覆盖、`passed: true`、退出码 0。同一 spike 在可写目录下正常通过，两种权限模型都覆盖。
-
-已知观察项（不阻塞出口，转入 G-03 实现时处理）：拒写场景下 `movefile_write_through` 一项仍报通过，因为源文件缺失被当作「不适用」。该检查在 G-03 落地时必须改为「源缺失即失败」，否则会掩盖写入链断裂。此项登记为 G-03 的 covers 补充点。
+阶段 0 已覆盖：临时文件 → fsync → 原子 rename、损坏清单拒解析、缺失目录写入拒启；服务账户 / ACL 拒写场景用 `icacls /deny` 实测通过（`file_fsync`、`atomic_rename`、`final_exists` 均被拒，`-expect-fail` 判定通过）。观察项：该场景下 `movefile_write_through` 仍判通过（源缺失被当作不适用），转 G-03 改为源缺失即失败。
 
 ### 2.5 备份暂停与恢复吞吐首轮数据
 
@@ -72,22 +79,27 @@
 
 阶段 0 的两道门禁落地状态：
 
-- G-00 `docs`：`tools/gate/g00_docs` 已实现六项检查（引用可解析、术语禁词为零、编号唯一且已登记、表格列数一致、版本头完整、无 temp-docs 引用），`go run ./tools/gate/g00_docs` 通过，覆盖 15 个活文档；registry 状态置 `active`。
-- G-01 `contract`：`tools/gate/g01_contract` 已有实现，维持 `skeleton`。
+- G-00 `docs`：`tools/gate/g00_docs` 实现版本头、术语禁词、表格列数、ADR 登记、gate registry 自洽、代码引用路径/行号与 `temp-docs` 引用六类检查；本地通过，并由 `.github/workflows/g00-docs.yml` 在推送与 PR 上运行，registry 状态置 `active`。
+- G-01 `contract`：`tools/gate/g01_contract` 已实现未登记文件逐字一致、F 清单完整、向量零 diff、差异清单三项检查；维持 `skeleton`，patch 前向重放与 CI 接入属阶段 1。
 
-门禁判定口径的三处必要修正已内建：定义行只认表格首列编号；编号唯一性只在《项目规划方案》内判定，其他文档视为引用；`别名:路径:行号` 允许逗号分隔的多行号。
+G-00 的代码引用检查在本地优先读快照源；源不可用时读 `build/ref-snapshot.json`。快照缺失或引用不在快照内即失败，不以「跳过」判绿。
 
-## 3. D-04 重估：待 owner 签字
+### 2.8 Windows 服务落地清单
 
-重估输入按三项分列，均为阶段 0 实测数据：
+`docs/ops/windows-service.md` 已列出 SCM 服务、`hornetctl` / `hornetharness service` 管理、安装 / 启动 / 状态 / 停止 / 卸载 / 升级、账户与 ACL、事件日志与验收命令。实现属阶段 5，阶段 0 交付清单与决策边界。
 
-| 分项 | 阶段 0 可支撑的判断 | 不确定度来源 |
+## 3. D-04 重估：owner 已签署
+
+| 分项 | 范围 | 工程日 |
 | --- | --- | --- |
-| 插件运行时 | 复用上游 `l3` 闭包，无新增协议面 | 插件隔离与热加载的真实失败模式未测 |
-| 长期记忆（含 durable 后端） | `hbs/9` 已给持久化接口位，durable 后端为新增实现 | 后端选型未决，压测未做 |
-| Web 控制台 | 不在 `hbs/9` 契约面内，可后置 | 与 Server 的鉴权复用方式未定 |
+| 插件运行时 | 构建期固定顺序、签名、生命周期、`pluginledger`、动态加入拒绝 | 3–4 |
+| 长期记忆（含 durable 后端） | `memory*` 接线、scope、截断 / spill、保留 / forget 为 2–3；durable 后端与重启为 4–5 | 6–8 |
+| Web 控制台 | loopback + token + Origin、管理面代理、Client intent 转发 | 2–3 |
+| 三项小计 | — | 11–15 |
+| 阶段 3 其余 | `modelgw`、准入、审批 / 预占、工具 / 上下文、对账 | 8–10 |
+| 阶段 3 合计 | — | 19–25 |
 
-给出建议：维持 §15 的「阶段 1 = 4–6 日、阶段 2 = 6–8 日」不变，把上述三项作为阶段 3 之后的增量，不与阶段 1–2 的日历绑定。签字后本文第 7 项改判「通过」，并回填签字日期与 §1.4、§19 的确认记录。
+基线层 15–21、运维层 16–24 不变；总计 50–70 工程日。该值是规划下限，不是对外承诺；原 41–60 下限被本记录取代。owner 于 2026-12-01 签署，规划 §15 与 §19 已同步。
 
 ## 4. 移交阶段 1 的三件事
 

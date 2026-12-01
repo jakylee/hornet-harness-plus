@@ -1,6 +1,6 @@
 # 运维文档索引
 
-版本：V1.2（2026-12-01）
+版本：V1.3（2026-12-01）
 
 状态：规划中。
 
@@ -15,6 +15,7 @@
 | R1 | 2026-12-01 | L1 | 首版：建立运维文档索引与计划项 |
 | R2 | 2026-12-01 | L1 | 增加密钥托管与丢钥处置条目（规划 §10.5） |
 | R3 | 2026-12-01 | L1 | 登记阶段 0 复制闭包规模报告 |
+| R4 | 2026-12-01 | L1 | 新增 Windows 服务清单与阶段 0 出口评审 |
 
 ***
 
@@ -28,6 +29,8 @@
 | `admin-api.md` | loopback 管理面端点、鉴权、排障 | planned |
 | `incident-runbook.md` | 审计断点、备份失败、双实例、密钥轮换处置 | planned |
 | `key-escrow.md` | Server 身份私钥独立托管、恢复与丢钥处置 | planned |
+| `windows-service.md` | Windows SCM 服务、`hornetctl` 服务管理、安装 / 升级 / 卸载清单 | draft |
+| `stage0-exit-review.md` | 阶段 0 出口评审、D-04 签署值与移交事项 | signed |
 | `stage0-closure-report.md` | 阶段 0 复制闭包规模、F 改动面与 subtree 裁决输入 | draft |
 
 ## 2 规则

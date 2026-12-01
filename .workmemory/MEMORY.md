@@ -4,7 +4,7 @@
 
 ## 治理
 
-- 设计事实源：`项目规划方案.md`（当前 V0.16）。
+- 设计事实源：`项目规划方案.md`（当前 V0.17）。
 - 工程规范：`docs/standards/engineering.md`（V2.7）；入口 `AGENTS.md`。
 - 活文档目录：`docs/`（地图 `docs/README.md`）；一次性材料：`temp-docs/`。
 - 形态术语：Server / Client；上游代码标识保留原名（D-16），复制代码不做机械改名。
@@ -14,14 +14,14 @@
 
 ## 当前状态
 
-- 方案 V0.16（2026-12-01）：按架构与构建双视角评估修订，闭合记忆存储、Windows 交付物、单入口重写边界、`hbs/9` 冻结前置四处口径。
+- 方案 V0.17（2026-12-01）：阶段 0 出口签署，D-04 按插件、记忆（含 durable）、Web 三项重估。
 - 契约基线 `hbs/9`；上游 `hbs/8` 仅作复制来源与对照（D-12、F-10）。`hbs/9` 冻结清单由阶段 0 的 A-01 一次性产出，冻结前 G-01 分两步判定。
 - 长期记忆：复用 `memory*` 治理端口与 `factsink` / `audit` / `spill`；durable 后端为新增实现（底座 `memorysession` 只有进程内后端），不引入第二套身份或召回协议（S-12、G-12c）。
 - 平台：Windows Server 优先；部署资产含 Windows 服务（SCM）与 `hornetctl` 服务管理（D-06、S-05）。
 - 复制区不含 `cmd/`：单入口 `cmd/hornetharness` 由 S-01 重写（D-16）。
 - D-01～D-16 已由 owner 裁决关闭，结论见 `decisions.md` 与规划 §19；后续决策从 D-17 起。
-- D-04 工期在阶段 0 闭包规模报告后重签，重估输入分列插件运行时、记忆（含 durable 后端）、Web 控制台三项；重估前不对外承诺。
-- 阶段 0 出口完成（2026-12-01，评审见 `docs/ops/stage0-exit-review.md`）：A-01～A-07 已由 owner 签署（accepted）；`hbs/9` 已重签并冻结（77 批次 / 1108 例）；`internal/basecopy/` 最小闭包 69 包 / 146 文件 / 29,977 行，F-10 已登记；Windows 锁、Unix 锁（WSL 实机）、设备清单含拒写模型、1 GB 备份四项 spike 通过；G-00 门禁 `active` 且跑绿（16 个活文档），G-01 维持 skeleton（`face_digest` 待 A/B conformance）。未决：D-04 重估待 owner 签字，签字前不对外承诺工期。
+- D-04 已由 owner 于 2026-12-01 签署：插件运行时 3–4、长期记忆（含 durable）6–8、Web 控制台 2–3；阶段 3 合计 19–25；总计 50–70 工程日，仍为下限、非承诺。
+- 阶段 0 已出口（2026-12-01，评审见 `docs/ops/stage0-exit-review.md`）：A-01～A-07 accepted；`hbs/9` 冻结（77 批次 / 1108 例）；`internal/basecopy/` 69 包 / 146 文件 / 29,977 行，F-10 已登记；Windows 锁、Unix 锁（WSL 实机）、设备清单原子保存、1 GB 备份 spike 通过；G-00 `active` 且跑绿，G-01 `skeleton`（patch 前向重放与 `face_digest` 待阶段 1/conformance）。下一步：阶段 1 Walking Skeleton。
 
 ## 多 Agent 协作（指针）
 
