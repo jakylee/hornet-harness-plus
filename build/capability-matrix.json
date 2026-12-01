@@ -1,0 +1,168 @@
+{
+  "schema": "hornet-capability-matrix/1",
+  "updated_at": "2026-12-01",
+  "source_ref": "项目规划方案.md#4.2",
+  "snapshot": "hornet-base@cdba73dca5fbff16c9d2415a48546fb34f3073f5 (2026-11-30)",
+  "usage_enum": ["复用", "接线", "扩展", "新增", "复制", "复制+升级", "复制+分叉", "复用+新增", "复用+扩展"],
+  "items": [
+    {
+      "n": 1,
+      "area": "字节契约、帧、握手",
+      "base_location": ["internal/l2/wire", "internal/l1/handshake", "contract/vectors"],
+      "status": "完整，含 features[]；无 app_version 与 error reason",
+      "usage": "复制+升级",
+      "refs": ["C-01", "F-10"]
+    },
+    {
+      "n": 2,
+      "area": "用户自证与身份",
+      "base_location": ["internal/l1/identity", "internal/l1/pairing", "internal/l1/ecdh", "internal/l1/kdf"],
+      "status": "完整（user_sig / user_token）",
+      "usage": "复用",
+      "refs": ["C-02"]
+    },
+    {
+      "n": 3,
+      "area": "能力面与闭包",
+      "base_location": ["capability", "capruntime", "effectivecaps", "capfreeze", "closurebuild", "closureload", "scenesnapshot"],
+      "status": "完整",
+      "usage": "复用",
+      "refs": ["C-02"]
+    },
+    {
+      "n": 4,
+      "area": "审批",
+      "base_location": ["approvalport", "approvalgate", "approvalpolicy", "approvalmounts", "approvalqueue", "approvaldim", "actuateapproval", "l2/hubsvc/approval.go"],
+      "status": "已有端口与队列；ask / await / expire / verifyActuate 就位",
+      "usage": "复用",
+      "refs": ["C-02"]
+    },
+    {
+      "n": 5,
+      "area": "预算与配额",
+      "base_location": ["budgetpre", "budgetslot", "budgetrequired", "budgetapproval", "quota", "costmeter", "meterwriter"],
+      "status": "有累计账本 used、三级裁决、封印限额表、Server 单写计量；无预占（basemin 的 Reserve 为空实现）",
+      "usage": "扩展",
+      "refs": ["F-03"]
+    },
+    {
+      "n": 6,
+      "area": "审计与事实链",
+      "base_location": ["audit", "eventchain", "factsink", "factlayers", "singlewriter"],
+      "status": "完整",
+      "usage": "复用",
+      "refs": ["C-02"]
+    },
+    {
+      "n": 7,
+      "area": "回合编排与去重",
+      "base_location": ["internal/l1/turn", "l2/hubsvc/turn.go", "ledger.go"],
+      "status": "完整，含 replay 与续跑",
+      "usage": "复制+分叉",
+      "refs": ["C-03", "F-02", "F-07"]
+    },
+    {
+      "n": 8,
+      "area": "Client 运行时",
+      "base_location": ["l2/nodeclient", "l1/outbox", "resume", "snapcatchup", "l1/reconnect"],
+      "status": "Run 只消费固定 []string 并做固定次数重连；outbox 支持持久化但 pendingGate 用内存态",
+      "usage": "复制+分叉",
+      "refs": ["C-04", "F-04"]
+    },
+    {
+      "n": 9,
+      "area": "模型提供方",
+      "base_location": ["l1/providers", "llmprecall"],
+      "status": "无审批、无预占、无槽位",
+      "usage": "复制+分叉",
+      "refs": ["C-02", "F-03"]
+    },
+    {
+      "n": 10,
+      "area": "计量与遥测",
+      "base_location": ["costmeter", "meterwriter", "telemetry"],
+      "status": "只覆盖回合耗时",
+      "usage": "复用+新增",
+      "refs": ["S-02"]
+    },
+    {
+      "n": 11,
+      "area": "Client 执行与传输",
+      "base_location": ["nodeexec", "nodechannel", "sandboxport"],
+      "status": "跨端派发—执行—回报链路已有；TLS 只加密",
+      "usage": "复用+新增",
+      "refs": ["C-02", "S-09"]
+    },
+    {
+      "n": 12,
+      "area": "端口与装配",
+      "base_location": ["ports", "portservice", "runtimeassembly", "runtimeguard", "configgate"],
+      "status": "完整",
+      "usage": "复用",
+      "refs": ["S-01"]
+    },
+    {
+      "n": 13,
+      "area": "配置与身份材料",
+      "base_location": ["l2/admin"],
+      "status": "完整，无形态 / cell 概念",
+      "usage": "复制+升级",
+      "refs": ["C-05"]
+    },
+    {
+      "n": 14,
+      "area": "发布",
+      "base_location": ["l2/release"],
+      "status": "完整，无签名与试运行确认",
+      "usage": "复用+扩展",
+      "refs": ["C-06", "F-08"]
+    },
+    {
+      "n": 15,
+      "area": "吊销",
+      "base_location": ["l1/revocation"],
+      "status": "覆盖用户密钥与令牌",
+      "usage": "复用",
+      "refs": ["C-02"]
+    },
+    {
+      "n": 16,
+      "area": "设备标识",
+      "base_location": ["deviceid", "devcaps"],
+      "status": "只有标识与能力声明",
+      "usage": "复用+新增",
+      "refs": ["S-06"]
+    },
+    {
+      "n": 17,
+      "area": "数据备份与恢复",
+      "base_location": [],
+      "status": "缺失",
+      "usage": "新增",
+      "refs": ["S-04"]
+    },
+    {
+      "n": 18,
+      "area": "管理面",
+      "base_location": ["l2/admin"],
+      "status": "只有配置装载与身份材料，无控制端点",
+      "usage": "新增",
+      "refs": ["S-08"]
+    },
+    {
+      "n": 19,
+      "area": "门禁与纯度",
+      "base_location": ["tools", "contract/vectors", "conformance"],
+      "status": "已有检查方法，Client 白名单未建",
+      "usage": "复用",
+      "refs": ["§14"]
+    }
+  ],
+  "summary": {
+    "items": 19,
+    "copy": 6,
+    "fork": 10,
+    "self": 14,
+    "note": "copy / fork / self 为编号段计数，非互斥"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schema": "hornet-gate-mount/1",
+  "updated_at": "2026-12-01",
+  "protocol": "hbs/9",
+  "require_mapping_for_green": true,
+  "aliases": {
+    "hornet-base": {
+      "path": "E:/Coder/hornet-base",
+      "head": "cdba73dca5fbff16c9d2415a48546fb34f3073f5",
+      "snapshot": "2026-11-30",
+      "license": "Apache-2.0",
+      "copy_source": true
+    },
+    "dsh": {
+      "path": "E:/Coder/deepseek-harness-master",
+      "head": null,
+      "snapshot": "2026-11-03",
+      "license": "MIT",
+      "copy_source": true
+    }
+  },
+  "rules": {
+    "unmapped_alias": "fail",
+    "missing_path": "fail",
+    "head_required_for_base": true
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "schema": "hornet-gate-registry/1",
+  "protocol": "hbs/9",
+  "updated_at": "2026-12-01",
+  "criteria_ref": "项目规划方案.md#14.2",
+  "gates": [
+    {
+      "id": "G-00",
+      "name": "docs",
+      "stage": 0,
+      "status": "skeleton",
+      "mount": "tools/gate/g00_docs",
+      "covers": ["引用可解析", "术语禁词为零", "编号唯一且已登记", "表格列数一致", "版本头完整", "无 temp-docs 引用"]
+    },
+    {
+      "id": "G-01",
+      "name": "contract",
+      "stage": 1,
+      "status": "planned",
+      "mount": "tools/gate/g01_contract",
+      "covers": ["hbs/9 基线向量零 diff", "相对 hbs/8 差异仅 app_version 与错误帧 reason", "未登记分叉逐字一致", "已登记 fork-manifest 与 patch 可重放"]
+    },
+    {
+      "id": "G-02",
+      "name": "slice",
+      "stage": 1,
+      "status": "planned",
+      "mount": "tools/gate/g02_slice",
+      "covers": ["真实 echo 回合", "审计落盘", "启动顺序 F-01", "形态装配", "Client 不初始化 Server 侧组件"]
+    },
+    {
+      "id": "G-03",
+      "name": "lifecycle",
+      "stage": 2,
+      "status": "planned",
+      "mount": "tools/gate/g03_lifecycle",
+      "covers": ["实例锁与实体校验", "退出码", "排空", "重启策略", "形态固定", "--workdir 解析与缺省", "工作目录布局与形态一致", "设备清单原子保存", "队列驱动回合循环 F-04", "hello app_version 与 min_client_version", "Windows Client 锁"]
+    },
+    {
+      "id": "G-04",
+      "name": "turn",
+      "stage": 3,
+      "status": "planned",
+      "mount": "tools/gate/g04_turn",
+      "covers": ["准入拒绝不进提供方", "审批来源与参数绑定", "重放不重复结算", "终态表逐条命中", "任何 TypeError 不自动重放"]
+    },
+    {
+      "id": "G-05",
+      "name": "model",
+      "stage": 3,
+      "status": "planned",
+      "mount": "tools/gate/g05_model",
+      "covers": ["调用与回退的审批 / 预占 / 结算 / 退款", "unknown 对账", "槽位上限"]
+    },
+    {
+      "id": "G-06",
+      "name": "backup",
+      "stage": 4,
+      "status": "planned",
+      "mount": "tools/gate/g06_backup",
+      "covers": ["索引 / 账本 Sync", "排空超时", "backup manifest", "外部目标", "新鲜度 SLO", "保留", "cost/meter 入库", "恢复后 RC-02 一致"]
+    },
+    {
+      "id": "G-07",
+      "name": "recovery",
+      "stage": 4,
+      "status": "planned",
+      "mount": "tools/gate/g07_recovery",
+      "covers": ["Server 重启", "备份校验", "Client 重放", "单 Server 约束"]
+    },
+    {
+      "id": "G-08",
+      "name": "release",
+      "stage": 5,
+      "status": "planned",
+      "mount": "tools/gate/g08_release",
+      "covers": ["信任根与钥分离", "签名", "防回滚", "试运行", "确认切换", "回滚", ".old 占用"]
+    },
+    {
+      "id": "G-09",
+      "name": "security",
+      "stage": 5,
+      "status": "planned",
+      "mount": "tools/gate/g09_security",
+      "covers": ["威胁模型逐项证据", "管理面暴露面"]
+    },
+    {
+      "id": "G-10",
+      "name": "resource",
+      "stage": 5,
+      "status": "planned",
+      "mount": "tools/gate/g10_resource",
+      "covers": ["实测值对 §8.2 M 列", "部署资产", "Windows Server 优先", "跨 OS 多进程"]
+    },
+    {
+      "id": "G-11",
+      "name": "selfcheck",
+      "stage": 4,
+      "status": "planned",
+      "mount": "tools/gate/g11_selfcheck",
+      "covers": ["IC-01 至 IC-07 可判定并落审计", "RC-01 至 RC-05 输出差异", "白名单修补有计划与回滚", "黑名单只隔离", "无回执 unknown 不自动退款"]
+    },
+    {
+      "id": "G-12",
+      "name": "extension",
+      "stage": 3,
+      "status": "planned",
+      "mount": "tools/gate/g12_extension",
+      "covers": ["G-12a 插件", "G-12b Web", "G-12c 长期记忆"],
+      "subjudges": [
+        {
+          "id": "G-12a",
+          "status": "planned",
+          "covers": ["构建期固定顺序与签名", "装载 / 卸载落 pluginledger", "禁运行期动态加入"]
+        },
+        {
+          "id": "G-12b",
+          "status": "planned",
+          "covers": ["loopback", "token", "Origin / CSRF", "写操作只经管理面与 Client intent"]
+        },
+        {
+          "id": "G-12c",
+          "status": "planned",
+          "covers": ["scope / 保留 / forget cascade", "durable 后端经 memory* 治理端口落事件", "无第二召回协议"]
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "gates": 13,
+    "judgements": 15,
+    "subjudges": 3,
+    "active": 0,
+    "skeleton": 1,
+    "planned": 14
+  },
+  "notes": [
+    "status 只取 planned | skeleton | active",
+    "judgements = 12 个单门禁（G-00..G-11）+ G-12 三个子判据；G-12 父项不单独计数",
+    "CI 只对 active 失败负责，但必须输出 planned / skeleton 数量"
+  ]
+}
