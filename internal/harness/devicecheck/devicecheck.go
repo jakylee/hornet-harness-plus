@@ -107,20 +107,24 @@ func Save(workdir string, inv Inventory) (string, error) {
 		return "", fmt.Errorf("建临时清单失败: %w", err)
 	}
 	if _, err := f.Write(append(raw, '\n')); err != nil {
+		// best-effort: 清理路径，失败不影响本次语义
 		_ = f.Close()
 		_ = os.Remove(tmp)
 		return "", fmt.Errorf("写临时清单失败: %w", err)
 	}
 	if err := f.Sync(); err != nil {
+		// best-effort: 清理路径，失败不影响本次语义
 		_ = f.Close()
 		_ = os.Remove(tmp)
 		return "", fmt.Errorf("清单 fsync 失败: %w", err)
 	}
 	if err := f.Close(); err != nil {
+		// best-effort: 清理路径，失败不影响本次语义
 		_ = os.Remove(tmp)
 		return "", err
 	}
 	if err := os.Rename(tmp, path); err != nil {
+		// best-effort: 清理路径，失败不影响本次语义
 		_ = os.Remove(tmp)
 		return "", fmt.Errorf("清单原子替换失败: %w", err)
 	}
@@ -128,6 +132,7 @@ func Save(workdir string, inv Inventory) (string, error) {
 		// 目录 fsync 不可用（Windows）不阻止启动，但必须留下痕迹。
 		fmt.Fprintf(os.Stderr, "devicecheck: 目录 fsync 未生效（%v），清单已落盘\n", err)
 	}
+	// best-effort: 权威清单已原子落盘，latest.json 只是便利副本
 	_ = os.WriteFile(filepath.Join(dir, "latest.json"), append(raw, '\n'), 0o600)
 	prune(dir, path)
 	return path, nil
@@ -154,6 +159,7 @@ func prune(dir, keep string) {
 		if p == keep {
 			continue
 		}
+		// best-effort: 清理路径，失败不影响本次语义
 		_ = os.Remove(p)
 	}
 }
@@ -200,6 +206,7 @@ func mustWritable(p string) error {
 	name := f.Name()
 	_, werr := f.Write([]byte("ok"))
 	serr := f.Sync()
+	// best-effort: 清理路径，失败不影响本次语义
 	_ = f.Close()
 	_ = os.Remove(name)
 	if werr != nil {

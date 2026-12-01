@@ -37,16 +37,19 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 	}
 	sessions, err := hubsvc.OpenSessionIndex(ac.Data)
 	if err != nil {
+		// best-effort: 清理路径，失败不影响本次语义
 		_ = audit.Close()
 		return fmt.Errorf("会话索引不可写: %w", err)
 	}
 	ledger, err := hubsvc.OpenTurnLedger(hubsvc.TurnLedgerPath(ac.Data))
 	if err != nil {
+		// best-effort: 清理路径，失败不影响本次语义
 		_ = audit.Close()
 		_ = sessions.Close()
 		return fmt.Errorf("回合账本不可写: %w", err)
 	}
 	closeWrite := func() {
+		// best-effort: 清理路径，失败不影响本次语义
 		_ = ledger.Close()
 		_ = sessions.Close()
 		_ = audit.Close()
@@ -55,11 +58,12 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 	h, err := hubsvc.Start(hubsvc.Options{Config: ac, Version: version})
 	if err != nil {
 		closeWrite()
-		return fmt.Errorf("Hub 启动失败: %w", err)
+		return fmt.Errorf("启动 Server 失败: %w", err)
 	}
 	stop := func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
+		// best-effort: 超时后强制关闭
 		_ = h.Shutdown(ctx)
 	}
 

@@ -335,6 +335,7 @@ func syncDirBestEffort(dir string) {
 	if err != nil {
 		return
 	}
+	// best-effort: 目录 fsync 降级（A-05），Linux 仍真做
 	_ = f.Sync()
 	_ = f.Close()
 }

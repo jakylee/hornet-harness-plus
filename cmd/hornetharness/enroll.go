@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/admin"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
@@ -69,8 +70,12 @@ func runEnroll(args []string) int {
 		return fail(exitRefused, err)
 	}
 	fmt.Printf("已签发：device %s\nbundle %s\nhub_fp %s\n", bundle.NodeID, path, bundle.HubFP)
-	if err := os.Chmod(path, 0o600); err == nil {
-		// Windows 上 chmod 只影响只读位；Unix 上保证 0600。
+	if err := os.Chmod(path, 0o600); err != nil {
+		// Windows 上 chmod 只影响只读位，失败不阻断签发；Unix 上 bundle 权限是身份机密，
+		// 设不上就等于把私钥摊开，必须拒发（§3.6 权限条款）。
+		if runtime.GOOS != "windows" {
+			return fail(exitRefused, fmt.Errorf("设置 bundle 权限失败: %w", err))
+		}
 	}
 	return exitOK
 }

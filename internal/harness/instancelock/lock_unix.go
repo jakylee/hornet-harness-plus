@@ -14,6 +14,7 @@ func openExclusive(path string) (*os.File, error) {
 		return nil, err
 	}
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		// best-effort: 清理路径，失败不影响本次语义
 		_ = f.Close()
 		if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
 			return nil, ErrAlreadyLocked
@@ -24,6 +25,7 @@ func openExclusive(path string) (*os.File, error) {
 }
 
 func closeExclusive(f *os.File) error {
+	// best-effort: 进程退出前的解锁，失败不影响关闭
 	_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
 	return f.Close()
 }

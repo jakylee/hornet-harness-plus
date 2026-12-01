@@ -18,8 +18,7 @@ func TestF07_SessionAppendReturnsError(t *testing.T) {
 		t.Fatalf("OpenSessionIndex: %v", err)
 	}
 	defer idx.Close()
-	var check error = idx.Append(hubsvc.SessionRecord{Session: "s-1", ReadyAt: time.Now().UnixMilli()})
-	if check != nil {
+	if check := idx.Append(hubsvc.SessionRecord{Session: "s-1", ReadyAt: time.Now().UnixMilli()}); check != nil {
 		t.Fatalf("Append 正常路径返回错误: %v", check)
 	}
 	raw, err := os.ReadFile(idx.Path())

@@ -125,6 +125,7 @@ func Handler(s *State) http.Handler {
 		// 排空期一律 200：进程是活的，只是不再接新活（那是 readiness 的事）。
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
+		// best-effort: 对端可能已断开，状态码已定
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	mux.HandleFunc("/readyz", func(w http.ResponseWriter, r *http.Request) {
@@ -136,12 +137,15 @@ func Handler(s *State) http.Handler {
 		switch {
 		case snap.Draining:
 			w.WriteHeader(http.StatusServiceUnavailable)
+			// best-effort: 对端可能已断开，状态码已定
 			_, _ = w.Write([]byte("draining\n"))
 		case !snap.Ready:
 			w.WriteHeader(http.StatusServiceUnavailable)
+			// best-effort: 对端可能已断开，状态码已定
 			_, _ = w.Write([]byte("not_ready\n"))
 		default:
 			w.WriteHeader(http.StatusOK)
+			// best-effort: 对端可能已断开，状态码已定
 			_, _ = w.Write([]byte("ready\n"))
 		}
 	})
@@ -156,6 +160,7 @@ func Handler(s *State) http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
+		// best-effort: 对端可能已断开，状态码已定
 		_, _ = w.Write(append(body, '\n'))
 	})
 	return mux
@@ -203,6 +208,7 @@ func Serve(ctx context.Context, addr string, s *State) error {
 	case <-ctx.Done():
 		shutCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
+		// best-effort: 超时后强制关闭
 		_ = srv.Shutdown(shutCtx)
 		return <-errCh
 	case err := <-errCh:
