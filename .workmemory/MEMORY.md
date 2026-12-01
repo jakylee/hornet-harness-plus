@@ -22,6 +22,7 @@
 - D-01～D-16 已由 owner 裁决关闭，结论见 `decisions.md` 与规划 §19；后续决策从 D-17 起。
 - D-04 已由 owner 于 2026-12-01 签署：插件运行时 3–4、长期记忆（含 durable）6–8、Web 控制台 2–3；阶段 3 合计 19–25；总计 50–70 工程日，仍为下限、非承诺。
 - 阶段 0 已出口（2026-12-01，评审见 `docs/ops/stage0-exit-review.md`）：A-01～A-07 accepted；`hbs/9` 冻结（77 批次 / 1108 例）；`internal/basecopy/` 69 包 / 146 文件 / 29,977 行，F-10 已登记；Windows 锁、Unix 锁（WSL 实机）、设备清单原子保存、1 GB 备份 spike 通过；G-00 `active` 且跑绿，G-01 `skeleton`（patch 前向重放与 `face_digest` 待阶段 1/conformance）。下一步：阶段 1 Walking Skeleton。
+- 阶段 1 出口证据 V1.2：九条全部通过（含 CLI 二进制 echo、Client 无监听运行期断言、写链失败不监听）；G-00/G-01/G-02 active；待 owner 签署。
 
 ## 多 Agent 协作（指针）
 

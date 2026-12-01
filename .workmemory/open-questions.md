@@ -28,3 +28,4 @@
 | Unix 锁 | passed | WSL `Ubuntu-22.04` 实机四项断言通过 |
 | Windows 服务清单 | done | `docs/ops/windows-service.md` 已落稿，实现属阶段 5 |
 | 阶段 0 出口 | signed | 2026-12-01；评审见 `docs/ops/stage0-exit-review.md` |
+| 阶段 1 出口 | pending | 证据 V1.2 九条通过；待 owner 签署 |
