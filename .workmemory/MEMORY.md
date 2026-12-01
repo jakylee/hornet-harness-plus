@@ -38,4 +38,4 @@
 - 门禁 G-00～G-12：规划 §14.2（G-12 内含 G-12a/b/c 三个子判据）。
 - 复制、分叉、自研三区与改名：规划 §4.5、§4.5.1。
 - 备份对象与身份口径：规划 §10.1、§5.5、§13（备份含 `cost/meter`；Client 不持证书；版本走 `hbs/9` 的 hello `app_version`）。
-- 复制来源与许可：规划 §4.4、§4.5（`hornet-base` 与 DSH 均可复制；DSH 标注 `source: dsh` 并核对许可）。
+- 复制来源与许可：规划 §4.4、§4.5（`hornet-base` 与 DSH 均可复制；DSH 标注 `source: dsh` 并核对许可）。- 阶段 1 第一增量（2026-12-01）：cmd/hornetharness 单入口（init/run/status/version，--server 与 --hub 同义）、工作目录解析与布局绑定、设备自检与清单、实例锁（句柄排他 + 实体校验）落地；un 按 F-01 走到装配位，退出码 5 表示「装配未接线」，不是失败。任务卡 .workmemory/tasks/T-1-001.md。

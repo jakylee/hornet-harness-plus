@@ -1,0 +1,251 @@
+// Package config 负责把启动参数解析成工作目录与配置，并校验形态一致性。
+//
+// 形态不进配置：带 --server（--hub 是同义写法）即以 Server 启动，不带即 Client；
+// 工作目录只由 --workdir 或按形态的缺省值决定，不从配置或环境变量推断。
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/admin"
+)
+
+const (
+	FileName   = "config.json"
+	ModeServer = "server"
+	ModeClient = "client"
+	LockServer = "server.lock"
+	LockClient = "client.lock"
+	Schema     = 1
+)
+
+// 启动期拒绝的理由要可区分：报错说的是「该做什么」，不是「哪里出错」。
+var (
+	ErrWorkdirMissing = errors.New("工作目录不存在，请先执行 hornetharness init")
+	ErrLockMissing    = errors.New("锁文件不存在，请先执行 hornetharness init")
+	ErrModeMismatch   = errors.New("工作目录布局与启动形态不一致")
+	ErrConfigMissing  = errors.New("配置文件不存在，请先执行 hornetharness init")
+	ErrConfigMismatch = errors.New("配置与启动参数不一致")
+)
+
+// Server 是 Server 形态的专属配置。管理面端点与业务监听分开，二者不可互替。
+type Server struct {
+	Cell             string       `json:"cell"`
+	ServerID         string       `json:"server_id"`
+	AdminListen      string       `json:"admin_listen"`
+	MinClientVersion string       `json:"min_client_version,omitempty"`
+	Admin            admin.Config `json:"admin"`
+}
+
+// Client 是 Client 形态的专属配置。HubFP 必填：没有固定服务器身份就不出站。
+type Client struct {
+	Cell       string `json:"cell"`
+	ClientID   string `json:"client_id"`
+	HubAddr    string `json:"hub_addr"`
+	HubFP      string `json:"hub_fp"`
+	OutboxDir  string `json:"outbox_dir"`
+	BundlePath string `json:"bundle_path,omitempty"`
+}
+
+// Config 是工作目录下的单一配置文件，不含形态字段。
+type Config struct {
+	Schema int     `json:"schema"`
+	Cell   string  `json:"cell"`
+	Server *Server `json:"server,omitempty"`
+	Client *Client `json:"client,omitempty"`
+}
+
+// ResolveWorkdir 解析工作目录：显式 --workdir 优先，否则按形态取缺省。
+func ResolveWorkdir(mode, explicit string) (string, error) {
+	switch mode {
+	case ModeServer, ModeClient:
+	default:
+		return "", fmt.Errorf("未知形态: %q", mode)
+	}
+	if strings.TrimSpace(explicit) != "" {
+		return filepath.Abs(explicit)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("解析用户主目录失败: %w", err)
+	}
+	return filepath.Join(home, ".hornetharness", mode), nil
+}
+
+// LockName 返回形态对应的锁文件名。锁文件是布局的一部分，不是运行期产物。
+func LockName(mode string) string {
+	if mode == ModeServer {
+		return LockServer
+	}
+	return LockClient
+}
+
+// Default 生成 init 用的初始配置：路径全部取工作目录下的绝对路径。
+func Default(dir, mode, repo, closureID string) Config {
+	c := Config{Schema: Schema, Cell: "local"}
+	if mode == ModeServer {
+		ac := admin.Defaults()
+		ac.Data = filepath.Join(dir, "data")
+		ac.Keys = filepath.Join(dir, "keys")
+		ac.Repo = repo
+		ac.ClosureID = closureID
+		c.Server = &Server{
+			Cell:        "local",
+			ServerID:    "server-1",
+			AdminListen: "127.0.0.1:9444",
+			Admin:       ac,
+		}
+		return c
+	}
+	c.Client = &Client{
+		Cell:      "local",
+		ClientID:  "client-1",
+		HubAddr:   "127.0.0.1:9443",
+		OutboxDir: filepath.Join(dir, "outbox"),
+	}
+	return c
+}
+
+// Init 建立工作目录布局：目录 0700、锁文件 0600、数据与日志子目录。
+//
+// 布局一旦建立即与形态绑定：目录里已有另一形态的锁文件时拒建，
+// 因为「同一目录先当 Server 又当 Client」正是形态固定原则要排除的情形。
+func Init(dir, mode string, c Config) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("建工作目录失败: %w", err)
+	}
+	other := LockClient
+	if mode == ModeClient {
+		other = LockServer
+	}
+	if _, err := os.Stat(filepath.Join(dir, other)); err == nil {
+		return ErrModeMismatch
+	}
+	subs := []string{"data", "keys", "logs", filepath.Join("device", "inventory")}
+	if mode == ModeClient {
+		subs = append(subs, "outbox")
+	}
+	for _, s := range subs {
+		if err := os.MkdirAll(filepath.Join(dir, s), 0o700); err != nil {
+			return fmt.Errorf("建子目录 %s 失败: %w", s, err)
+		}
+	}
+	lock := filepath.Join(dir, LockName(mode))
+	if _, err := os.Stat(lock); errors.Is(err, os.ErrNotExist) {
+		body, _ := json.Marshal(map[string]any{
+			"mode":       mode,
+			"created_at": time.Now().UTC().Format(time.RFC3339),
+		})
+		if err := os.WriteFile(lock, body, 0o600); err != nil {
+			return fmt.Errorf("建锁文件失败: %w", err)
+		}
+	}
+	path := filepath.Join(dir, FileName)
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return Save(dir, c)
+	}
+	return nil
+}
+
+// CheckReady 在取锁之前确认布局就位：run 不建目录也不建锁，缺失即拒启。
+func CheckReady(dir, mode string) error {
+	st, err := os.Stat(dir)
+	if err != nil || !st.IsDir() {
+		return ErrWorkdirMissing
+	}
+	other := LockClient
+	if mode == ModeClient {
+		other = LockServer
+	}
+	if _, err := os.Stat(filepath.Join(dir, other)); err == nil {
+		return ErrModeMismatch
+	}
+	if _, err := os.Stat(filepath.Join(dir, LockName(mode))); err != nil {
+		return ErrLockMissing
+	}
+	return nil
+}
+
+// Load 读取配置文件。
+func Load(dir string) (Config, error) {
+	var c Config
+	raw, err := os.ReadFile(filepath.Join(dir, FileName))
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return c, ErrConfigMissing
+		}
+		return c, err
+	}
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return c, fmt.Errorf("配置解析失败: %w", err)
+	}
+	return c, nil
+}
+
+// Save 写配置文件：临时文件 → 原子 rename，权限 0600（配置里可能含地址与指纹）。
+func Save(dir string, c Config) error {
+	raw, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(dir, FileName+".tmp")
+	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(dir, FileName))
+}
+
+// ValidateFor 校验形态所需的必填项，并确认配置里的数据路径与工作目录一致。
+//
+// 两者不一致时不「以参数为准」悄悄改：那会让同一目录出现两套数据根，
+// 备份与审计都对不上账，因此一律拒启。
+func (c Config) ValidateFor(mode, dir string) error {
+	switch mode {
+	case ModeServer:
+		if c.Server == nil {
+			return fmt.Errorf("%w: 缺少 server 配置", ErrConfigMismatch)
+		}
+		s := c.Server
+		if strings.TrimSpace(s.Cell) == "" {
+			return fmt.Errorf("%w: cell 必填", ErrConfigMismatch)
+		}
+		if strings.TrimSpace(s.Admin.Data) != filepath.Join(dir, "data") {
+			return fmt.Errorf("%w: data 必须是工作目录下的 data", ErrConfigMismatch)
+		}
+		if strings.TrimSpace(s.Admin.Keys) != filepath.Join(dir, "keys") {
+			return fmt.Errorf("%w: keys 必须是工作目录下的 keys", ErrConfigMismatch)
+		}
+		if strings.TrimSpace(s.Admin.Listen) == "" {
+			return fmt.Errorf("%w: hub 监听地址必填", ErrConfigMismatch)
+		}
+		if strings.TrimSpace(s.Admin.ClosureID) == "" {
+			return fmt.Errorf("%w: closure_id 必填", ErrConfigMismatch)
+		}
+	case ModeClient:
+		if c.Client == nil {
+			return fmt.Errorf("%w: 缺少 client 配置", ErrConfigMismatch)
+		}
+		cl := c.Client
+		if strings.TrimSpace(cl.Cell) == "" || strings.TrimSpace(cl.ClientID) == "" {
+			return fmt.Errorf("%w: cell 与 client_id 必填", ErrConfigMismatch)
+		}
+		if strings.TrimSpace(cl.HubAddr) == "" {
+			return fmt.Errorf("%w: hub_addr 必填", ErrConfigMismatch)
+		}
+		if strings.TrimSpace(cl.HubFP) == "" {
+			return fmt.Errorf("%w: hub_fp 必填（缺固定服务器身份不出站）", ErrConfigMismatch)
+		}
+		if strings.TrimSpace(cl.OutboxDir) != filepath.Join(dir, "outbox") {
+			return fmt.Errorf("%w: outbox_dir 必须是工作目录下的 outbox", ErrConfigMismatch)
+		}
+	default:
+		return fmt.Errorf("未知形态: %q", mode)
+	}
+	return nil
+}

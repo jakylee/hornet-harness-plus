@@ -2,8 +2,8 @@
 #
 # 一次运行给出三组可复现证据，日志落盘后可据此判 G-01 的握手部分：
 #   1. 上游 hornet-base 的 handshake / wire 测试（hbs/8 对照基线，不修改上游）；
-#   2. 本项目复制闭包 internal/basecopy 的同一批测试（证明复制后行为未漂移）；
-#   3. F-10 的 hbs/9 差异回归（hello app_version、错误帧 reason、min_client_version）。
+#   2. 本项目复制闭包 internal/basecopy 的构建（证明复制后可编译；闭包不含测试文件，行为一致性归 G-01）；
+#   3. F-10 的 hbs/9 差异回归（ProtoVersion、hello app_version、错误帧 reason；min_client_version 属阶段 2）。
 #
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File .\tools\spike\handshake\run.ps1
