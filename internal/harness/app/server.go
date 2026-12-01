@@ -25,8 +25,35 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 		return fmt.Errorf("缺少 server 配置")
 	}
 	ac := cfg.Server.Admin
+	// F-01：先把写链打开并验证，再让 hubsvc.Start 绑定 listener。
+	// 这样审计 / 索引 / 账本任一步失败都不会留下已监听的端口。
+	if err := os.MkdirAll(ac.Data, 0o700); err != nil {
+		return fmt.Errorf("数据目录不可用: %w", err)
+	}
+	audit, err := hubsvc.OpenAudit(filepath.Join(ac.Data, "audit.ndjson"), ac.SecurityProfile)
+	if err != nil {
+		return fmt.Errorf("审计链不可用: %w", err)
+	}
+	sessions, err := hubsvc.OpenSessionIndex(ac.Data)
+	if err != nil {
+		_ = audit.Close()
+		return fmt.Errorf("会话索引不可写: %w", err)
+	}
+	ledger, err := hubsvc.OpenTurnLedger(hubsvc.TurnLedgerPath(ac.Data))
+	if err != nil {
+		_ = audit.Close()
+		_ = sessions.Close()
+		return fmt.Errorf("回合账本不可写: %w", err)
+	}
+	closeWrite := func() {
+		_ = ledger.Close()
+		_ = sessions.Close()
+		_ = audit.Close()
+	}
+
 	h, err := hubsvc.Start(hubsvc.Options{Config: ac, Version: version})
 	if err != nil {
+		closeWrite()
 		return fmt.Errorf("Hub 启动失败: %w", err)
 	}
 	stop := func() {
@@ -37,26 +64,9 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 
 	reg, err := admin.OpenRegistry(ac.Keys)
 	if err != nil {
+		closeWrite()
 		stop()
 		return fmt.Errorf("设备注册表不可用: %w", err)
-	}
-	audit, err := hubsvc.OpenAudit(filepath.Join(ac.Data, "audit.ndjson"), ac.SecurityProfile)
-	if err != nil {
-		stop()
-		return fmt.Errorf("审计链不可用: %w", err)
-	}
-	sessions, err := hubsvc.OpenSessionIndex(ac.Data)
-	if err != nil {
-		_ = audit.Close()
-		stop()
-		return fmt.Errorf("会话索引不可写: %w", err)
-	}
-	ledger, err := hubsvc.OpenTurnLedger(hubsvc.TurnLedgerPath(ac.Data))
-	if err != nil {
-		_ = audit.Close()
-		_ = sessions.Close()
-		stop()
-		return fmt.Errorf("回合账本不可写: %w", err)
 	}
 
 	closure := h.Closure()
@@ -88,8 +98,7 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 		DataDir:     ac.Data,
 	})
 	if err != nil {
-		_ = audit.Close()
-		_ = sessions.Close()
+		closeWrite()
 		stop()
 		return fmt.Errorf("认证面装配失败: %w", err)
 	}
@@ -108,10 +117,12 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 	case err := <-served:
 		if err != nil {
 			stop()
+			closeWrite()
 			return fmt.Errorf("接入循环失败: %w", err)
 		}
 	}
 	stop()
+	closeWrite()
 	fmt.Fprintln(out, "已退出：端口已释放")
 	return nil
 }
@@ -157,6 +168,7 @@ func sceneDigest(repo, closureID string) string {
 	}
 	return ""
 }
+
 // toolsAllow 从闭包的 `effective.settings_flat["settings.tools.allow"]` 读允许的 slot 列表。
 //
 // 为什么读闭包：允许面是闭包合成后的生效值（规划 §5.4），在装配处再写一份常量
