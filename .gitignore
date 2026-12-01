@@ -55,3 +55,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# 本地截图与临时素材：不属于仓库内容
+/.screenshots/
