@@ -320,7 +320,7 @@ Refs: F-03, G-05, D-11
 * 直推不得改写已推送历史（强推被保护规则禁止）；需要撤销时用 revert 提交，不用 reset 加强推。
 * 远程唯一：`origin` = https://github.com/jakylee/hornet-harness-plus；本地与远程同名分支，不设第二条推送路径。
 * 阶段收口打 tag：`vX.Y.Z`；标签与 `release.json`、`CHANGELOG` 一致。
-* 回滚只回退发布指针，不改写历史；紧急修复走 `fix/` 分支并补回归测试。
+* 回滚只回退发布指针，不改写历史；紧急修复直接提交 `fix(...)` 并补回归测试，需要评审时再开分支。
 
 ### 4.3 PR 要求
 
