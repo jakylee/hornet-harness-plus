@@ -232,7 +232,7 @@ Linux 侧用 ext4 副本（`/tmp`）而非 `/mnt`，避免 9p 语义影响锁与
 1. `internal/harness/app/server.go`：把 `SetReady(true)` 提到管理面 listen 之前——此刻业务监听已 `Serve`、写链与认证面已装好，真值就是 true。
 2. `tools/gate/g03_lifecycle`：readiness 断言保持**单次、不轮询**，并在注释里写清「先置真再 listen」是判据的一部分；放宽成轮询会把这类回归藏起来。
 
-两侧复跑：Windows 三次、Linux（WSL `Ubuntu-22.04`，Go 1.22.12，ext4 副本）三次，G-03 均 PASS；修复后 `g00-docs`、`g01-contract`、`g02-slice`、`gofmt`、`go-vet`、`unit-tests` 在 CI 上也已全绿。
+两侧复跑：Windows 三次、Linux（WSL `Ubuntu-22.04`，Go 1.22.12，ext4 副本）三次，G-03 均 PASS。推送后 CI 运行 46607720910（`a1692dd`）七个作业全部 success：`g00-docs`、`g01-contract`、`g02-slice`、`g03-lifecycle`、`gofmt`、`go-vet`、`unit-tests`——这是本仓库第一次四门加格式与静态检查在 CI 侧全绿。
 
 **对阶段 2 结论的影响**：九条出口条件本身由本机真实进程取证，签署判定不变；但「G-03 已接 CI」在 CI 侧此前不成立——接了却红着，与本机绿是两件事。这条记在这里，是因为它正是「本机全绿不等于门禁成立」的实例。
 
