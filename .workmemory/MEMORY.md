@@ -13,7 +13,8 @@
 
 - 阶段 0、1、2 已出口并关闭；阶段 3（拓展层）**放行**、未开工，19–25 工程日。
 - 契约基线 `hbs/9`（派生自 `hbs/8`，F-10）；77 批次 / 1108 例；七面 `face_digest` 三方校验。
-- 门禁 G-00～G-03 `active`（4/13），G-04～G-12 `planned`；CI 跑四门 + `gofmt` + `go vet` + 单测 + 构建。
+- 门禁 G-00～G-03 `active`（4/13），G-04～G-12 `planned`；CI 跑四门 + `gofmt` + `go vet` + 单测 + 构建，均已全绿（2026-12-01 首次核验远程 CI）。
+- 教训：本机全绿不等于门禁成立。`g03-lifecycle` 曾在 CI 侧自阶段 2 起一直为红（`app.RunServer` 先 listen 管理面、后置 readiness 的时序窗口），本机因时序不同未暴露；修复顺序为「业务就绪 → 置真 → listen」，G-03 断言保持单次不轮询。见 `docs/ops/implementation-assessment-2026-12-01.md` §9.4。
 - D-01～D-16 已由 owner 裁决关闭，后续从 D-17 起；D-04 按三项重估签署（阶段 3 19–25、总计 50–70，下限非承诺）。
 - 实施评判：阶段 0–2 通过；P1（C1–C5）已收口，见 `docs/ops/implementation-assessment-2026-12-01.md` §九。
 - 阶段 2 遗留四项已分配：计数器与 Windows DACL → `T-3-002`；`TypeError` 门禁化 → `T-3-001`；断网重连演练 → G-07（阶段 4）。
@@ -30,6 +31,7 @@
 - 阶段 0：A-01～A-07 accepted，`hbs/9` 冻结，复制闭包 69 包（阶段 0 时点 146 文件 / 29,977 行，现为增量后计数）。
 - 阶段 1：单入口 CLI、工作目录与实例锁、echo 回合、F-07 持久化；G-01 / G-02 `active`。
 - 阶段 2：F-04 耐久队列与常驻循环、F-10 版本门槛、liveness/readiness 与只读 `status`；G-03 `active`。
+- 2026-12-01：阶段 3 前收口（C1–C5）；首次核验远程 CI，发现并修复 G-03 的 readiness 时序缺陷。
 
 ## 多 Agent 协作（指针）
 

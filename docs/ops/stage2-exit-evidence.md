@@ -15,6 +15,7 @@
 | R1 | 2026-12-01 | L1 | 首版：九条出口条件逐条取证，交付与遗留登记 |
 | R2 | 2026-12-01 | L1 | owner 签署：九条通过，阶段 2 关闭，遗留项移交给阶段 3 及以后 |
 | R3 | 2026-12-01 | L1 | 出口后补记：CI 由三门扩为四门并加 `gofmt` / `go vet`；签署判定与九条结论不变 |
+| R4 | 2026-12-01 | L1 | 出口后补记二：`g03-lifecycle` 在 CI 侧一直为红（readiness 时序窗口），已修复；九条判定不变 |
 
 ***
 
@@ -61,6 +62,8 @@
 `build/gate-registry.json`：active 4 / skeleton 0 / planned 11。CI（`.github/workflows/gates.yml`）已接入 G-00、G-01（`-mode=ci`）、G-03、全量 `go test` 与 `go build`。
 
 补记（2026-12-01，出口后）：CI 已补 `g02-slice`、`gofmt`（只查非复制区）与 `go-vet` 三个作业，现在是四门加格式与静态检查。G-02 依赖的闭包样本 `dist/cl-82d6baa780985283/` 随仓库入库，Linux runner 无需上游挂载即可跑；签署时「三门」的表述在补记前是准确的，签署判定本身不变。
+
+补记二（2026-12-01，出口后）：核对远程 CI 运行时发现 `g03-lifecycle` 从签署那次起一直为红——`/readyz` 拿到 503 `not_ready`。根因是 `app.RunServer` 先起管理面 listener、探测 80ms 后才 `SetReady(true)`，留下「`healthz` 已 200、`readyz` 仍 503」的窗口；本机与时序更慢的 runner 表现不同，所以本机九条取证全绿时没暴露。修复为「先置真再 listen」，G-03 的 readiness 断言保持单次不轮询。九条出口条件的本机证据与签署判定不受影响，但「G-03 已接 CI」在此之前只在定义上成立：接了却红着，不算接上。详见 `docs/ops/implementation-assessment-2026-12-01.md` §9.4。
 
 ## 四、遗留与移交
 

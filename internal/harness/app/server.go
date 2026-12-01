@@ -120,6 +120,11 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 	if addr := cfg.Server.AdminListen; addr != "" {
 		hs = health.New(version, closure.ClosureID, h.Identity().Fingerprint)
 		hs.SetCounters(nil, nil)
+		// readiness 说的是"业务面能不能接活"，此刻业务监听已经 Serve（上面那行 goroutine），
+		// 写链与认证面也已装好，所以真值就是 true。**必须在起管理面之前置真**：
+		// 管理面一监听，`/readyz` 立刻可读；若等 80ms 探测之后再置真，就会出现
+		// "healthz 已 200、readyz 仍 503" 的假不健康窗口（G-03 在负载较高的 runner 上撞到过）。
+		hs.SetReady(true)
 		adminCtx, adminCancel := context.WithCancel(context.Background())
 		defer adminCancel()
 		adminErr := make(chan error, 1)
@@ -135,7 +140,6 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 			}
 		case <-time.After(80 * time.Millisecond):
 		}
-		hs.SetReady(true)
 		fmt.Fprintf(out, "admin %s（/healthz /readyz /status）\n", addr)
 	}
 

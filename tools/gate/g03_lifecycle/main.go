@@ -144,8 +144,12 @@ func main() {
 	if body, code := httpGet("http://" + adminAddr + "/healthz"); code != 200 || !strings.Contains(body, "ok") {
 		fail("/healthz 应 200 ok（实得 %d %q）", code, body)
 	}
+	// 这里必须一次就 200：装配层的正确顺序是「业务面就绪 → readiness 置真 → 管理面 listen」。
+	// 反过来（先 listen 再置真）会留下一个 healthz 已 200、readyz 仍 503 的窗口，
+	// 负载均衡在这一刻会把新连接打进一条尚未就绪的链路——2026-12-01 远程 CI 就是栽在这个窗口上
+	// （本机快、窗口被错过，runner 上稳定复现）。所以判据不轮询、不放宽：窗口一旦回归就红。
 	if body, code := httpGet("http://" + adminAddr + "/readyz"); code != 200 || !strings.Contains(body, "ready") {
-		fail("/readyz 应 200 ready（实得 %d %q）", code, body)
+		fail("/readyz 应 200 ready（实得 %d %q）：装配层须在管理面 listen 之前置 readiness", code, body)
 	}
 	body, code := httpGet("http://" + adminAddr + "/status")
 	if code != 200 {
