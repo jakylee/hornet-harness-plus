@@ -153,14 +153,16 @@ func classifyTransport(err error) *Error {
 	if errors.Is(err, context.Canceled) {
 		return &Error{Class: Uncertain, Reason: "provider_canceled", Err: err}
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return &Error{Class: Uncertain, Reason: "provider_timeout", Err: err}
-	}
+	// 拨号失败先于 deadline 判定：拨号超时也会带 `context.DeadlineExceeded`，
+	// 但请求根本没送到对端，不能按 unknown 处理（否则无法退款、无法有界重试）。
 	var op *net.OpError
 	if errors.As(err, &op) {
 		if op.Op == "dial" || errors.Is(op.Err, syscall.ECONNREFUSED) {
 			return &Error{Class: NotDelivered, Reason: "provider_conn_refused", Err: err}
 		}
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return &Error{Class: Uncertain, Reason: "provider_timeout", Err: err}
 	}
 	return &Error{Class: Uncertain, Reason: "provider_transport", Err: err}
 }

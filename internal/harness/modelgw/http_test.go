@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 )
 
@@ -115,5 +116,36 @@ func TestNewHTTPRequiresBaseURLAndModel(t *testing.T) {
 	}
 	if _, err := NewHTTP(HTTPConfig{BaseURL: "http://x"}); err == nil {
 		t.Fatal("缺 model 必须拒绝构造")
+	}
+}
+
+// 拨号超时虽然也带 context.DeadlineExceeded，但请求未送达，必须按 NotDelivered 处理。
+func TestClassifyDialTimeoutIsNotDelivered(t *testing.T) {
+	err := &url.Error{Op: "Post", URL: "https://example.invalid", Err: &net.OpError{
+		Op: "dial", Net: "tcp", Err: context.DeadlineExceeded,
+	}}
+	got := classifyTransport(err)
+	if got.Class != NotDelivered {
+		t.Fatalf("拨号超时应判 NotDelivered，实得 class=%v reason=%s", got.Class, got.Reason)
+	}
+}
+
+// 用户取消发生在拨号阶段时仍按取消处理，不伪装成未送达。
+func TestClassifyCancelDuringDialIsCanceled(t *testing.T) {
+	err := &url.Error{Op: "Post", URL: "https://example.invalid", Err: &net.OpError{
+		Op: "dial", Net: "tcp", Err: context.Canceled,
+	}}
+	got := classifyTransport(err)
+	if got.Class != Uncertain || got.Reason != "provider_canceled" {
+		t.Fatalf("拨号阶段取消应判 provider_canceled，实得 class=%v reason=%s", got.Class, got.Reason)
+	}
+}
+
+// 非拨号阶段的 deadline 仍是 unknown：请求可能已到上游。
+func TestClassifyNonDialDeadlineIsUncertain(t *testing.T) {
+	err := &url.Error{Op: "Post", URL: "https://example.invalid", Err: context.DeadlineExceeded}
+	got := classifyTransport(err)
+	if got.Class != Uncertain || got.Reason != "provider_timeout" {
+		t.Fatalf("非拨号超时应判 provider_timeout，实得 class=%v reason=%s", got.Class, got.Reason)
 	}
 }
