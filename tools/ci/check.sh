@@ -62,7 +62,13 @@ if [ -n "$PY" ]; then
     "$PY" tools/ci/commit_lint.py
 fi
 
-echo '== go test =='if [ "${RACE:-0}" = "1" ]; then
+echo '== 交叉编译（CI 的 GOOS）=='
+# CI 跑在 Ubuntu 上，本机是 Windows：只在一边编译会漏掉「平台文件声明冲突」这类错误
+# （2026-12-01：fsacl 在非 Windows 上重复声明 Harden 函数，本地全绿、远程七个作业一起红）。
+GOOS=linux GOARCH=amd64 go build ./...
+
+echo '== go test =='
+if [ "${RACE:-0}" = "1" ]; then
     go test -race ./internal/... ./cmd/... ./patches/...
 else
     go test ./internal/... ./cmd/... ./patches/...

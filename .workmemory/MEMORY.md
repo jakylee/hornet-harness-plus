@@ -16,6 +16,7 @@
 - 门禁 G-00～G-05 `active`（6/13），G-06～G-12 `planned`；CI 跑六门 + `gofmt` + `go vet` + `staticcheck` + `commit-lint` + `-race` 单测 + 构建，均已全绿（2026-12-01 首次核验远程 CI）。
 - 教训：本机全绿不等于门禁成立。`g03-lifecycle` 曾在 CI 侧自阶段 2 起一直为红（`app.RunServer` 先 listen 管理面、后置 readiness 的时序窗口），本机因时序不同未暴露；修复顺序为「业务就绪 → 置真 → listen」，G-03 断言保持单次不轮询。见 `docs/ops/implementation-assessment-2026-12-01.md` §9.4。
 - 教训：工具版本不同等于判据不同。`2026-12-01` 远程 `staticcheck` 红（`tools/gate/g04_turn` 的 SA5011），本机 PATH 里是 2026.2.2、CI 钉死 2024.1.1，新版本不报这一条；`tools/ci/check.sh` 现已断言版本必须等于 2024.1.1，不符直接失败。
+- 教训：本机是 Windows、CI 是 Linux。`fsacl` 曾把平台相关函数同时写进无构建约束文件与 `!windows` 文件，本地全绿而远程七个作业一起编译失败；`check.sh` 现加 `GOOS=linux go build ./...`。另：提交信息 `Refs:` 必须含 `F-/D-/G-/S-/A-` 编号，任务号不算，`check.sh` 也会本地查 HEAD。
 - D-01～D-16 已由 owner 裁决关闭，后续从 D-17 起；D-04 按三项重估签署（阶段 3 19–25、总计 50–70，下限非承诺）。
 - 实施评判：阶段 0–2 通过；P1（C1–C5）已收口，见 `docs/ops/implementation-assessment-2026-12-01.md` §九。
 - 阶段 2 遗留：计数器与 Windows DACL 已随 `T-3-002` 关闭（D-17：用标准库 syscall 设受保护 DACL，不引入 x/sys）；断网重连演练 → G-07（阶段 4）；`TypeError` 门禁化已随 G-04 落地。
