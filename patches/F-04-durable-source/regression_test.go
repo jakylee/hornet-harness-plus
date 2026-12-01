@@ -15,12 +15,13 @@ import (
 	nodeclient "github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/nodeclient"
 )
 
-// fakeSource 只做一件事：按预设顺序吐条目，并记录被确认的号码。
+// fakeSource 只做一件事：按预设顺序吐条目，并记录被确认与被标"不自动重放"的号码。
 type fakeSource struct {
-	items  []nodeclient.Item
-	acked  []string
-	drain  bool
-	pulled int
+	items    []nodeclient.Item
+	acked    []string
+	noReplay []string
+	drain    bool
+	pulled   int
 }
 
 func (s *fakeSource) Next() (nodeclient.Item, bool) {
@@ -37,11 +38,31 @@ func (s *fakeSource) Acked(intentID string) error {
 	return nil
 }
 
+// NoAutoReplay 记下"这条被拒、别再自动发"。
+//
+// 这个方法就是 F-04 对「`TypeError` 重连后不自动重放」的落点：接口少它，
+// 被拒的条目光靠内存状态是拦不住重启后的重发的。
+func (s *fakeSource) NoAutoReplay(intentID string) error {
+	s.noReplay = append(s.noReplay, intentID)
+	return nil
+}
+
 func TestF04_SourceInterfaceIsSatisfiable(t *testing.T) {
 	var _ nodeclient.Source = &fakeSource{}
 	it, ok := (&fakeSource{items: []nodeclient.Item{{IntentID: "i-r-1", Text: "甲"}}}).Next()
 	if !ok || it.IntentID != "i-r-1" || it.Text != "甲" {
 		t.Fatalf("源应原样交回号码与正文，实得 %+v ok=%v", it, ok)
+	}
+	// 被拒的条目必须能被"标死"而不是只能被删：删掉就等于把"它被拒过"一起删了。
+	src := &fakeSource{items: []nodeclient.Item{{IntentID: "i-r-2", Text: "乙"}}}
+	if err := src.NoAutoReplay("i-r-2"); err != nil {
+		t.Fatalf("NoAutoReplay: %v", err)
+	}
+	if len(src.noReplay) != 1 || src.noReplay[0] != "i-r-2" {
+		t.Fatalf("NoAutoReplay 未记下号码：%v", src.noReplay)
+	}
+	if len(src.acked) != 0 {
+		t.Fatalf("标\"不重放\"不得等同于确认（会丢掉证据）：%v", src.acked)
 	}
 }
 

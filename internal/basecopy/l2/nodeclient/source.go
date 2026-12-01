@@ -21,6 +21,12 @@ type Source interface {
 	// Acked 报告某条 intent 已收口，实现方应把它从持久队列删掉。
 	// 删除失败必须返回错误——调用方据此保留重发并记账。
 	Acked(intentID string) error
+	// NoAutoReplay 把某条 intent 标成"不自动重放"（回合被拒）：条目保留（留证据），
+	// 但下次启动不再自动发。
+	//
+	// 与 `Acked` 的区别是语义而不是实现：被拒是**终局结论**，删掉等于把"它被拒过"
+	// 这件事一起删了；留着但不再发，才有账可查。写状态失败返回错误，由调用方记账。
+	NoAutoReplay(intentID string) error
 }
 
 // Item 是一条待发的 intent：号码与正文成对，缺一不可。

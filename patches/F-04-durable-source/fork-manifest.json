@@ -15,19 +15,19 @@
     {
       "target": "internal/basecopy/l2/nodeclient/auth.go",
       "source": "internal/l2/nodeclient/auth.go",
-      "change": "Options 增 Source/Stop/RunID/RetryDelay；Result 增 AckFailures；源模式下不装配 texts；runTurn 传入源与停信号；runID 可由 RunID 指定（跨进程稳定）",
+      "change": "Options 增 Source/Stop/RunID/RetryDelay；Result 增 AckFailures/RejectMarkFailures/StaleFrames；源模式下不装配 texts；runTurn 传入源与停信号；runID 可由 RunID 指定（跨进程稳定）",
       "regression": "patches/F-04-durable-source/regression_test.go"
     },
     {
       "target": "internal/basecopy/l2/nodeclient/turn.go",
       "source": "internal/l2/nodeclient/turn.go",
-      "change": "turnOpts 增 source/hold/stop；sendNext 改由源取 intent_id 与正文并自留 sentTexts；终止判据改 exhausted()；四处出队收口到 ackTurn（顺带回调源）；常驻模式按 sourcePoll 轮询队列并区分轮询超时与心跳失联",
+      "change": "turnOpts 增 source/hold/stop；sendNext 改由源取 intent_id 与正文并自留 sentTexts/sentIDs；终止判据改 exhausted()；四处出队收口到 ackTurn（顺带回调源）；TypeError 分支先落 NoAutoReplay 再返错；号不匹配的 result 按本连接是否发过分成补尾帧/迟到帧；常驻模式按 sourcePoll 轮询队列并区分轮询超时与心跳失联",
       "regression": "patches/F-04-durable-source/regression_test.go"
     },
     {
       "target": "internal/basecopy/l2/nodeclient/reconnect.go",
       "source": "internal/l2/nodeclient/reconnect.go",
-      "change": "源模式不建内存 pendingGate、尝试次数不设实际上限；ErrSourceStopped 按正常收口返回；退避可经 RetryDelay 注入；mergeInto 累加 AckFailures",
+      "change": "源模式不建内存 pendingGate、尝试次数不设实际上限；ErrSourceStopped 按正常收口返回；退避可经 RetryDelay 注入；mergeInto 累加 AckFailures/RejectMarkFailures/StaleFrames",
       "regression": "patches/F-04-durable-source/regression_test.go"
     },
     {
@@ -40,7 +40,7 @@
   "added": [
     {
       "target": "internal/basecopy/l2/nodeclient/source.go",
-      "note": "新增文件（上游没有对应源）：Source 接口与 Item 结构；登记在 build/fork-manifest.json 的 F-04 files 里，因无上游源不参与 patch 重放"
+      "note": "新增文件（上游没有对应源）：Source 接口（Next/Acked/NoAutoReplay）与 Item 结构；登记在 build/fork-manifest.json 的 F-04 files 里，因无上游源不参与 patch 重放"
     }
   ],
   "replay": "patches/F-04-durable-source/patch.diff",

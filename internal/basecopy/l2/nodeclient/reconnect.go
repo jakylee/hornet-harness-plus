@@ -149,6 +149,9 @@ func mergeInto(dst, src *Result) {
 	dst.ChunkDrops += src.ChunkDrops
 	// F-04：出队失败数是"盘上留着已完成条目"的事实，跨尝试单调累加。
 	dst.AckFailures += src.AckFailures
+	// F-04：标不上 no_auto_replay 的次数与迟到帧数同理，跨尝试单调累加。
+	dst.RejectMarkFailures += src.RejectMarkFailures
+	dst.StaleFrames += src.StaleFrames
 	// `A11`（`D-212`）：幂等标记条数同样跨尝试累加——它是"有几次回合只剩标记、正文取不回"
 	// 的事实，按尝试覆盖会让"先见过标记、后重连"的那些消失。
 	dst.ReplayMarkers += src.ReplayMarkers

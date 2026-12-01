@@ -1,5 +1,5 @@
 diff --git a/internal/basecopy/l2/nodeclient/auth.go b/internal/basecopy/l2/nodeclient/auth.go
-index 918c69e..3d3f347 100644
+index 918c69e..b5cf6a3 100644
 --- a/internal/basecopy/l2/nodeclient/auth.go
 +++ b/internal/basecopy/l2/nodeclient/auth.go
 @@ -136,6 +136,19 @@ type Options struct {
@@ -22,7 +22,7 @@ index 918c69e..3d3f347 100644
  	// startAt 是本次尝试从第几条 intent 起发（由 Run 设置，调用方不填）。
  	//
  	// N13：这里曾叫 `resume`，与 §6.5 的续连帧 `resume` 撞名。两者在同一条重连路径上
-@@ -284,6 +297,11 @@ type Result struct {
+@@ -284,6 +297,22 @@ type Result struct {
  	// 消费方跟不上时会丢；丢多少必须说得清，否则"少看了一段"没有账可查。
  	// 丢的是**最旧**的未消费帧——末帧带全文，丢旧帧不会让调用方永远看不到完整正文。
  	ChunkDrops int
@@ -31,10 +31,21 @@ index 918c69e..3d3f347 100644
 +	// 它必须被记账而不是被吞掉：删除失败意味着这条 intent 下次还会重发（Hub 幂等吞掉
 +	// 重复），但盘上留下一条已完成条目本身就是需要人看的事实。
 +	AckFailures int
++	// RejectMarkFailures 是"回合被拒、但盘上标不成 no_auto_replay"的次数（F-04）。
++	//
++	// 它意味着这条被拒的 intent 下次启动还会被自动发出（再被拒一次）；记账是为了让
++	// "标不上"这件事浮出来，而不是让一次写失败悄悄变成反复重发。
++	RejectMarkFailures int
++	// StaleFrames 是**不属于本连接任何回合**的结果帧数（F-04 旧连接隔离）。
++	//
++	// 与 `ChainedFrames` 分开：补尾帧是"本运行早先回合的 body，续连时按原 seq 补发"，
++	// 迟到帧是"这条连接上根本没发过的 intent_id"——旧连接的下半截、或者别的发起方。
++	// 两者都不许覆盖当前回合，但成因不同，混成一个数就查不出是哪类问题。
++	StaleFrames int
  	// ReplayMarkers 是收到的**幂等标记**条数（`A11`/`D-212`）：Hub 对已结算的 intent 只回
  	// `result{text: "replay:<intent_id>"}`，正文不重放。
  	//
-@@ -511,11 +529,18 @@ func Authenticate(o Options) (*Result, error) {
+@@ -511,11 +540,18 @@ func Authenticate(o Options) (*Result, error) {
  	if o.runID == "" {
  		// F2（`D-221`）兜底：正常路径由 `Run` 在循环前定好代际（一次运行一次）；
  		// 只有直连调用 `Authenticate` 的方（单测、一次性诊断）才会走到这里。
@@ -57,7 +68,7 @@ index 918c69e..3d3f347 100644
  	}
  	id, err := o.Bundle.Identity()
  	if err != nil {
-@@ -715,10 +740,16 @@ func Authenticate(o Options) (*Result, error) {
+@@ -715,10 +751,16 @@ func Authenticate(o Options) (*Result, error) {
  	_ = conn.SetDeadline(time.Time{})
  
  	texts := make([]string, 0, len(o.Turns)+1)
@@ -77,7 +88,7 @@ index 918c69e..3d3f347 100644
  	// P15.1 续跑：重连后从 `startAt` 起发，已完成的回合不再重发（重发也只得到 replay 标记）。
  	if o.startAt >= len(texts) {
  		texts = nil
-@@ -726,7 +757,7 @@ func Authenticate(o Options) (*Result, error) {
+@@ -726,7 +768,7 @@ func Authenticate(o Options) (*Result, error) {
  		texts = texts[o.startAt:]
  	}
  
@@ -86,7 +97,7 @@ index 918c69e..3d3f347 100644
  		// B11①：只有"本端请求 + 双方协商成功"两条同时在场才发 `credit.final_only`。
  		finalOnly := o.FinalOnly
  		if finalOnly {
-@@ -755,6 +786,7 @@ func Authenticate(o Options) (*Result, error) {
+@@ -755,6 +797,7 @@ func Authenticate(o Options) (*Result, error) {
  			classes:             o.CompletionClasses, mediaPlay: o.MediaPlayMs,
  			capsDigest: o.CapsDigestOverride,
  			startAt:    o.startAt, runID: o.runID, gate: o.pending, onChunk: o.OnChunk,
@@ -109,7 +120,7 @@ index adcd55a..5a141f0 100644
 +	ErrSourceStopped = errors.New("nodeclient: 待发源已停止")
  )
 diff --git a/internal/basecopy/l2/nodeclient/reconnect.go b/internal/basecopy/l2/nodeclient/reconnect.go
-index c9b11ef..3142de2 100644
+index c9b11ef..e1d3afe 100644
 --- a/internal/basecopy/l2/nodeclient/reconnect.go
 +++ b/internal/basecopy/l2/nodeclient/reconnect.go
 @@ -32,6 +32,12 @@ func IntentID(deviceID, runID string, idx int) string {
@@ -173,17 +184,20 @@ index c9b11ef..3142de2 100644
  		}
  	}
  	return agg, lastErr
-@@ -123,6 +147,8 @@ func mergeInto(dst, src *Result) {
+@@ -123,6 +147,11 @@ func mergeInto(dst, src *Result) {
  	// C7/N17：丢帧数是"这段连接上少看了几帧"的事实，跨尝试单调累加——
  	// 不累加就会让重连后的丢弃数被抹成 0，正是 T4 要防的那种"重连把事实抹掉"。
  	dst.ChunkDrops += src.ChunkDrops
 +	// F-04：出队失败数是"盘上留着已完成条目"的事实，跨尝试单调累加。
 +	dst.AckFailures += src.AckFailures
++	// F-04：标不上 no_auto_replay 的次数与迟到帧数同理，跨尝试单调累加。
++	dst.RejectMarkFailures += src.RejectMarkFailures
++	dst.StaleFrames += src.StaleFrames
  	// `A11`（`D-212`）：幂等标记条数同样跨尝试累加——它是"有几次回合只剩标记、正文取不回"
  	// 的事实，按尝试覆盖会让"先见过标记、后重连"的那些消失。
  	dst.ReplayMarkers += src.ReplayMarkers
 diff --git a/internal/basecopy/l2/nodeclient/turn.go b/internal/basecopy/l2/nodeclient/turn.go
-index f7841d5..325ecc0 100644
+index f7841d5..031f69e 100644
 --- a/internal/basecopy/l2/nodeclient/turn.go
 +++ b/internal/basecopy/l2/nodeclient/turn.go
 @@ -91,8 +91,14 @@ type turnOpts struct {
@@ -212,19 +226,22 @@ index f7841d5..325ecc0 100644
  )
  
  // observedBucket 是旁观回合的一个拼接桶：拼装器 + 最后收到分片的时刻。
-@@ -214,6 +223,11 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+@@ -214,6 +223,14 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
  	}
  	deadline := time.Now().Add(o.window)
  	next := 0
 +	// sentTexts 是本次连接已发出的正文（按发出顺序），供派发与账本按 `next-1` 取原文。
 +	// 上游直接读 `o.texts`；F-04 的源模式没有这个切片，必须自己留一份。
 +	sentTexts := make([]string, 0, len(o.texts)+1)
++	// sentIDs 是本次连接发过的 intent 号集合：用来把「续连补尾」与「本连接没发过的迟到帧」
++	// 分开（两者都不得覆盖当前回合，但成因不同，见 `Result.StaleFrames`）。
++	sentIDs := make(map[string]bool, len(o.texts)+1)
 +	// sourceDrained 表示"上一次取源时队列是空的"：源是消费性的，不能靠再取一次判空。
 +	sourceDrained := false
  	pending := ""
  	var sentAt time.Time
  	// T12：本回合"不认识/不在期待集合内"的帧计数；每回合重新计。
-@@ -349,33 +363,53 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+@@ -349,33 +366,54 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
  	}
  
  	sendNext := func() error {
@@ -253,6 +270,7 @@ index f7841d5..325ecc0 100644
  		next++
 -		intentID := IntentID(res.DeviceID, o.runID, o.startAt+idx)
 +		sentTexts = append(sentTexts, text)
++		sentIDs[intentID] = true
  		// C1（D-190）：写帧**之前**登记待发。队列满即拒新 intent（§13.2：满就拒、
  		// 不淘汰旧条目），错误原样交回调用方提示用户；登记失败就不写这一帧，
  		// 否则会出现"帧已出去、队列里没有"的账实不符。
@@ -287,7 +305,7 @@ index f7841d5..325ecc0 100644
  						o.userID, turnID, dg, base64.StdEncoding.EncodeToString(sig))
  				}
  			}
-@@ -541,17 +575,61 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+@@ -541,17 +579,61 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
  	ttsDeadline := time.Time{}
  	ttsDone := false
  
@@ -357,7 +375,7 @@ index f7841d5..325ecc0 100644
  			}
  		}
  		wait := timeout
-@@ -560,6 +638,11 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+@@ -560,6 +642,11 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
  				wait = left
  			}
  		}
@@ -369,7 +387,7 @@ index f7841d5..325ecc0 100644
  		if pending == "" && !ttsDeadline.IsZero() && !ttsDone {
  			if left := time.Until(ttsDeadline); left < wait {
  				wait = left
-@@ -574,6 +657,10 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+@@ -574,6 +661,10 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
  				return nil
  			}
  			if ne, ok := err.(net.Error); ok && ne.Timeout() {
@@ -380,7 +398,7 @@ index f7841d5..325ecc0 100644
  				// 等语音时超时属"这条回合没有语音"（决策 skip），不是心跳失联。
  				if pending == "" && !ttsDone && !ttsDeadline.IsZero() {
  					return nil
-@@ -635,7 +722,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+@@ -635,7 +726,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
  			//
  			// N9：只把活交给 worker，不在这里执行——读循环要继续读心跳。
  			// 原文取 `next-1`（刚发的那条 intent），由到达时刻定，不由执行时刻定。
@@ -389,7 +407,7 @@ index f7841d5..325ecc0 100644
  		case wire.TypeResult:
  			// D-150：同场景广播帧先分流。它不属于本连接的回合（intent_id 是发起方的），
  			// 不能被当成"我那条 result"——否则会记错账本，还会对别人的回合回完成回执。
-@@ -713,7 +800,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+@@ -713,7 +804,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
  					// 都会把"没收到过正文"伪装成"收到过"。
  					streamActive = false
  					stream = streamfanout.Assembler{}
@@ -398,7 +416,23 @@ index f7841d5..325ecc0 100644
  					pending = ""
  					if err := sendNext(); err != nil {
  						return err
-@@ -741,7 +828,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+@@ -728,7 +819,14 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 			// 为什么不能让它走下面的正常结算：它会把上一个回合的正文记成"我这条回复"，
+ 			// 本地账本与 `res.Turns` 都会多一条，而 Hub 那边根本没有这个回合。
+ 			if isChainedResult(body, pending) {
+-				res.ChainedFrames++
++				// F-04 旧连接隔离：号对不上当前回合的帧一律**不许**结算。再按"本连接发过没有"
++				// 分成两类——发过的是续连补尾（Hub 按原 seq 重发的历史 body），没发过的是
++				// 迟到帧（旧连接的下半截、或别的发起方）。两类都不覆盖 `res.Reply`。
++				if id, _ := body["intent_id"].(string); sentIDs[id] {
++					res.ChainedFrames++
++				} else {
++					res.StaleFrames++
++				}
+ 				continue
+ 			}
+ 			reply, _ := body["text"].(string)
+@@ -741,7 +839,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
  				})
  				res.Reply, res.TurnID, res.Canceled = reply, turnID, true
  				streamActive = false
@@ -407,7 +441,7 @@ index f7841d5..325ecc0 100644
  				pending = ""
  				if err := sendNext(); err != nil {
  					return err
-@@ -828,7 +915,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+@@ -828,7 +926,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
  			// 本地账本按固定序写两条；两侧摘要同源（`turn.Digest`），供逐条比对。
  			if err := o.journal.Record(turn.Record{
  				TurnID: turnID, IntentID: pending,
@@ -416,7 +450,7 @@ index f7841d5..325ecc0 100644
  			}); err != nil {
  				return fmt.Errorf("本地回合账本写入失败：%w", err)
  			}
-@@ -857,12 +944,12 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+@@ -857,12 +955,12 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
  			}
  			// C1（D-190）：本回合拿到结论才出队——中途断线的条目不 ack，
  			// 它正是"已提交、没回执"的那条，要留给下一次续跑重放。
@@ -431,7 +465,23 @@ index f7841d5..325ecc0 100644
  				ttsDeadline = time.Now().Add(ttsGrace)
  			}
  		case wire.TypeResultIR:
-@@ -933,7 +1020,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+@@ -917,6 +1015,15 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
+ 			code, _ := body["code"].(string)
+ 			if !o.continueAfterReject {
+ 				// 对端回 error 帧：回合被拒是业务性结论，重连不会让它变通过（T3）。
++				//
++				// F-04：断连返错之前必须把它在**盘上**标成不自动重放。否则进程退出后，
++				// 这条已判死的 intent 会在下次启动时被当作待发再发一遍，再被拒一次——
++				// 「不自动重放」就只存在于单次进程的内存里。
++				if o.source != nil {
++					if rerr := o.source.NoAutoReplay(pending); rerr != nil {
++						res.RejectMarkFailures++
++					}
++				}
+ 				return fmt.Errorf("%w：%s：回合被拒（细节只在 hub 审计里）", ErrDispatchRejected, code)
+ 			}
+ 			// 演练路径（`continueAfterReject`）：**拒的是这一条，不是这条连接**。
+@@ -933,7 +1040,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
  			res.Rejected++
  			res.LastRejectCode = code
  			// 出队：被拒是**终局结论**，留着它只会在下次续连时重发一个必然再被拒的 intent。

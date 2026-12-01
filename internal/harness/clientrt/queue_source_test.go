@@ -89,3 +89,38 @@ func TestRunNodeRejectsNilQueue(t *testing.T) {
 		t.Fatal("缺队列必须报错，不能静默建一个空源")
 	}
 }
+
+// 被拒的 intent：条目留着（证据），但不再出现在待发里——这正是"重连后不自动重放"。
+func TestQueueSourceNoAutoReplayKeepsEntryOutOfPending(t *testing.T) {
+	dir := t.TempDir()
+	q, err := Open(dir, 4)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	it, err := q.Append("会被拒的那条")
+	if err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	src := NewQueueSource(q)
+	if err := src.NoAutoReplay(it.IntentID); err != nil {
+		t.Fatalf("NoAutoReplay: %v", err)
+	}
+	if _, ok := src.Next(); ok {
+		t.Fatal("已标不自动重放的条目不得再被取出发送")
+	}
+	// 重开一次（模拟进程重启）：仍然不该被发出，但条目与正文都还在。
+	reopened, err := Open(dir, 4)
+	if err != nil {
+		t.Fatalf("重开: %v", err)
+	}
+	if _, ok := NewQueueSource(reopened).Next(); ok {
+		t.Fatal("重启后被拒条目不得自动重放")
+	}
+	if got, err := reopened.Body(it.IntentID); err != nil || got != "会被拒的那条" {
+		t.Fatalf("被拒条目应保留正文作为证据，实得 %q err=%v", got, err)
+	}
+	snap, err := Peek(dir)
+	if err != nil || snap.NoAutoReplay != 1 || snap.Pending != 0 {
+		t.Fatalf("快照应记一条 no_auto_replay 且无待发，实得 %+v err=%v", snap, err)
+	}
+}

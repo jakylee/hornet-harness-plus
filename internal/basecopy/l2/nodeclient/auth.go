@@ -302,6 +302,17 @@ type Result struct {
 	// 它必须被记账而不是被吞掉：删除失败意味着这条 intent 下次还会重发（Hub 幂等吞掉
 	// 重复），但盘上留下一条已完成条目本身就是需要人看的事实。
 	AckFailures int
+	// RejectMarkFailures 是"回合被拒、但盘上标不成 no_auto_replay"的次数（F-04）。
+	//
+	// 它意味着这条被拒的 intent 下次启动还会被自动发出（再被拒一次）；记账是为了让
+	// "标不上"这件事浮出来，而不是让一次写失败悄悄变成反复重发。
+	RejectMarkFailures int
+	// StaleFrames 是**不属于本连接任何回合**的结果帧数（F-04 旧连接隔离）。
+	//
+	// 与 `ChainedFrames` 分开：补尾帧是"本运行早先回合的 body，续连时按原 seq 补发"，
+	// 迟到帧是"这条连接上根本没发过的 intent_id"——旧连接的下半截、或者别的发起方。
+	// 两者都不许覆盖当前回合，但成因不同，混成一个数就查不出是哪类问题。
+	StaleFrames int
 	// ReplayMarkers 是收到的**幂等标记**条数（`A11`/`D-212`）：Hub 对已结算的 intent 只回
 	// `result{text: "replay:<intent_id>"}`，正文不重放。
 	//

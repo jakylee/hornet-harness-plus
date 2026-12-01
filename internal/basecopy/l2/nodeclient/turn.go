@@ -226,6 +226,9 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
 	// sentTexts 是本次连接已发出的正文（按发出顺序），供派发与账本按 `next-1` 取原文。
 	// 上游直接读 `o.texts`；F-04 的源模式没有这个切片，必须自己留一份。
 	sentTexts := make([]string, 0, len(o.texts)+1)
+	// sentIDs 是本次连接发过的 intent 号集合：用来把「续连补尾」与「本连接没发过的迟到帧」
+	// 分开（两者都不得覆盖当前回合，但成因不同，见 `Result.StaleFrames`）。
+	sentIDs := make(map[string]bool, len(o.texts)+1)
 	// sourceDrained 表示"上一次取源时队列是空的"：源是消费性的，不能靠再取一次判空。
 	sourceDrained := false
 	pending := ""
@@ -384,6 +387,7 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
 		}
 		next++
 		sentTexts = append(sentTexts, text)
+		sentIDs[intentID] = true
 		// C1（D-190）：写帧**之前**登记待发。队列满即拒新 intent（§13.2：满就拒、
 		// 不淘汰旧条目），错误原样交回调用方提示用户；登记失败就不写这一帧，
 		// 否则会出现"帧已出去、队列里没有"的账实不符。
@@ -815,7 +819,14 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
 			// 为什么不能让它走下面的正常结算：它会把上一个回合的正文记成"我这条回复"，
 			// 本地账本与 `res.Turns` 都会多一条，而 Hub 那边根本没有这个回合。
 			if isChainedResult(body, pending) {
-				res.ChainedFrames++
+				// F-04 旧连接隔离：号对不上当前回合的帧一律**不许**结算。再按"本连接发过没有"
+				// 分成两类——发过的是续连补尾（Hub 按原 seq 重发的历史 body），没发过的是
+				// 迟到帧（旧连接的下半截、或别的发起方）。两类都不覆盖 `res.Reply`。
+				if id, _ := body["intent_id"].(string); sentIDs[id] {
+					res.ChainedFrames++
+				} else {
+					res.StaleFrames++
+				}
 				continue
 			}
 			reply, _ := body["text"].(string)
@@ -1004,6 +1015,15 @@ func runTurn(conn net.Conn, seq *uint32, res *Result, keys kdf.Keys, o turnOpts)
 			code, _ := body["code"].(string)
 			if !o.continueAfterReject {
 				// 对端回 error 帧：回合被拒是业务性结论，重连不会让它变通过（T3）。
+				//
+				// F-04：断连返错之前必须把它在**盘上**标成不自动重放。否则进程退出后，
+				// 这条已判死的 intent 会在下次启动时被当作待发再发一遍，再被拒一次——
+				// 「不自动重放」就只存在于单次进程的内存里。
+				if o.source != nil {
+					if rerr := o.source.NoAutoReplay(pending); rerr != nil {
+						res.RejectMarkFailures++
+					}
+				}
 				return fmt.Errorf("%w：%s：回合被拒（细节只在 hub 审计里）", ErrDispatchRejected, code)
 			}
 			// 演练路径（`continueAfterReject`）：**拒的是这一条，不是这条连接**。

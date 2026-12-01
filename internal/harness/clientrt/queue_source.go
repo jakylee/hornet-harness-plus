@@ -52,6 +52,15 @@ func (s *QueueSource) Acked(intentID string) error {
 	return s.q.Ack(intentID)
 }
 
+// NoAutoReplay 把被拒的 intent 标成不自动重放：条目与正文都留着（这是"它被拒过"的证据），
+// 只是 `Pending()` 不再返回它，下次启动不会拿一条必然再被拒的 intent 去打 Server。
+func (s *QueueSource) NoAutoReplay(intentID string) error {
+	if s == nil || s.q == nil {
+		return nil
+	}
+	return s.q.MarkNoAutoReplay(intentID)
+}
+
 // RunOptions 是 `RunNode` 的参数。
 type RunOptions struct {
 	// Queue 是已经 `Open` 过的耐久队列。
