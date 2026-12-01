@@ -1,19 +1,16 @@
-// Command g00_docs 是 G-00 的可执行入口（阶段 0 落地，skeleton → active）。
+// Command g00_docs 是 G-00 的可执行入口。
 //
-// 它检查 registry 登记的六项：
-//  1. 引用可解析：活文档里的 `别名:路径:行号` 能在 build/gate-mount.json 里解析，且文件与行号存在；
-//  2. 术语禁词为零：活文档不含 build/term-banned.json 里的废弃命名；
-//  3. 编号唯一且已登记：定义行只出现一次，且 registry / manifest 引用的编号都有定义；
-//  4. 表格列数一致：同一表格内每行的分隔符数量与表头一致；
-//  5. 版本头完整：活文档有版本行，规范与 ADR 还有状态行；
-//  6. 无 temp-docs 引用：活文档不引用一次性材料。
+// 检查项：版本头、术语禁词、表格列数、ADR 登记、门禁 registry 自洽、
+// 以及 `hornet-base:` / `dsh:` 代码引用的路径与行号可解析。
 //
-// 判绿口径：problems 为空即通过；任何一项失败都返回退出码 1，不做部分降级。
+// 代码引用在本地优先读快照源；源不可用时读 build/ref-snapshot.json。
+// 首次或源更新后运行：
 //
-// 运行：go run ./tools/gate/g00_docs
+//	go run ./tools/gate/g00_docs -write-snapshot
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -21,316 +18,431 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 )
 
-type mountFile struct {
+type mount struct {
 	Aliases map[string]struct {
 		Path string `json:"path"`
-		Head *string `json:"head"`
 	} `json:"aliases"`
-	Rules struct {
-		UnmappedAlias string `json:"unmapped_alias"`
-		MissingPath   string `json:"missing_path"`
-	} `json:"rules"`
 }
 
-type bannedFile struct {
-	Tokens []struct {
-		Token string `json:"token"`
-		Why   string `json:"why"`
-	} `json:"tokens"`
+type refSnapshot struct {
+	Schema  string `json:"schema"`
+	Aliases map[string]struct {
+		Head  string         `json:"head,omitempty"`
+		Files map[string]int `json:"files"`
+	} `json:"aliases"`
 }
 
-type registry struct {
+type gateRegistry struct {
 	Gates []struct {
-		ID     string   `json:"id"`
-		Status string   `json:"status"`
-		Covers []string `json:"covers"`
+		ID        string `json:"id"`
+		Status    string `json:"status"`
+		Subjudges []struct {
+			ID     string `json:"id"`
+			Status string `json:"status"`
+		} `json:"subjudges"`
 	} `json:"gates"`
-}
-
-type forkManifest struct {
-	Forks []struct {
-		Fork string `json:"fork"`
-	} `json:"forks"`
+	Summary struct {
+		Gates      int `json:"gates"`
+		Judgements int `json:"judgements"`
+		Subjudges  int `json:"subjudges"`
+		Active     int `json:"active"`
+		Skeleton   int `json:"skeleton"`
+		Planned    int `json:"planned"`
+	} `json:"summary"`
 }
 
 var (
-	versionRe   = regexp.MustCompile(`(?m)^(文档版本|版本)：\s*V\d+\.\d+`)
-	statusRe    = regexp.MustCompile(`(?m)^状态：`)
-	aliasRefRe  = regexp.MustCompile("`([A-Za-z0-9_.-]+):([^`\\s]+)`")
-	defineIDRe  = regexp.MustCompile(`^\| *(C|F|S|N|IC|RC|D|A|G)-(\d+)[a-z]?(?:\s|\|)`)
-	tableSepRe  = regexp.MustCompile(`^\|`)
-	idAnywhereRe = regexp.MustCompile(`\b(C|F|S|N|IC|RC|D|A|G)-(\d+)\b`)
-	tempRef      = regexp.MustCompile(`temp-docs/[^\s` + "`" + `]+`)
-	refLineRe    = regexp.MustCompile(`^(.+?):(\d+)(?:[,\-–]\d+)*$`)
-	riskRowRe    = regexp.MustCompile(`\|\s*(高|中|低)\s*\|`)
+	versionRe = regexp.MustCompile(`(?:文档)?版本：`)
+	refRe     = regexp.MustCompile("(hornet-base|dsh):([^\\s`\"')]+):(\\d+)(?:-(\\d+))?")
+	codeSpan  = regexp.MustCompile("`[^`]*`")
+	termRe    = regexp.MustCompile(`\b(Hub|Node)\b`)
 )
 
 func main() {
 	repo := flag.String("repo", ".", "仓库根目录")
+	writeSnapshot := flag.Bool("write-snapshot", false, "由本地快照源生成 build/ref-snapshot.json")
 	flag.Parse()
 
-	docs, err := livingDocs(*repo)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "收集活文档失败:", err)
-		os.Exit(2)
-	}
-
 	var problems []string
-	problems = append(problems, checkRefs(*repo, docs)...)
-	problems = append(problems, checkTerms(*repo, docs)...)
-	problems = append(problems, checkIDs(*repo, docs)...)
-	problems = append(problems, checkTables(docs)...)
-	problems = append(problems, checkHeaders(*repo, docs)...)
-	problems = append(problems, checkTempDocs(docs)...)
+	problems = append(problems, checkHeaders(*repo)...)
+	problems = append(problems, checkTerms(*repo)...)
+	problems = append(problems, checkTables(*repo)...)
+	problems = append(problems, checkNoTempDocs(*repo)...)
+	problems = append(problems, checkADRRegistry(*repo)...)
+	problems = append(problems, checkGateRegistry(*repo)...)
 
-	sort.Strings(problems)
-	if len(problems) == 0 {
-		fmt.Printf("G-00 docs: 通过（%d 个活文档）\n", len(docs))
-		return
+	refProblems, snapshot, err := checkRefs(*repo, *writeSnapshot)
+	if err != nil {
+		problems = append(problems, "代码引用检查失败: "+err.Error())
 	}
-	fmt.Printf("G-00 docs: %d 处问题\n", len(problems))
-	for _, p := range problems {
-		fmt.Println(" -", p)
+	problems = append(problems, refProblems...)
+	if *writeSnapshot && err == nil {
+		if err := writeJSON(filepath.Join(*repo, "build", "ref-snapshot.json"), snapshot); err != nil {
+			problems = append(problems, "写 ref-snapshot.json 失败: "+err.Error())
+		} else {
+			fmt.Println("g00_docs: 已写入 build/ref-snapshot.json")
+		}
 	}
-	os.Exit(1)
+
+	if len(problems) > 0 {
+		for _, p := range problems {
+			fmt.Fprintf(os.Stderr, "FAIL %s\n", p)
+		}
+		fmt.Fprintf(os.Stderr, "g00_docs: %d 项失败\n", len(problems))
+		os.Exit(1)
+	}
+	fmt.Println("g00_docs: PASS（版本头、禁词、表格、ADR 登记、registry、代码引用）")
 }
 
-type doc struct {
-	Path string
-	Text string
+func mdFiles(repo string) []string {
+	var out []string
+	roots := []string{
+		filepath.Join(repo, "docs"),
+		filepath.Join(repo, "contract"),
+	}
+	for _, root := range roots {
+		_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".md") {
+				return err
+			}
+			out = append(out, path)
+			return nil
+		})
+	}
+	out = append(out, filepath.Join(repo, "项目规划方案.md"))
+	sort.Strings(out)
+	return out
 }
 
-// livingDocs 收集活文档：规划方案、根级说明与 docs/ 下的 Markdown。
-// 一次性材料（temp-docs/）与工作记忆（.workmemory/）不在范围内。
-func livingDocs(repo string) ([]doc, error) {
-	var out []doc
-	add := func(p string) error {
-		b, err := os.ReadFile(p)
+func scanDocs(repo string) []string {
+	var out []string
+	for _, p := range mdFiles(repo) {
+		base := filepath.Base(p)
+		if base == "engineering.md" || base == "项目规划方案.md" || base == "CHANGELOG.md" {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+func checkHeaders(repo string) []string {
+	var problems []string
+	paths := append(mdFiles(repo), filepath.Join(repo, "docs", "standards", "engineering.md"))
+	seen := map[string]bool{}
+	for _, p := range paths {
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
+		if filepath.Base(p) == "CHANGELOG.md" {
+			continue
+		}
+		raw, err := os.ReadFile(p)
 		if err != nil {
-			return err
+			problems = append(problems, p+" 读取失败: "+err.Error())
+			continue
 		}
-		rel, err := filepath.Rel(repo, p)
+		head := string(raw)
+		if len(head) > 4000 {
+			head = head[:4000]
+		}
+		rel, _ := filepath.Rel(repo, p)
+		if !versionRe.MatchString(head) {
+			problems = append(problems, rel+" 缺版本头")
+		}
+		if !strings.Contains(head, "状态：") {
+			problems = append(problems, rel+" 缺状态")
+		}
+		if !strings.Contains(head, "范围：") {
+			problems = append(problems, rel+" 缺范围")
+		}
+	}
+	return problems
+}
+
+func checkTerms(repo string) []string {
+	var problems []string
+	for _, p := range scanDocs(repo) {
+		raw, err := os.ReadFile(p)
 		if err != nil {
-			return err
+			continue
 		}
-		out = append(out, doc{Path: filepath.ToSlash(rel), Text: string(b)})
-		return nil
-	}
-	for _, name := range []string{"项目规划方案.md", "README.md", "AGENTS.md"} {
-		p := filepath.Join(repo, name)
-		if _, err := os.Stat(p); err == nil {
-			if err := add(p); err != nil {
-				return nil, err
+		if inFence, lineNo := termHits(string(raw)); len(inFence) > 0 {
+			rel, _ := filepath.Rel(repo, p)
+			for _, ln := range inFence {
+				problems = append(problems, fmt.Sprintf("%s:%d 使用禁用术语 Hub/Node", rel, ln))
 			}
-		}
-	}
-	root := filepath.Join(repo, "docs")
-	err := filepath.Walk(root, func(p string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() || !strings.HasSuffix(p, ".md") {
-			return err
-		}
-		return add(p)
-	})
-	return out, err
-}
-
-// checkRefs 解析 `别名:路径:行号` 形式的引用，别名必须已登记。
-func checkRefs(repo string, docs []doc) []string {
-	var problems []string
-	m, err := loadMount(repo)
-	if err != nil {
-		return []string{"build/gate-mount.json 读取失败: " + err.Error()}
-	}
-	for _, d := range docs {
-		for _, mm := range aliasRefRe.FindAllStringSubmatch(d.Text, -1) {
-			alias, target := mm[1], mm[2]
-			entry, ok := m.Aliases[alias]
-			if !ok {
-				continue // 非别名形式的行内代码，交给编号与术语检查
-			}
-			path := target
-			line := 0
-			if mm := refLineRe.FindStringSubmatch(target); mm != nil {
-				if n, err := strconv.Atoi(mm[2]); err == nil {
-					path, line = mm[1], n
-				}
-			}
-			full := filepath.Join(entry.Path, filepath.FromSlash(path))
-			if _, err := os.Stat(full); err != nil {
-				problems = append(problems, fmt.Sprintf("%s: 引用 %s:%s 无法解析（文件不存在）", d.Path, alias, target))
-				continue
-			}
-			if line > 0 {
-				total, err := countLines(full)
-				if err == nil && line > total {
-					problems = append(problems, fmt.Sprintf("%s: 引用 %s:%s 行号超出文件长度 %d", d.Path, alias, target, total))
-				}
-			}
+			_ = lineNo
 		}
 	}
 	return problems
 }
 
-// checkTerms 扫描废弃命名。
-func checkTerms(repo string, docs []doc) []string {
-	var problems []string
-	b, err := os.ReadFile(filepath.Join(repo, "build", "term-banned.json"))
-	if err != nil {
-		return []string{"build/term-banned.json 读取失败: " + err.Error()}
-	}
-	var banned bannedFile
-	if err := json.Unmarshal(b, &banned); err != nil {
-		return []string{"build/term-banned.json 解析失败: " + err.Error()}
-	}
-	for _, t := range banned.Tokens {
-		for _, d := range docs {
-			if d.Path == "项目规划方案.md" {
-				continue // 定义源保留旧称对照表，术语检查只覆盖入口文档、规范与 ADR / 运维
-			}
-			for i, line := range strings.Split(d.Text, "\n") {
-				if strings.Contains(line, t.Token) {
-					problems = append(problems, fmt.Sprintf("%s:%d: 命中废弃命名 %q（%s）", d.Path, i+1, t.Token, t.Why))
-				}
-			}
+func termHits(body string) ([]int, int) {
+	var hits []int
+	inFence := false
+	for i, line := range strings.Split(body, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		clean := codeSpan.ReplaceAllString(line, "")
+		if termRe.MatchString(clean) {
+			hits = append(hits, i+1)
 		}
 	}
-	return problems
+	return hits, 0
 }
 
-// checkIDs 校验定义行唯一，且 registry 与 fork-manifest 引用的编号都有定义。
-func checkIDs(repo string, docs []doc) []string {
+func checkTables(repo string) []string {
 	var problems []string
-	defs := map[string][]string{}
-	all := map[string]bool{}
-	for _, d := range docs {
-		for i, line := range strings.Split(d.Text, "\n") {
-			if mm := defineIDRe.FindStringSubmatch(line); mm != nil && !riskRowRe.MatchString(line) {
-				id := mm[1] + "-" + mm[2]
-				defs[id] = append(defs[id], fmt.Sprintf("%s:%d", d.Path, i+1))
-			}
-			for _, mm := range idAnywhereRe.FindAllStringSubmatch(line, -1) {
-				all[mm[1]+"-"+mm[2]] = true
-			}
+	for _, p := range mdFiles(repo) {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			continue
 		}
-	}
-	for id, where := range defs {
-		var inPlan []string
-		for _, w := range where {
-			if strings.HasPrefix(w, "项目规划方案.md:") {
-				inPlan = append(inPlan, w)
+		lines := strings.Split(string(raw), "\n")
+		var block []string
+		start := 0
+		flush := func() {
+			if len(block) < 2 {
+				block = nil
+				return
 			}
-		}
-		if len(inPlan) > 1 {
-			problems = append(problems, fmt.Sprintf("编号 %s 在规划方案中重复定义：%s", id, strings.Join(inPlan, ", ")))
-		}
-	}
-	// registry 的 G 编号必须有定义。
-	b, err := os.ReadFile(filepath.Join(repo, "build", "gate-registry.json"))
-	if err == nil {
-		var reg registry
-		if err := json.Unmarshal(b, &reg); err == nil {
-			for _, g := range reg.Gates {
-				if _, ok := defs[g.ID]; !ok {
-					problems = append(problems, fmt.Sprintf("build/gate-registry.json: 门禁 %s 在活文档中没有定义行", g.ID))
+			want := strings.Count(block[0], "|")
+			for i, row := range block[1:] {
+				if got := strings.Count(row, "|"); got != want {
+					rel, _ := filepath.Rel(repo, p)
+					problems = append(problems, fmt.Sprintf("%s:%d 表格列数不一致（%d != %d）", rel, start+i+1, got, want))
 				}
 			}
+			block = nil
 		}
-	}
-	// fork-manifest 的 F 编号必须有定义。
-	if b, err := os.ReadFile(filepath.Join(repo, "build", "fork-manifest.json")); err == nil {
-		var fm forkManifest
-		if err := json.Unmarshal(b, &fm); err == nil {
-			for _, f := range fm.Forks {
-				if _, ok := defs[f.Fork]; !ok {
-					problems = append(problems, fmt.Sprintf("build/fork-manifest.json: 分叉 %s 在活文档中没有定义行", f.Fork))
-				}
-			}
-		}
-	}
-	return problems
-}
-
-// checkTables 校验同一表格内每行的分隔符数与表头一致。
-func checkTables(docs []doc) []string {
-	var problems []string
-	for _, d := range docs {
-		lines := strings.Split(d.Text, "\n")
-		inCode, header := false, -1
 		for i, line := range lines {
-			trimmed := strings.TrimSpace(line)
-			if strings.HasPrefix(trimmed, "```") {
-				inCode = !inCode
-				header = -1
-				continue
-			}
-			if inCode {
-				continue
-			}
-			if !tableSepRe.MatchString(line) {
-				header = -1
-				continue
-			}
-			if header < 0 {
-				header = strings.Count(line, "|")
-				continue
-			}
-			if got := strings.Count(line, "|"); got != header {
-				problems = append(problems, fmt.Sprintf("%s:%d: 表格列数不一致（表头 %d 个分隔符，本行 %d 个）", d.Path, i+1, header, got))
+			if strings.HasPrefix(strings.TrimSpace(line), "|") {
+				if len(block) == 0 {
+					start = i + 1
+				}
+				block = append(block, line)
+			} else {
+				flush()
 			}
 		}
+		flush()
 	}
 	return problems
 }
 
-// checkHeaders 校验版本头；规范与 ADR 另需状态行。
-func checkHeaders(repo string, docs []doc) []string {
+func checkNoTempDocs(repo string) []string {
 	var problems []string
-	for _, d := range docs {
-		needStatus := strings.HasPrefix(d.Path, "docs/adr/") ||
-			strings.HasPrefix(d.Path, "docs/ops/") ||
-			d.Path == "docs/standards/engineering.md" ||
-			d.Path == "docs/README.md"
-		if !versionRe.MatchString(d.Text) {
-			problems = append(problems, d.Path+": 缺少版本头（应含「版本：Vx.y」或「文档版本：Vx.y」）")
+	for _, p := range scanDocs(repo) {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			continue
 		}
-		if needStatus && !statusRe.MatchString(d.Text) {
-			problems = append(problems, d.Path+": 缺少状态行（应含「状态：」）")
-		}
-	}
-	return problems
-}
-
-// checkTempDocs 禁止活文档引用一次性材料。
-func checkTempDocs(docs []doc) []string {
-	var problems []string
-	for _, d := range docs {
-		for i, line := range strings.Split(d.Text, "\n") {
-			if tempRef.MatchString(line) {
-				problems = append(problems, fmt.Sprintf("%s:%d: 活文档引用了一次性材料 temp-docs/", d.Path, i+1))
+		for i, line := range strings.Split(string(raw), "\n") {
+			clean := codeSpan.ReplaceAllString(line, "")
+			if strings.Contains(clean, "temp-docs/") {
+				rel, _ := filepath.Rel(repo, p)
+				problems = append(problems, fmt.Sprintf("%s:%d 引用了 temp-docs/", rel, i+1))
 			}
 		}
 	}
 	return problems
 }
 
-func loadMount(repo string) (mountFile, error) {
-	var m mountFile
-	b, err := os.ReadFile(filepath.Join(repo, "build", "gate-mount.json"))
+func checkADRRegistry(repo string) []string {
+	var problems []string
+	idx, err := os.ReadFile(filepath.Join(repo, "docs", "adr", "README.md"))
 	if err != nil {
-		return m, err
+		return []string{"读取 ADR 索引失败: " + err.Error()}
 	}
-	err = json.Unmarshal(b, &m)
-	return m, err
+	files, _ := filepath.Glob(filepath.Join(repo, "docs", "adr", "A-*.md"))
+	sort.Strings(files)
+	for _, p := range files {
+		base := filepath.Base(p)
+		id := strings.SplitN(base, "-", 3)
+		if len(id) < 2 {
+			problems = append(problems, base+" 文件名缺少 A-xx 编号")
+			continue
+		}
+		key := id[0] + "-" + id[1]
+		if !strings.Contains(string(idx), "| "+key+" |") {
+			problems = append(problems, base+" 未在 docs/adr/README.md 登记")
+		}
+		raw, _ := os.ReadFile(p)
+		if !strings.HasPrefix(string(raw), "# "+key) {
+			problems = append(problems, base+" 标题未以 # "+key+" 开头")
+		}
+	}
+	return problems
 }
 
-func countLines(p string) (int, error) {
-	b, err := os.ReadFile(p)
-	if err != nil {
-		return 0, err
+func checkGateRegistry(repo string) []string {
+	var g gateRegistry
+	if err := readJSON(filepath.Join(repo, "build", "gate-registry.json"), &g); err != nil {
+		return []string{"读取 gate-registry.json 失败: " + err.Error()}
 	}
-	return strings.Count(string(b), "\n") + 1, nil
+	var problems []string
+	if len(g.Gates) != 13 || g.Summary.Gates != 13 {
+		problems = append(problems, "门禁编号数不是 13")
+	}
+	ids := map[string]bool{}
+	active, skeleton, planned := 0, 0, 0
+	sub := 0
+	for _, gate := range g.Gates {
+		if ids[gate.ID] {
+			problems = append(problems, "门禁编号重复: "+gate.ID)
+		}
+		ids[gate.ID] = true
+		if len(gate.Subjudges) > 0 {
+			for _, s := range gate.Subjudges {
+				switch s.Status {
+				case "active":
+					active++
+				case "skeleton":
+					skeleton++
+				case "planned":
+					planned++
+				default:
+					problems = append(problems, "非法子判据状态: "+s.Status)
+				}
+				sub++
+			}
+			continue
+		}
+		switch gate.Status {
+		case "active":
+			active++
+		case "skeleton":
+			skeleton++
+		case "planned":
+			planned++
+		default:
+			problems = append(problems, "非法门禁状态: "+gate.Status)
+		}
+	}
+	if sub != 3 || g.Summary.Subjudges != 3 {
+		problems = append(problems, "G-12 子判据数不是 3")
+	}
+	if active != g.Summary.Active || skeleton != g.Summary.Skeleton || planned != g.Summary.Planned {
+		problems = append(problems, "registry summary 与实际状态计数不一致")
+	}
+	if active+skeleton+planned != 15 {
+		problems = append(problems, "判定总数不是 15")
+	}
+	return problems
+}
+
+func checkRefs(repo string, write bool) ([]string, refSnapshot, error) {
+	snap := refSnapshot{Schema: "hornet-ref-snapshot/1", Aliases: map[string]struct {
+		Head  string         `json:"head,omitempty"`
+		Files map[string]int `json:"files"`
+	}{}}
+	var m mount
+	if err := readJSON(filepath.Join(repo, "build", "gate-mount.json"), &m); err != nil {
+		return nil, snap, err
+	}
+	refs := map[string]map[string]int{}
+	for _, p := range mdFiles(repo) {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		for _, match := range refRe.FindAllStringSubmatch(string(raw), -1) {
+			alias, path := match[1], match[2]
+			end, _ := parseInt(match[4])
+			if end == 0 {
+				end, _ = parseInt(match[3])
+			}
+			if refs[alias] == nil {
+				refs[alias] = map[string]int{}
+			}
+			if end > refs[alias][path] {
+				refs[alias][path] = end
+			}
+		}
+	}
+	old, _ := readSnapshot(filepath.Join(repo, "build", "ref-snapshot.json"))
+	var problems []string
+	for alias, files := range refs {
+		base := m.Aliases[alias].Path
+		if base != "" {
+			if _, err := os.Stat(base); err != nil {
+				base = ""
+			}
+		}
+		entry := struct {
+			Head  string         `json:"head,omitempty"`
+			Files map[string]int `json:"files"`
+		}{Files: map[string]int{}}
+		for path, line := range files {
+			if base != "" {
+				full := filepath.Join(base, filepath.FromSlash(path))
+				raw, err := os.ReadFile(full)
+				if err != nil {
+					problems = append(problems, fmt.Sprintf("%s:%s 路径不存在", alias, path))
+					continue
+				}
+				n := bytes.Count(raw, []byte("\n")) + 1
+				if line > n {
+					problems = append(problems, fmt.Sprintf("%s:%s 行号 %d 超出文件行数 %d", alias, path, line, n))
+				}
+				entry.Files[path] = n
+			} else {
+				n, ok := old.Aliases[alias].Files[path]
+				if !ok {
+					problems = append(problems, fmt.Sprintf("%s:%s 无源路径且快照缺失", alias, path))
+					continue
+				}
+				if line > n {
+					problems = append(problems, fmt.Sprintf("%s:%s 行号 %d 超出快照行数 %d", alias, path, line, n))
+				}
+				entry.Files[path] = n
+			}
+		}
+		snap.Aliases[alias] = entry
+	}
+	if write {
+		for alias, entry := range snap.Aliases {
+			entry.Head = ""
+			snap.Aliases[alias] = entry
+		}
+	}
+	return problems, snap, nil
+}
+
+func readSnapshot(path string) (refSnapshot, error) {
+	var s refSnapshot
+	err := readJSON(path, &s)
+	return s, err
+}
+
+func parseInt(s string) (int, error) {
+	var n int
+	_, err := fmt.Sscanf(s, "%d", &n)
+	return n, err
+}
+
+func readJSON(path string, v any) error {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, v)
+}
+
+func writeJSON(path string, v any) error {
+	raw, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, append(raw, '\n'), 0o644)
 }

@@ -1,0 +1,35 @@
+{
+  "schema": "hornet-ref-snapshot/1",
+  "aliases": {
+    "dsh": {
+      "files": {
+        ".github/workflows/sandbox.yml": 169,
+        "packages/context/session-reference/src/index.ts": 484,
+        "packages/core/session/src/types.ts": 570,
+        "packages/core/tools/src/pipeline.ts": 772,
+        "packages/llm/llm-retry/src/index.ts": 258,
+        "packages/llm/llm/src/index.ts": 1223,
+        "packages/preset/agent-preset-registry/src/definition.ts": 40,
+        "packages/session/session-format/src/chain.ts": 256,
+        "packages/spill/spill-local/src/store.ts": 132,
+        "packages/test-support/llm-mock-server/src/index.ts": 756,
+        "vendor/loader/src/config/entry.ts": 240
+      }
+    },
+    "hornet-base": {
+      "files": {
+        "build/purity-allow.json": 168,
+        "cmd/hornet-node/main.go": 321,
+        "cmd/hornetd/main.go": 767,
+        "internal/l1/llmprecall/llmprecall.go": 172,
+        "internal/l1/providers/providers.go": 446,
+        "internal/l2/hubsvc/hub.go": 345,
+        "internal/l2/hubsvc/turn.go": 1418,
+        "internal/l2/nodeclient/reconnect.go": 298,
+        "internal/l2/release/release.go": 466,
+        "internal/l2/wire/resume.go": 336,
+        "tools/checkpurity/main.go": 198
+      }
+    }
+  }
+}

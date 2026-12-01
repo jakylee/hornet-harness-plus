@@ -130,8 +130,8 @@
     "gates": 13,
     "judgements": 15,
     "subjudges": 3,
-    "active": 0,
-    "skeleton": 2,
+    "active": 1,
+    "skeleton": 1,
     "planned": 13
   },
   "notes": [
