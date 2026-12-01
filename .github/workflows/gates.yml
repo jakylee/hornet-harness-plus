@@ -77,6 +77,18 @@ jobs:
       - name: G-05 model
         run: go run ./tools/gate/g05_model
 
+  # G-12 覆盖插件、Web 控制台、长期记忆与接线；全部使用进程内真件与临时目录，
+  # 不需要上游挂载或真实模型密钥。三个子判据均 active，不能只留在本地 check.sh。
+  g12-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: G-12 extension
+        run: go run ./tools/gate/g12_extension
+
   # gofmt 只查非复制区：internal/basecopy/ 必须与上游逐字一致（G-01 判定），
   # 上游文件本身不符合 gofmt，格式化会直接破坏逐字比对。
   gofmt:

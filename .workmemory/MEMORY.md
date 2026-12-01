@@ -4,30 +4,31 @@
 
 ## 治理
 
-- 设计事实源：`项目规划方案.md` V0.17；过程纪律：`docs/standards/engineering.md` V3.0（入口 `AGENTS.md`）。
+- 设计事实源：`项目规划方案.md` V0.18；过程纪律：`docs/standards/engineering.md` V3.0（入口 `AGENTS.md`）。
 - 活文档在 `docs/`（地图 `docs/README.md`）；一次性材料在 `temp-docs/`（不入库）；记忆在 `.workmemory/`。
 - 形态术语 Server / Client；复制代码保留上游命名（D-16），G-01 逐字比对，不做机械改名。
 - 仓库 `https://github.com/jakylee/hornet-harness-plus`，唯一远程 `origin`，默认分支 `main`；直推为主，禁强推，撤销用 revert。
 
 ## 当前状态（2026-12-01）
 
-- 阶段 0、1、2 已出口并关闭；阶段 3 进行中：`T-3-001`（模型治理、准入与回合编排）、`T-3-002`（管理面计数器与 Windows 显式 DACL）已收口，证据见 `docs/ops/stage3-evidence.md`、`stage3-t3-002-evidence.md`。
+- 阶段 0、1、2 已出口并关闭；阶段 3 已出口并签署（`docs/ops/stage3-exit-review.md` V1.1 accepted），`T-3-001`～`T-3-011` 已收口；遗留逐条见评审 §3。
 - 契约基线 `hbs/9`（派生自 `hbs/8`，F-10）；77 批次 / 1108 例；七面 `face_digest` 三方校验。
-- 门禁 G-00～G-05 `active`（6/13），G-06～G-12 `planned`；CI 跑六门 + `gofmt` + `go vet` + `staticcheck` + `commit-lint` + `-race` 单测 + 构建，均已全绿（2026-12-01 首次核验远程 CI）。
+- 门禁 G-00～G-05 与 G-12（含 a/b/c）`active`（9/15），G-06～G-11 `planned`；CI 跑七门（含 `g12-extension`）+ `gofmt` + `go vet` + `staticcheck` + `commit-lint` + `-race` 单测 + 构建。
 - 教训：本机全绿不等于门禁成立。`g03-lifecycle` 曾在 CI 侧自阶段 2 起一直为红（`app.RunServer` 先 listen 管理面、后置 readiness 的时序窗口），本机因时序不同未暴露；修复顺序为「业务就绪 → 置真 → listen」，G-03 断言保持单次不轮询。见 `docs/ops/implementation-assessment-2026-12-01.md` §9.4。
 - 教训：工具版本不同等于判据不同。`2026-12-01` 远程 `staticcheck` 红（`tools/gate/g04_turn` 的 SA5011），本机 PATH 里是 2026.2.2、CI 钉死 2024.1.1，新版本不报这一条；`tools/ci/check.sh` 现已断言版本必须等于 2024.1.1，不符直接失败。
 - 教训：本机是 Windows、CI 是 Linux。`fsacl` 曾把平台相关函数同时写进无构建约束文件与 `!windows` 文件，本地全绿而远程七个作业一起编译失败；`check.sh` 现加 `GOOS=linux go build ./...`。另：提交信息 `Refs:` 必须含 `F-/D-/G-/S-/A-` 编号，任务号不算，`check.sh` 也会本地查 HEAD。
+- 教训：active 门禁不在 CI 等于没有执行点。`G-12` 三个子判据转 `active` 后曾只跑本地 `check.sh`，2026-12-01 已补 `g12-extension` CI 作业；新增 active 门禁时必须同时落到 CI 与 `check.sh`。
 - D-01～D-16 已由 owner 裁决关闭，后续从 D-17 起；D-04 按三项重估签署（阶段 3 19–25、总计 50–70，下限非承诺）。
 - 实施评判：阶段 0–2 通过；P1（C1–C5）已收口，见 `docs/ops/implementation-assessment-2026-12-01.md` §九。
 - 阶段 2 遗留：计数器与 Windows DACL 已随 `T-3-002` 关闭（D-17：用标准库 syscall 设受保护 DACL，不引入 x/sys）；断网重连演练 → G-07（阶段 4）；`TypeError` 门禁化已随 G-04 落地。
-- 版本与发布：`0.3.3`（阶段 3 第二增量）；tag `v0.1.0`/`v0.2.0`/`v0.3.0` 对应阶段 0/1/2 出口，阶段 3 收口时打 `v0.3.x`。
+- 版本与发布：`0.4.1`（阶段 3 出口 + 接线补齐）；tag `v0.4.0` / `v0.4.1` 对应阶段 3 出口与补齐。
 - 本地预检一条命令：`sh tools/ci/check.sh`（`RACE=1` 追加竞态检测）。
 - 纪律检查（2026-12-01）：首评 7.0/10，八项补齐集与六项 P2 已全部落地，复评 8.8/10。要点：状态词表按文档类别（规范 §2.3.1）、责任人字段、允许降级清单（§3.4.1）、单 Agent/协作两种模式（§7.0）；G-00 增状态与 ops 登记校验；CI 增 `staticcheck`、`commit-lint`、`-race`；`CHANGELOG`/`release.json`/tag 三件齐。报告见 `docs/ops/discipline-review-2026-12-01.md`。
 - 状态唯一出处：`README.md`「当前状态」。入口、规范、ADR 与 ops 文档只引用，不再复写阶段与门禁现状。
 
 ## 任务
 
-- 已完成：`T-0-001`～`T-0-007`、`T-1-001`、`T-2-001`、`T-3-000`、`T-3-001`、`T-3-002`、`T-3-003`。
+- 已完成：`T-0-001`～`T-0-007`、`T-1-001`、`T-2-001`、`T-3-000`～`T-3-011`（`T-3-003` 为过程纪律补齐）。
 
 ## 历史增量（压缩）
 

@@ -1,6 +1,6 @@
 # 未决问题与阶段出口
 
-版本：V1.3（2026-12-01）
+版本：V1.5（2026-12-01）
 
 状态：生效。
 
@@ -13,12 +13,14 @@
 | R1 | 2026-12-01 | 首版：记录 D-06 / D-08 / D-16 与阶段 0 签署项 |
 | R2 | 2026-12-01 | 阶段 1 / 阶段 2 出口签署后同步状态，关闭过期 pending 行 |
 | R3 | 2026-12-01 | 阶段 3 第一增量收口：G-04 / G-05 置 `active`，阶段 3 状态改「进行中」 |
+| R4 | 2026-12-01 | 阶段 3 出口评审通过：G-12a/b/c 置 `active`；阶段 3 改「评审通过（owner 签署待补）」，门禁账本同步为 9/15 |
+| R5 | 2026-12-01 | owner 签署阶段 3 出口（评审 V1.1 accepted）；阶段 3 改 `signed` 并关闭 |
 
 ***
 
 ## 1 未决事项
 
-当前无阻塞阶段 3 的未决项。D-01～D-16 已由 owner 裁决关闭，结论见 `decisions.md` 与规划 §19；后续决策从 D-17 起。
+当前无阻塞阶段 4 开工的未决项；阶段 3 遗留见出口评审 §3。D-01～D-16 已由 owner 裁决关闭，结论见 `decisions.md` 与规划 §19；后续决策从 D-17 起。
 
 | 编号 | 问题 | 结论 |
 | --- | --- | --- |
@@ -37,7 +39,8 @@
 | G-03 lifecycle | active | 本地与 CI 均跑；`tools/gate/g03_lifecycle` |
 | G-04 turn | active | 本地与 CI 均跑；准入拒绝、回执绑定、重放不重复结算、失败退款 |
 | G-05 model | active | 本地与 CI 均跑；回退审批、`unknown` 对账、槽位上限 |
-| G-06～G-12 | planned | 阶段 3 起逐项落地；registry 见 `build/gate-registry.json` |
+| G-12 extension | active | 含 a/b/c 三个子判据；本地与 CI 均跑（2026-12-01 补 `g12-extension` 作业） |
+| G-06～G-11 | planned | 阶段 4–5 逐项落地；registry 见 `build/gate-registry.json` |
 
 ## 3 阶段出口记录
 
@@ -46,4 +49,4 @@
 | 阶段 0 | signed | 2026-12-01；评审 `docs/ops/stage0-exit-review.md`，闭包规模 `docs/ops/stage0-closure-report.md` |
 | 阶段 1 | signed | 证据 `docs/ops/stage1-exit-evidence.md` V1.3；九条全部通过 |
 | 阶段 2 | signed | 证据 `docs/ops/stage2-exit-evidence.md` V1.1；owner 2026-12-01 签署，阶段关闭 |
-| 阶段 3 | 进行中 | 第一增量 `T-3-001` 已收口（`0.3.2`），证据 `docs/ops/stage3-evidence.md`；出口待 `T-3-002`、`T-3-003` 与后半段门禁 |
+| 阶段 3 | signed | 2026-12-01 owner 签署；`docs/ops/stage3-exit-review.md` V1.1 accepted；`T-3-001`～`T-3-011` 收口；遗留见评审 §3 |

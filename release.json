@@ -3,7 +3,7 @@
   "version": "0.4.1",
   "tag": "v0.4.1",
   "date": "2026-12-01",
-  "stage": "阶段 3 已出口（出口评审 docs/ops/stage3-exit-review.md）",
+  "stage": "阶段 3 已出口并签署（owner 2026-12-01，docs/ops/stage3-exit-review.md V1.1）",
   "contract": "hbs/9",
   "changelog": "CHANGELOG.md",
   "gates": {
@@ -34,6 +34,7 @@
       "g03-lifecycle",
       "g04-turn",
       "g05-model",
+      "g12-extension",
       "gofmt",
       "go-vet",
       "staticcheck",
@@ -41,7 +42,7 @@
       "unit-tests"
     ]
   },
-  "notes": "版本号跟随阶段出口；tag、本文件与 CHANGELOG 三者必须一致，阶段收口时同批更新。阶段内的增量按修订号递增。G-12 父判据仍为 planned，仅子判据 G-12c（长期记忆）转 active。",
+  "notes": "版本号跟随阶段出口；tag、本文件与 CHANGELOG 三者必须一致，阶段收口时同批更新。阶段内的增量按修订号递增。G-12 父判据与 a/b/c 三个子判据均为 active；G-06～G-11 属阶段 4–5，保持 planned。",
   "subjudges_active": [
     "G-12a",
     "G-12b",
