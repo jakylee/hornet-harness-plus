@@ -1,0 +1,23 @@
+{
+  "schema": "hornet-term-banned/1",
+  "updated_at": "2026-12-01",
+  "note": "G-00 术语禁词表。只收已经裁决废弃的命名，不收仍在上游代码里保留的标识（D-16 保留 hubsvc/nodeclient/hub.go 等原名）。新增条目必须先在 docs/adr 或规划 §2 找到依据。",
+  "tokens": [
+    {
+      "token": "harnessd",
+      "why": "二进制名统一为 hornetharness，旧称已废弃"
+    },
+    {
+      "token": "Backup Holder",
+      "why": "备份目标旧称，现行术语是 backup target（规划 §10）"
+    },
+    {
+      "token": "auto 模式",
+      "why": "旧形态命名，现行术语是 Server / Client（D-01）"
+    },
+    {
+      "token": "hbs/7",
+      "why": "契约基线只认 hbs/9，hbs/8 仅作复制来源（D-12）"
+    }
+  ]
+}

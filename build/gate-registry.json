@@ -8,7 +8,7 @@
       "id": "G-00",
       "name": "docs",
       "stage": 0,
-      "status": "skeleton",
+      "status": "active",
       "mount": "tools/gate/g00_docs",
       "covers": ["引用可解析", "术语禁词为零", "编号唯一且已登记", "表格列数一致", "版本头完整", "无 temp-docs 引用"]
     },
