@@ -3,6 +3,17 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.3.6] - 2026-12-01
+
+阶段 3 第五增量（`T-3-006`）：插件运行时，参照 dsh 的扩展立场。契约仍为 `hbs/9`。
+
+- 新增 `internal/harness/pluginhost`：构建期清单 + `key_id`/ed25519 签名校验 + `(order, id)` 固定装载顺序 + `Seal` 后禁注册 + 清单外 id 拒装 + 失败逆序回滚 + `pluginledger.ndjson` 逐行串链（fsync、篡改断链可检出）。
+- 明确不照抄 dsh 的一处：dsh 用 `node:vm` + `vmTimeoutMs` 跑宿主半边；Go 侧没有等价可撤销沙箱，因此本包**不执行外来代码**，插件只能是编译期工厂——差异写进证据文档而不是含糊过去。
+- `tools/gate/g12_extension` 增 G-12a 判据 `checkPlugins`；G-12a 转 `active`（summary 8/7）。
+- 单测 3 例：顺序与账本、装载失败回滚、篡改断链。
+- **未完成**：Server 未装配 pluginhost；构建期签名工具链与密钥轮换未做；G-12b Web 仍 planned。
+- 文档：`docs/ops/stage3-t3-006-evidence.md`。
+
 ## [0.3.5] - 2026-12-01
 
 阶段 3 第四增量（`T-3-005`）：记忆召回接线面。契约仍为 `hbs/9`。

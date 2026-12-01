@@ -1,9 +1,9 @@
 {
   "schema": "hornetharness-release/1",
-  "version": "0.3.5",
-  "tag": "v0.3.5",
+  "version": "0.3.6",
+  "tag": "v0.3.6",
   "date": "2026-12-01",
-  "stage": "阶段 3 进行中（T-3-001、T-3-002、T-3-004、T-3-005 已收口）",
+  "stage": "阶段 3 进行中（T-3-001、T-3-002、T-3-004、T-3-005、T-3-006 已收口）",
   "contract": "hbs/9",
   "changelog": "CHANGELOG.md",
   "gates": {
@@ -43,6 +43,7 @@
   },
   "notes": "版本号跟随阶段出口；tag、本文件与 CHANGELOG 三者必须一致，阶段收口时同批更新。阶段内的增量按修订号递增。G-12 父判据仍为 planned，仅子判据 G-12c（长期记忆）转 active。",
   "subjudges_active": [
+    "G-12a",
     "G-12c"
   ]
 }

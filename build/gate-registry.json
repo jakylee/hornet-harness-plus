@@ -193,12 +193,13 @@
       "subjudges": [
         {
           "id": "G-12a",
-          "status": "planned",
+          "status": "active",
           "covers": [
             "构建期固定顺序与签名",
             "装载 / 卸载落 pluginledger",
             "禁运行期动态加入"
-          ]
+          ],
+          "notes": "T-3-006 起实施：internal/harness/pluginhost（构建期清单 + ed25519 签名 + (order,id) 固定顺序 + pluginledger 链 + Seal 后禁注册）；门禁 tools/gate/g12_extension 的 checkPlugins。设计参照 dsh 的扩展立场（模型不能造插件、信任可校验），差异：Go 侧不执行外来代码，插件只能是编译期工厂。"
         },
         {
           "id": "G-12b",
@@ -227,9 +228,9 @@
     "gates": 13,
     "judgements": 15,
     "subjudges": 3,
-    "active": 7,
+    "active": 8,
     "skeleton": 0,
-    "planned": 8
+    "planned": 7
   },
   "notes": [
     "status 只取 planned | skeleton | active",

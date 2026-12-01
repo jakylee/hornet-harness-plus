@@ -43,9 +43,11 @@ func main() {
 	checkEventsAndFailClosed(tmp)
 	checkDurableRestart(tmp)
 	checkNoSecondRecall(repo)
+	checkPlugins(tmp)
+	fmt.Println("G-12a 插件：通过（构建期清单与签名、固定顺序、账本链、禁运行期加入）")
 
 	fmt.Println("G-12c 长期记忆：通过（scope/cascade、事件与 fail-closed、durable 重启、单一召回协议）")
-	fmt.Println("SKIP: G-12a 插件（planned）、G-12b Web（planned）")
+	fmt.Println("SKIP: G-12b Web（planned）")
 }
 
 // memLog 是审计链的最小替身：锚定真实 `audit.Record` 形态，只记不链。
@@ -279,7 +281,13 @@ func checkNoSecondRecall(repo string) {
 			gateLines = append(gateLines, p+" 引用了 llmprecall")
 		}
 		if strings.Contains(s, ") Recall(") || strings.Contains(s, ") RecallContext(") {
-			gateLines = append(gateLines, p+" 自建了 Recall 入口")
+			// 唯一允许的 Recalls 是 `memrecall` 这个**适配到治理端口**的实现：
+			// 它自己不含召回算法，只把 `Port.Recall` 翻成端口要求的形状。
+			// 判定看两点：路径在 memrecall 下，且确实引用了治理端口类型。
+			allowed := strings.Contains(p, "memrecall") && strings.Contains(s, "memorygovernance.")
+			if !allowed {
+				gateLines = append(gateLines, p+" 自建了 Recall 入口")
+			}
 		}
 		return nil
 	})

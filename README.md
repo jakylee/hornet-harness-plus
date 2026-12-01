@@ -48,9 +48,9 @@
 | 设计事实源 | `项目规划方案.md` V0.18 | 本仓库根 |
 | 工程规范 | `docs/standards/engineering.md` V3.0 | 入口 `AGENTS.md` |
 | 契约基线 | `hbs/9`（派生自 `hbs/8`，F-10）；77 批次 / 1108 例；七面 `face_digest` 三方校验 | `contract/`、`docs/adr/A-01-*.md` |
-| 版本 | 0.3.5（阶段 3 第四增量：记忆召回接线面） | `CHANGELOG.md`、`release.json`、git tag |
-| 阶段进度 | 阶段 0、1、2 已出口并关闭；阶段 3 进行中（`T-3-001`、`T-3-002`、`T-3-004`、`T-3-005` 已收口） | `docs/ops/stage0-exit-review.md`、`stage1-exit-evidence.md`、`stage2-exit-evidence.md`、`stage3-evidence.md`、`stage3-t3-002-evidence.md`、`stage3-t3-004-evidence.md` |
-| 门禁 | G-00～G-05 与子判据 G-12c `active`（7/15 判据），G-06～G-12（含 G-12a/G-12b）`planned` | `build/gate-registry.json` |
+| 版本 | 0.3.6（阶段 3 第五增量：插件运行时与 G-12a） | `CHANGELOG.md`、`release.json`、git tag |
+| 阶段进度 | 阶段 0、1、2 已出口并关闭；阶段 3 进行中（`T-3-001`、`T-3-002`、`T-3-004`、`T-3-005`、`T-3-006` 已收口） | `docs/ops/stage0-exit-review.md`、`stage1-exit-evidence.md`、`stage2-exit-evidence.md`、`stage3-evidence.md`、`stage3-t3-002-evidence.md`、`stage3-t3-004-evidence.md` |
+| 门禁 | G-00～G-05 与子判据 G-12a、G-12c `active`（8/15 判据），G-06～G-12（含 G-12b）`planned` | `build/gate-registry.json` |
 | CI | 七门 + `gofmt`、`go vet`、`staticcheck`、`commit-lint`、`-race` 单测与构建 | `.github/workflows/gates.yml` |
 | 本地预检 | `sh tools/ci/check.sh`（`RACE=1` 追加竞态检测） | `tools/ci/check.sh` |
 | 决策 | D-01～D-16 已由 owner 裁决关闭，后续从 D-17 起 | 规划 §19、`.workmemory/decisions.md` |
@@ -58,6 +58,7 @@
 | 纪律检查 | 规则文本完备度高、执行保障中等（7.0/10）；P0 缺口见报告 | `docs/ops/discipline-review-2026-12-01.md` |
 | 工作记忆 | 结论与任务卡 | `.workmemory/` |
 
+* 阶段 3 第五增量已收口：插件运行时 `internal/harness/pluginhost`（构建期清单 + ed25519 签名 + 固定顺序 + pluginledger 链 + Seal 后禁注册），G-12a 转 `active`，参照 dsh 扩展立场但**不执行外来代码**；`check.sh` 与门禁已覆盖。证据见 `docs/ops/stage3-t3-006-evidence.md`。
 * 阶段 3 第四增量已收口（部分）：`internal/harness/memrecall` 把召回接到治理端口，反思显式未接线；服务端装配（审计适配器 + 场景声明读取）仍未完成，生产回合暂不召回。证据见 `docs/ops/stage3-t3-005-evidence.md`。
 * 阶段 3 第三增量已收口：长期记忆 durable 后端 `internal/harness/memorystore`（追加日志 + tombstone、重启重放、坏行拒启），子判据 G-12c 转 `active`；证据见 `docs/ops/stage3-t3-004-evidence.md`。召回注入点与场景声明尚未接线。
 * 阶段 3 第一增量已收口：`modelgw`（提供方抽象 + 真实 HTTP 提供方 + 故障注入）、F-02 准入点与回合级槽位租约、`approval_ref` 签发与核验、`reserved / settled / refunded / unknown` 预占账本、计量写入点前移到结算处、只读对账；证据见 `docs/ops/stage3-evidence.md`。

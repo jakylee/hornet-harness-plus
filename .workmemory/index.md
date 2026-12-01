@@ -36,3 +36,4 @@
 | T-3-002 | 阶段 2 遗留接管：管理面计数器与 Windows 显式 DACL | main | done |
 | T-3-004 | 阶段 3 第三增量：长期记忆 durable 后端与 G-12c | main | done |
 | T-3-005 | 阶段 3 第四增量：记忆召回接线面（服务端装配未完成） | main | in-progress |
+| T-3-006 | 阶段 3 第五增量：插件运行时 pluginhost 与 G-12a（参照 dsh） | main | done |
