@@ -17,6 +17,7 @@ import (
 
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/wire"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/app"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/clientrt"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/devicecheck"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/instancelock"
@@ -228,6 +229,13 @@ func runStatus(args []string) int {
 	}
 	if mode == config.ModeClient && cfg.Client != nil {
 		fmt.Printf("hub_addr %s\nhub_fp %s\n", cfg.Client.HubAddr, cfg.Client.HubFP)
+		// 只读快照：status 不建目录、不取锁、不改队列（阶段 2 的「管理面只读」口径）。
+		snap, err := clientrt.Peek(cfg.Client.OutboxDir)
+		if err != nil {
+			return fail(exitRefused, err)
+		}
+		fmt.Printf("run_id %s\nnext_seq %d\noutbox_pending %d\noutbox_no_auto_replay %d\noutbox_body_missing %d\n",
+			snap.RunID, snap.NextSeq, snap.Pending, snap.NoAutoReplay, snap.BodyMissing)
 	}
 	return exitOK
 }
