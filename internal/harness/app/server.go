@@ -1,0 +1,186 @@
+// Package app 按启动形态装配依赖图：Server 起 Hub 与写链，Client 出站只跑回合。
+//
+// 装配顺序对应规划 §6.1：闭包装载 → 写链（审计、会话索引、回合账本）→ 认证面 → Serve。
+// 任何一步失败都在 Serve 之前返回错误，因此「写链没就绪」不会退化成「起来了但写不进去」。
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/admin"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/hubsvc"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
+)
+
+// RunServer 以 Server 形态运行，直到收到中断信号或接入循环失败。
+func RunServer(ctx context.Context, cfg config.Config, version string, out io.Writer) error {
+	if cfg.Server == nil {
+		return fmt.Errorf("缺少 server 配置")
+	}
+	ac := cfg.Server.Admin
+	h, err := hubsvc.Start(hubsvc.Options{Config: ac, Version: version})
+	if err != nil {
+		return fmt.Errorf("Hub 启动失败: %w", err)
+	}
+	stop := func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = h.Shutdown(ctx)
+	}
+
+	reg, err := admin.OpenRegistry(ac.Keys)
+	if err != nil {
+		stop()
+		return fmt.Errorf("设备注册表不可用: %w", err)
+	}
+	audit, err := hubsvc.OpenAudit(filepath.Join(ac.Data, "audit.ndjson"), ac.SecurityProfile)
+	if err != nil {
+		stop()
+		return fmt.Errorf("审计链不可用: %w", err)
+	}
+	sessions, err := hubsvc.OpenSessionIndex(ac.Data)
+	if err != nil {
+		_ = audit.Close()
+		stop()
+		return fmt.Errorf("会话索引不可写: %w", err)
+	}
+	ledger, err := hubsvc.OpenTurnLedger(hubsvc.TurnLedgerPath(ac.Data))
+	if err != nil {
+		_ = audit.Close()
+		_ = sessions.Close()
+		stop()
+		return fmt.Errorf("回合账本不可写: %w", err)
+	}
+
+	closure := h.Closure()
+	transport := "wss"
+	if ac.LoopbackListen() {
+		// 回环没有「对外」含义，按本地信任面处理（规划 §6.4 的「且对外监听」）。
+		transport = "unix"
+	}
+	auth, err := hubsvc.NewAuthenticator(hubsvc.AuthOptions{
+		Identity:    h.Identity(),
+		Profile:     ac.SecurityProfile,
+		Floor:       ac.SecurityFloor,
+		Transport:   transport,
+		AllowLow:    ac.AllowPlaintextLAN,
+		Registry:    reg,
+		Failures:    hubsvc.NewFailures(nil),
+		Audit:       audit,
+		Sessions:    sessions,
+		Turns:       ledger,
+		Log:         h.Log(),
+		SceneRef:    sceneRef(ac.Repo, closure.ClosureID),
+		ClosureID:   closure.ClosureID,
+		SceneDigest: sceneDigest(ac.Repo, closure.ClosureID),
+		VisibleCaps: []string{"echo"},
+		ToolsAllow:  toolsAllow(ac.Repo, closure.ClosureID),
+		MeterPath:   filepath.Join(ac.Data, "meters.ndjson"),
+		DataDir:     ac.Data,
+	})
+	if err != nil {
+		_ = audit.Close()
+		_ = sessions.Close()
+		stop()
+		return fmt.Errorf("认证面装配失败: %w", err)
+	}
+	h.SetHandler(auth.Handle)
+	defer auth.Close()
+
+	fmt.Fprintf(out, "listening %s\nclosure %s（冷启动 %d 块）\nhub_fp %s\ndata %s\naudit %s\n",
+		h.Addr(), closure.ClosureID, closure.ColdCount, h.Identity().Fingerprint, ac.Data, audit.Path())
+
+	served := make(chan error, 1)
+	go func() { served <- h.Serve() }()
+
+	select {
+	case <-ctx.Done():
+		fmt.Fprintln(out, "收到退出信号，开始排空")
+	case err := <-served:
+		if err != nil {
+			stop()
+			return fmt.Errorf("接入循环失败: %w", err)
+		}
+	}
+	stop()
+	fmt.Fprintln(out, "已退出：端口已释放")
+	return nil
+}
+
+// sceneRef 取场景定位串：读不到就退化为闭包 id。
+//
+// scene_ref 只是审计与契约的定位串，不能让「场景文件缺失」变成第二个启动门槛。
+func sceneRef(repo, closureID string) string {
+	raw, err := os.ReadFile(filepath.Join(repo, "scene.json"))
+	if err != nil {
+		return closureID
+	}
+	var sc struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(raw, &sc); err != nil || strings.TrimSpace(sc.Name) == "" {
+		return closureID
+	}
+	return sc.Name
+}
+
+// sceneDigest 取锁文件里锁定的场景摘要：心跳要比对的是部署时锁定的那份，
+// 现算只会让锁文件被改而进程不知道。仓库根没有 closure.lock 时读 dist 下的那一份。
+func sceneDigest(repo, closureID string) string {
+	candidates := []string{
+		filepath.Join(repo, "closure.lock"),
+		filepath.Join(repo, "dist", closureID, "closure.lock"),
+	}
+	for _, p := range candidates {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		var lock struct {
+			SceneDigest string `json:"scene_digest"`
+		}
+		if err := json.Unmarshal(raw, &lock); err != nil {
+			continue
+		}
+		if lock.SceneDigest != "" {
+			return lock.SceneDigest
+		}
+	}
+	return ""
+}
+// toolsAllow 从闭包的 `effective.settings_flat["settings.tools.allow"]` 读允许的 slot 列表。
+//
+// 为什么读闭包：允许面是闭包合成后的生效值（规划 §5.4），在装配处再写一份常量
+// 就等于给同一件事第二定义。读不到返回空表——空表即「不派发任何 slot」，是 fail-closed。
+func toolsAllow(repo, closureID string) []string {
+	raw, err := os.ReadFile(filepath.Join(repo, "dist", closureID, "closure.json"))
+	if err != nil {
+		return nil
+	}
+	var cl struct {
+		Effective struct {
+			SettingsFlat map[string]any `json:"settings_flat"`
+		} `json:"effective"`
+	}
+	if err := json.Unmarshal(raw, &cl); err != nil {
+		return nil
+	}
+	vals, ok := cl.Effective.SettingsFlat["settings.tools.allow"].([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]string, 0, len(vals))
+	for _, v := range vals {
+		if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}

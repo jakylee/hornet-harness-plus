@@ -1,0 +1,106 @@
+{
+  "scene": "minimal-echo",
+  "note": "P3.3 构建期闭包的最小积木声明集；digest 由 tools/buildclosure -emit-digests 按 JCS(声明去掉 digest 与 integrity.sha256) 生成，不手写长十六进制。",
+  "blocks": [
+    {
+      "constraints": {
+        "budget": null,
+        "perf": null,
+        "security": null
+      },
+      "digest": "sha256:e050ee0b4c78bd87898a49e76e7689fe15454dcd248e2ae3918d6e7463c81a36",
+      "id": "base.min.cfg",
+      "perf_hint": {
+        "cold_load_ms": 5,
+        "fanout": 4,
+        "lazy_loadable": false,
+        "steady_cost": "O(1)"
+      },
+      "provides": [
+        {
+          "key": "cfg.layer@1.0",
+          "kind": "port"
+        },
+        {
+          "key": "event.append@1.0",
+          "kind": "port"
+        }
+      ],
+      "requires": [],
+      "type": "L1",
+      "version": "v0.1.000"
+    },
+    {
+      "constraints": {
+        "budget": null,
+        "perf": null,
+        "security": "standard"
+      },
+      "digest": "sha256:a64832251210996a16b5849a76be9e502ff9d8eb0e9a2216bf906737efd0eaf2",
+      "id": "scene.minimal.echo",
+      "perf_hint": {
+        "cold_load_ms": 7,
+        "fanout": 2,
+        "lazy_loadable": false,
+        "steady_cost": "O(1)"
+      },
+      "provides": [
+        {
+          "key": "scene.snapshot@1.0",
+          "kind": "slot"
+        }
+      ],
+      "requires": [
+        {
+          "key": "cfg.layer@1.0",
+          "optional": false
+        },
+        {
+          "key": "event.append@1.0",
+          "optional": false
+        }
+      ],
+      "type": "L2",
+      "version": "v0.1.000"
+    },
+    {
+      "catalog_entries": [],
+      "config_schema": {
+        "$id": "config/trace"
+      },
+      "constraints": {
+        "budget": null,
+        "perf": null,
+        "security": null
+      },
+      "digest": "sha256:ffa5b5071468a24e0c264addc4b73993a5a0bd1e3c70b9c6de043891ee0780ec",
+      "host": "hub",
+      "id": "plugin.minimal.trace",
+      "integrity": {
+        "sha256": "sha256:ffa5b5071468a24e0c264addc4b73993a5a0bd1e3c70b9c6de043891ee0780ec",
+        "signer": "build-only"
+      },
+      "kind": "service",
+      "perf_hint": {
+        "cold_load_ms": 11,
+        "fanout": 1,
+        "lazy_loadable": true,
+        "steady_cost": "O(log n)"
+      },
+      "provides": [
+        {
+          "key": "trace.emit@1.0",
+          "kind": "port"
+        }
+      ],
+      "requires": [
+        {
+          "key": "cfg.layer@1.0",
+          "optional": false
+        }
+      ],
+      "type": "L3",
+      "version": "v0.1.000"
+    }
+  ]
+}

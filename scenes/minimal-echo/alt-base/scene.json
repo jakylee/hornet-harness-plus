@@ -1,0 +1,100 @@
+{
+  "name": "minimal-echo-altbase",
+  "version": "v0.1.017",
+  "block_source": "scenes/minimal-echo/alt-base/blocks.json",
+  "blocks": [
+    "base.alt.cfg@v0.1.000",
+    "scene.minimal.echo@v0.1.000",
+    "plugin.minimal.trace@v0.1.000"
+  ],
+  "bindings": {
+    "cfg.layer": "base.alt.cfg@v0.1.000",
+    "event.append": "base.alt.cfg@v0.1.000",
+    "scene.snapshot": "scene.minimal.echo@v0.1.000",
+    "trace.emit": "plugin.minimal.trace@v0.1.000"
+  },
+  "security_floor": "minimal",
+  "session": {
+    "user_binding": "optional"
+  },
+  "settings": {
+    "loop": {
+      "max_steps": 8,
+      "max_parallel_tools": 1,
+      "max_reflection_rounds": 0
+    },
+    "tools": {
+      "allow": ["echo.route"],
+      "deny": []
+    },
+    "memory": {
+      "scopes": [],
+      "durable_backend": null,
+      "default_recall": false
+    },
+    "approval": {
+      "default_timeout": "30s",
+      "on_timeout": "deny",
+      "delegate_policy_ref": null
+    }
+  },
+  "security": {
+    "profile": "standard",
+    "app_layer": {}
+  },
+  "contract": {
+    "policy": "compatible",
+    "allow_unknown": false,
+    "degrade_to_text": true,
+    "expected_plugins": []
+  },
+  "result_ir": {
+    "schema": "ir.minimal@1.0",
+    "required_slots": ["text"],
+    "offload_policy": "scene_defined",
+    "shadow_cost": "off"
+  },
+  "capabilities": {
+    "node_declare": "hello",
+    "kind_allow": [],
+    "actuate": {
+      "approval_mount": "actuate/pre-execute",
+      "node_autonomous": false
+    },
+    "fallback_chain": ["offload", "hub_render", "skip"]
+  },
+  "sandbox": {
+    "impl": null,
+    "evolution_enabled": false,
+    "resource_limits": {}
+  },
+  "perf": {
+    "boot_ms": 100,
+    "max_rss_mb": 256,
+    "step_p95_ms": 600
+  },
+  "budget": {
+    "soft_limit": null,
+    "hard_limit": 1000,
+    "degrade_at": null,
+    "unit": "token",
+    "per": "turn",
+    "on_exceed": "stop",
+    "degrade_actions": []
+  },
+  "overlay_policy": {
+    "tighten_only": [
+      "security.profile",
+      "loop.max_steps",
+      "tools.deny",
+      "memory.scopes",
+      "budget.hard_limit",
+      "budget.on_exceed",
+      "budget.degrade_actions",
+      "perf.boot_ms",
+      "capabilities.kind_allow",
+      "result_ir.required_slots"
+    ],
+    "slots": {}
+  }
+}

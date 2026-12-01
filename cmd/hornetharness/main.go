@@ -5,14 +5,18 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
 
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/wire"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/app"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/devicecheck"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/instancelock"
@@ -38,6 +42,8 @@ func main() {
 		code = runInit(os.Args[2:])
 	case "run":
 		code = runRun(os.Args[2:])
+	case "enroll":
+		code = runEnroll(os.Args[2:])
 	case "status":
 		code = runStatus(os.Args[2:])
 	case "version", "-v", "--version":
@@ -184,8 +190,18 @@ func runRun(args []string) int {
 		return fail(exitRefused, err)
 	}
 	fmt.Printf("实例锁 %s\n", lock.Path())
-	_ = f.text
-	return fail(exitNotWiredYet, fmt.Errorf("%s 形态的装配尚未接线（阶段 1 第二增量：echo 回合、审计与账本）", mode))
+	if mode == config.ModeServer {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := app.RunServer(ctx, cfg, version, os.Stdout); err != nil {
+			return fail(exitRefused, err)
+		}
+		return exitOK
+	}
+	if err := app.RunClient(cfg, f.text, os.Stdout); err != nil {
+		return fail(exitRefused, err)
+	}
+	return exitOK
 }
 
 func runStatus(args []string) int {
@@ -219,4 +235,30 @@ func runStatus(args []string) int {
 func fail(code int, err error) int {
 	fmt.Fprintf(os.Stderr, "hornetharness: %v\n", err)
 	return code
+}
+
+// enrollFlags 是 enroll 自己的参数集：它同时操作两个工作目录（Server 侧签发、Client 侧接收）。
+type enrollFlags struct {
+	workdir       string
+	clientWorkdir string
+	name          string
+}
+
+func parseEnroll(args []string) (*enrollFlags, error) {
+	f := &enrollFlags{}
+	fs := flag.NewFlagSet("hornetharness enroll", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	fs.StringVar(&f.workdir, "workdir", "", "Server 工作目录（签发方）")
+	fs.StringVar(&f.clientWorkdir, "client-workdir", "", "Client 工作目录（接收方）")
+	fs.StringVar(&f.name, "name", "", "设备名（日志与注册表靠它认人）")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if f.name == "" {
+		return nil, errors.New("enroll 需要 --name")
+	}
+	if f.clientWorkdir == "" {
+		return nil, errors.New("enroll 需要 --client-workdir")
+	}
+	return f, nil
 }

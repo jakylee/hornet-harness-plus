@@ -1,0 +1,50 @@
+{
+  "schema": "hornet/ir-schema/v1",
+  "id": "ir.minimal",
+  "version": "1.0",
+  "source": "《权威方案》§5.4（能力无关 IR 与 render plan 决策）、§16.1（result_ir.schema 声明）、§14.4（result/ir 帧）",
+  "note": "Hub 只产能力无关 IR；音频字节、屏幕布局、厂商私有指令一律由持有能力的执行方生成（§5.4 第二段）",
+  "hub_boundaries": {
+    "audio_bytes": "forbidden",
+    "layout": "forbidden",
+    "vendor_commands": "forbidden"
+  },
+  "slots": {
+    "text": {
+      "type": "string",
+      "required": true,
+      "note": "纯文本 slot；TTS 下沉时与 speak_hint 一同下发，Hub 不附带音频"
+    },
+    "structured": {
+      "type": "object",
+      "required": false,
+      "note": "结构化展示数据；排版由 display_render 能力方决定"
+    },
+    "media_ref": {
+      "type": "array<blob-digest>",
+      "required": false,
+      "note": "只放 blob 摘要，不放字节；媒体解码由能力方完成"
+    },
+    "actions": {
+      "type": "array<action-ref>",
+      "required": false,
+      "fields": [
+        "id",
+        "method",
+        "params_digest",
+        "side_effect"
+      ],
+      "note": "动作引用而非厂商指令；side_effect ≥ state_change 须带 approval_ref（S13/D-104）"
+    },
+    "speak_hint": {
+      "type": "object|null",
+      "required": false,
+      "fields": [
+        "lang",
+        "voice_hint",
+        "rate_hint"
+      ],
+      "note": "语音提示，不含音频字节；null 表示不需要语音"
+    }
+  }
+}

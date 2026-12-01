@@ -24,7 +24,7 @@
       "id": "G-02",
       "name": "slice",
       "stage": 1,
-      "status": "planned",
+      "status": "active",
       "mount": "tools/gate/g02_slice",
       "covers": ["真实 echo 回合", "审计落盘", "启动顺序 F-01", "形态装配", "Client 不初始化 Server 侧组件"]
     },
@@ -130,9 +130,9 @@
     "gates": 13,
     "judgements": 15,
     "subjudges": 3,
-    "active": 1,
+    "active": 2,
     "skeleton": 1,
-    "planned": 13
+    "planned": 12
   },
   "notes": [
     "status 只取 planned | skeleton | active",

@@ -1,0 +1,238 @@
+{
+  "bindings": [
+    {
+      "from": "minimal-echo",
+      "to": "base.min.cfg@v0.1.000",
+      "key": "cfg.layer",
+      "kind": "pin"
+    },
+    {
+      "from": "minimal-echo",
+      "to": "base.min.cfg@v0.1.000",
+      "key": "event.append",
+      "kind": "pin"
+    },
+    {
+      "from": "minimal-echo",
+      "to": "scene.minimal.echo@v0.1.000",
+      "key": "scene.snapshot",
+      "kind": "pin"
+    },
+    {
+      "from": "minimal-echo",
+      "to": "plugin.minimal.trace@v0.1.000",
+      "key": "trace.emit",
+      "kind": "pin"
+    }
+  ],
+  "blocks": [
+    {
+      "digest": "sha256:e050ee0b4c78bd87898a49e76e7689fe15454dcd248e2ae3918d6e7463c81a36",
+      "id": "base.min.cfg",
+      "source": "scenes/minimal-echo/blocks.json#base.min.cfg",
+      "type": "L1",
+      "version": "v0.1.000"
+    },
+    {
+      "digest": "sha256:a64832251210996a16b5849a76be9e502ff9d8eb0e9a2216bf906737efd0eaf2",
+      "id": "scene.minimal.echo",
+      "source": "scenes/minimal-echo/blocks.json#scene.minimal.echo",
+      "type": "L2",
+      "version": "v0.1.000"
+    },
+    {
+      "digest": "sha256:ffa5b5071468a24e0c264addc4b73993a5a0bd1e3c70b9c6de043891ee0780ec",
+      "id": "plugin.minimal.trace",
+      "source": "scenes/minimal-echo/blocks.json#plugin.minimal.trace",
+      "type": "L3",
+      "version": "v0.1.000"
+    }
+  ],
+  "closure_id": "cl-82d6baa780985283",
+  "composed_from": [
+    "sha256:e050ee0b4c78bd87898a49e76e7689fe15454dcd248e2ae3918d6e7463c81a36",
+    "sha256:a64832251210996a16b5849a76be9e502ff9d8eb0e9a2216bf906737efd0eaf2",
+    "sha256:ffa5b5071468a24e0c264addc4b73993a5a0bd1e3c70b9c6de043891ee0780ec"
+  ],
+  "composition_root": "sha256:a0ec9324e978c49280c0cb158af3a4d875f3616768ff8d0f9162d3d1effa795b",
+  "effective": {
+    "budget": {
+      "budget": {
+        "max_per_turn": 1000,
+        "per": "turn",
+        "unit": "token"
+      },
+      "perf": {
+        "boot_ms": 100,
+        "max_rss_mb": 256,
+        "step_p95_ms": 600
+      }
+    },
+    "settings": {
+      "capabilities": {
+        "actuate": {
+          "approval_mount": "actuate/pre-execute",
+          "node_autonomous": false
+        },
+        "fallback_chain": [
+          "offload",
+          "hub_render",
+          "skip"
+        ],
+        "kind_allow": [],
+        "node_declare": "hello"
+      },
+      "contract": {
+        "allow_unknown": false,
+        "degrade_to_text": true,
+        "expected_plugins": [],
+        "policy": "compatible"
+      },
+      "overlay_policy": {
+        "slots": {},
+        "tighten_only": [
+          "security.profile",
+          "loop.max_steps",
+          "tools.deny",
+          "memory.scopes",
+          "budget.max_per_turn",
+          "perf.boot_ms",
+          "capabilities.kind_allow",
+          "result_ir.required_slots"
+        ]
+      },
+      "result_ir": {
+        "offload_policy": "scene_defined",
+        "required_slots": [
+          "text"
+        ],
+        "schema": "ir.minimal@1.0",
+        "shadow_cost": "off"
+      },
+      "sandbox": {
+        "evolution_enabled": false,
+        "resource_limits": {}
+      },
+      "security": {
+        "app_layer": {},
+        "profile": "standard"
+      },
+      "session": {
+        "user_binding": "optional"
+      },
+      "settings": {
+        "approval": {
+          "default_timeout": "30s",
+          "on_timeout": "deny"
+        },
+        "loop": {
+          "max_parallel_tools": 1,
+          "max_reflection_rounds": 0,
+          "max_steps": 8
+        },
+        "memory": {
+          "default_recall": false,
+          "scopes": []
+        },
+        "tools": {
+          "allow": [
+            "echo.route"
+          ],
+          "deny": []
+        }
+      }
+    },
+    "settings_flat": {
+      "budget.max_per_turn": 1000,
+      "budget.per": "turn",
+      "budget.unit": "token",
+      "capabilities.actuate.approval_mount": "actuate/pre-execute",
+      "capabilities.actuate.node_autonomous": false,
+      "capabilities.fallback_chain": [
+        "offload",
+        "hub_render",
+        "skip"
+      ],
+      "capabilities.kind_allow": [],
+      "capabilities.node_declare": "hello",
+      "contract.allow_unknown": false,
+      "contract.degrade_to_text": true,
+      "contract.expected_plugins": [],
+      "contract.policy": "compatible",
+      "overlay_policy.slots": {},
+      "overlay_policy.tighten_only": [
+        "security.profile",
+        "loop.max_steps",
+        "tools.deny",
+        "memory.scopes",
+        "budget.max_per_turn",
+        "perf.boot_ms",
+        "capabilities.kind_allow",
+        "result_ir.required_slots"
+      ],
+      "perf.boot_ms": 100,
+      "perf.max_rss_mb": 256,
+      "perf.step_p95_ms": 600,
+      "result_ir.offload_policy": "scene_defined",
+      "result_ir.required_slots": [
+        "text"
+      ],
+      "result_ir.schema": "ir.minimal@1.0",
+      "result_ir.shadow_cost": "off",
+      "sandbox.evolution_enabled": false,
+      "sandbox.resource_limits": {},
+      "security": "standard",
+      "security.app_layer": {},
+      "security.profile": "standard",
+      "session.user_binding": "optional",
+      "settings.approval.default_timeout": "30s",
+      "settings.approval.on_timeout": "deny",
+      "settings.loop.max_parallel_tools": 1,
+      "settings.loop.max_reflection_rounds": 0,
+      "settings.loop.max_steps": 8,
+      "settings.memory.default_recall": false,
+      "settings.memory.scopes": [],
+      "settings.tools.allow": [
+        "echo.route"
+      ],
+      "settings.tools.deny": []
+    }
+  },
+  "pin_results": [
+    {
+      "key": "cfg.layer",
+      "kind": "pin",
+      "provider": "base.min.cfg@v0.1.000"
+    },
+    {
+      "key": "event.append",
+      "kind": "pin",
+      "provider": "base.min.cfg@v0.1.000"
+    },
+    {
+      "key": "scene.snapshot",
+      "kind": "pin",
+      "provider": "scene.minimal.echo@v0.1.000"
+    },
+    {
+      "key": "trace.emit",
+      "kind": "pin",
+      "provider": "plugin.minimal.trace@v0.1.000"
+    }
+  ],
+  "scene": {
+    "name": "minimal-echo",
+    "version": "v0.1.017"
+  },
+  "scene_digest": "sha256:82d6baa780985283337e5dd9de3669c2678ee98ca049b4ca436e3c877b7e71e3",
+  "schema": "hornet/closure/v1",
+  "source": {
+    "blocks": "scenes/minimal-echo/blocks.json",
+    "scene": "scene.json"
+  },
+  "start_order": [
+    "base.min.cfg@v0.1.000",
+    "scene.minimal.echo@v0.1.000",
+    "plugin.minimal.trace@v0.1.000"
+  ]
+}

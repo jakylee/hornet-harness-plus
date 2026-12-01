@@ -127,8 +127,12 @@ func Init(dir, mode string, c Config) error {
 	if _, err := os.Stat(filepath.Join(dir, other)); err == nil {
 		return ErrModeMismatch
 	}
-	subs := []string{"data", "keys", "logs", filepath.Join("device", "inventory")}
-	if mode == ModeClient {
+	// 布局按形态分叉：Client 不建 data / keys——它不读 Server 数据目录，
+	// 设备私钥在 bundle 里而不是自建密钥库；建了就等于给「先当 Client 再当 Server」留缝。
+	subs := []string{"logs", filepath.Join("device", "inventory")}
+	if mode == ModeServer {
+		subs = append(subs, "data", "keys")
+	} else {
 		subs = append(subs, "outbox")
 	}
 	for _, s := range subs {

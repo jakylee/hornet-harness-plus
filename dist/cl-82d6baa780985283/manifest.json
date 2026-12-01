@@ -1,0 +1,22 @@
+{
+  "closure_id": "cl-82d6baa780985283",
+  "files": [
+    "closure.json",
+    "closure.lock",
+    "precompute.json",
+    "manifest.json",
+    "blocks/manifest.json",
+    "catalog/index.json"
+  ],
+  "generator": "tools/buildclosure",
+  "inputs": {
+    "blocks": "scenes/minimal-echo/blocks.json",
+    "scene": "scene.json"
+  },
+  "reproducible": "无时间戳/环境熵；同一输入重复构建字节一致",
+  "scene": {
+    "name": "minimal-echo",
+    "version": "v0.1.017"
+  },
+  "scene_digest": "sha256:82d6baa780985283337e5dd9de3669c2678ee98ca049b4ca436e3c877b7e71e3"
+}

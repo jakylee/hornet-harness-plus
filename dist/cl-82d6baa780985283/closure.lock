@@ -1,0 +1,41 @@
+{
+  "blocks": [
+    {
+      "digest": "sha256:e050ee0b4c78bd87898a49e76e7689fe15454dcd248e2ae3918d6e7463c81a36",
+      "id": "base.min.cfg",
+      "signature": {
+        "scheme": "digest-only",
+        "value": null
+      },
+      "source": "scenes/minimal-echo/blocks.json#base.min.cfg",
+      "version": "v0.1.000"
+    },
+    {
+      "digest": "sha256:a64832251210996a16b5849a76be9e502ff9d8eb0e9a2216bf906737efd0eaf2",
+      "id": "scene.minimal.echo",
+      "signature": {
+        "scheme": "digest-only",
+        "value": null
+      },
+      "source": "scenes/minimal-echo/blocks.json#scene.minimal.echo",
+      "version": "v0.1.000"
+    },
+    {
+      "digest": "sha256:ffa5b5071468a24e0c264addc4b73993a5a0bd1e3c70b9c6de043891ee0780ec",
+      "id": "plugin.minimal.trace",
+      "signature": {
+        "scheme": "digest-only",
+        "value": null
+      },
+      "source": "scenes/minimal-echo/blocks.json#plugin.minimal.trace",
+      "version": "v0.1.000"
+    }
+  ],
+  "catalog_snapshot_digest": "sha256:4a15a6071664e9ffaae50d2f9d85a53f441535471b97bd4a99acab137237de43",
+  "closure_id": "cl-82d6baa780985283",
+  "composition_root": "sha256:a0ec9324e978c49280c0cb158af3a4d875f3616768ff8d0f9162d3d1effa795b",
+  "generator": "tools/buildclosure",
+  "lock_version": "v0.1.017",
+  "scene_digest": "sha256:82d6baa780985283337e5dd9de3669c2678ee98ca049b4ca436e3c877b7e71e3",
+  "signature_policy": "digest-only 构建期完整性标记；安装期密码学验签不在 P3.3 范围"
+}
