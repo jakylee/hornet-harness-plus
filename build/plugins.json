@@ -1,0 +1,6 @@
+{
+  "schema": "hornet-plugin-manifest/1",
+  "plugins": [
+    { "id": "memory.durable", "version": "0.1.0", "order": 10 }
+  ]
+}

@@ -1,84 +1,90 @@
 package app
 
 import (
+	"context"
+	"crypto/ed25519"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"time"
+	"strings"
 
-	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/audit"
-	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/memorygovernance"
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/hubsvc"
-	"github.com/jakylee/hornet-harness-plus/internal/harness/memorystore"
-	"github.com/jakylee/hornet-harness-plus/internal/harness/memrecall"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/pluginbuiltin"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/pluginhost"
 )
 
-// memory.go 是「记忆进回合」的装配面（T-3-005 收口）。
+// memory.go 是「插件装配 + 记忆进回合」的装配面（T-3-005 收口、T-3-007 装配）。
 //
-// 三件事在这里对齐，缺一件都不算接上：
-//  1. 后端：`memorystore` 落在 `<data>/memory/entries.ndjson`；
-//  2. 治理：`memorygovernance.Port` 用审计链当 Link——召回落 `memory/recall`、删除落
-//     `memory/forget`，审计不可写时端口 fail-closed，回合循环记降级后继续；
-//  3. 声明：场景在闭包 `settings_flat["settings.memory.default_recall"]` 里显式说要召回，
-//     没写就是 false——默认不召回不是"召回了但不注入"（§17.1）。
+// 记忆不再是 app 里直接 new 出来的对象，而是清单里的一个插件 `memory.durable`：
+// 装它的顺序、版本、签名由构建期清单决定，装载/卸载落 `pluginledger.ndjson`。
+// 这样"记忆开没开"和"插件装没装"是同一件事，不会出现"插件没装但记忆在跑"的半截状态。
 
-// memoryLink 把审计链适配成治理端口要的 `Record(audit.Record) error`。
+// pluginSet 是一次装配的结果。
+type pluginSet struct {
+	Host   *pluginhost.Host
+	Memory *pluginbuiltin.MemoryDurable
+}
+
+// openPlugins 读构建期三件套（清单 / 签名 / 公钥），装配并装载插件。
 //
-// 为什么要适配：端口只关心"这条记录写没写进去"，而审计封装的 `Append` 返回 (digest, error)，
-// 且要求一个 payload 参数。这里 payload 传 nil：记忆事件的载荷由 `memoryscopedim.Event`
-// 自己带，重复塞一份只会让同一事实有两个来源。
-type memoryLink struct{ log *hubsvc.AuditLog }
-
-func (l memoryLink) Record(rec audit.Record) error {
-	if l.log == nil {
-		return os.ErrClosed
-	}
-	_, err := l.log.Append(rec, nil)
-	return err
-}
-
-// Memory 是一个装配好的记忆单元。
-type Memory struct {
-	Store    *memorystore.Store
-	Port     *memorygovernance.Port
-	declared bool
-	sceneRef string
-}
-
-// openMemory 打开后端并构造治理端口；`declared` 来自场景声明。
-func openMemory(dataDir string, log *hubsvc.AuditLog, declared bool, sceneRef string) (*Memory, error) {
-	st, err := memorystore.Open(memorystore.PathIn(dataDir))
+// 缺任何一件都拒绝启动：没有签名的清单等于"谁都能改插件集合"，
+// 那比"插件系统还没上线"更糟——所以这里 fail-closed，宁可起不来。
+func openPlugins(repo, dataDir string, audit *hubsvc.AuditLog, declared bool, sceneRef string) (*pluginSet, error) {
+	base := filepath.Join(repo, "build")
+	manifest, err := os.ReadFile(filepath.Join(base, "plugins.signed.json"))
 	if err != nil {
-		return nil, err
+		return nil, pluginErr("清单不可读", err)
 	}
-	port, err := memorygovernance.New(memoryLink{log: log}, memorygovernance.Policy{
-		WriterRole:    memorygovernance.WriterHub,
-		Inject:        declared,
-		DurableRecall: declared,
-	}, time.Now, st)
+	sig, err := os.ReadFile(filepath.Join(base, "plugins.sig"))
 	if err != nil {
-		_ = st.Close()
-		return nil, err
+		return nil, pluginErr("签名不可读", err)
 	}
-	return &Memory{Store: st, Port: port, declared: declared, sceneRef: sceneRef}, nil
-}
+	pubLine, err := os.ReadFile(filepath.Join(base, "plugins.pub"))
+	if err != nil {
+		return nil, pluginErr("公钥不可读", err)
+	}
+	fields := strings.Fields(string(pubLine))
+	if len(fields) != 2 {
+		return nil, pluginErr("公钥形态不对（应为「key_id 公钥十六进制」）", nil)
+	}
+	raw, err := hex.DecodeString(fields[1])
+	if err != nil || len(raw) != ed25519.PublicKeySize {
+		return nil, pluginErr("公钥不可用", err)
+	}
+	keys := map[string]ed25519.PublicKey{fields[0]: ed25519.PublicKey(raw)}
 
-// Cognition 返回给回合循环用的召回接线面。
-func (m *Memory) Cognition() *memrecall.Bridge {
-	if m == nil {
-		return memrecall.New(nil, memrecall.Config{})
-	}
-	return memrecall.New(m.Port, memrecall.Config{
-		SceneRef: m.sceneRef, SceneID: m.sceneRef, DefaultRecall: m.declared,
+	host, err := pluginhost.New(pluginhost.Options{
+		Manifest: manifest, Signature: sig, Keys: keys,
+		LedgerPath: filepath.Join(dataDir, "plugin", "pluginledger.ndjson"),
 	})
+	if err != nil {
+		return nil, err
+	}
+	mem := pluginbuiltin.NewMemoryDurable(dataDir, audit, declared, sceneRef)
+	if err := host.Register(pluginbuiltin.MemoryDurableID, func() pluginhost.Plugin { return mem }); err != nil {
+		return nil, err
+	}
+	if err := host.LoadAll(context.Background()); err != nil {
+		return nil, err
+	}
+	return &pluginSet{Host: host, Memory: mem}, nil
 }
 
-// Close 关掉落盘句柄。
-func (m *Memory) Close() {
-	if m == nil || m.Store == nil {
+// Close 逆序卸载并关账本。
+func (s *pluginSet) Close() {
+	if s == nil || s.Host == nil {
 		return
 	}
-	_ = m.Store.Close()
+	_ = s.Host.Close(context.Background())
+	_ = s.Host.CloseLedger()
+}
+
+func pluginErr(what string, err error) error {
+	if err == nil {
+		return &pluginhost.Error{Code: "PLUGIN_MANIFEST_INVALID", Detail: what}
+	}
+	return &pluginhost.Error{Code: "PLUGIN_MANIFEST_INVALID", Detail: what + "：" + err.Error()}
 }
 
 // memoryDeclared 读闭包里的场景声明 `settings.memory.default_recall`。
@@ -86,7 +92,7 @@ func (m *Memory) Close() {
 // 与 toolsAllow 同一条口径：生效值来自闭包（§5.4），装配处不写第二份常量；
 // 读不到、类型不对、解析失败一律按「未声明」处理——召回是加法，默认必须是关的。
 func memoryDeclared(repo, closureID string) bool {
-	raw, err := os.ReadFile(filepath.Join(repo, "dist", closureID, "closure.json"))
+	b, err := os.ReadFile(filepath.Join(repo, "dist", closureID, "closure.json"))
 	if err != nil {
 		return false
 	}
@@ -95,7 +101,7 @@ func memoryDeclared(repo, closureID string) bool {
 			SettingsFlat map[string]any `json:"settings_flat"`
 		} `json:"effective"`
 	}
-	if err := json.Unmarshal(raw, &cl); err != nil {
+	if err := json.Unmarshal(b, &cl); err != nil {
 		return false
 	}
 	switch v := cl.Effective.SettingsFlat["settings.memory.default_recall"].(type) {

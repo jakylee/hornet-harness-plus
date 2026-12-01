@@ -3,6 +3,18 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.3.9] - 2026-12-01
+
+阶段 3 第六增量（`T-3-007`）：插件签名工具链与 Server 装配。契约仍为 `hbs/9`。
+
+- 新增 `tools/plugin-manifest`：密钥生成 / 清单签名 / 产物自检；摘要由工具计算（源清单自填会被覆盖，改版本号绕不过版本绑定）。产物 `build/plugins.signed.json`、`plugins.sig`、`plugins.pub` 入库，私钥不入库。
+- 新增 `internal/harness/pluginbuiltin`：`memory.durable` 插件（Load 打开记忆库与治理端口，Unload 关句柄）。
+- `app.openPlugins`：读三件套 → 校验签名 → 注册工厂 → 按清单固定顺序 `LoadAll`；缺任一产物拒绝启动。
+- `RunServer` 的 `AuthOptions.Cognition` 改由插件提供；关闭时逆序卸载并关闭账本。
+- `pluginhost` 增加 `Instance(id)`。
+- G-03 增 6d：启动后插件账本至少一行 `load` 且含 `memory.durable`，链完整。
+- **边界**：目前只有一个插件；生产密钥轮换未做。
+
 ## [0.3.8] - 2026-12-01
 
 阶段 3 收口：召回端到端判据。契约仍为 `hbs/9`。

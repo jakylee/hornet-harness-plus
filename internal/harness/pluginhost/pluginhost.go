@@ -292,6 +292,17 @@ func (h *Host) Unload(ctx context.Context, id string) error {
 	return h.ledger.append("unload", id, entry.Version, entry.Digest, h.now())
 }
 
+// Instance 返回已装插件实例；未装载返回 (nil,false)。
+//
+// 为什么要有它：装配方需要拿到实例的能力（例如记忆插件的召回桥），
+// 但"能不能装"仍由清单与宿主决定，调用方拿不到实例就没法绕过生命周期。
+func (h *Host) Instance(id string) (Plugin, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p, ok := h.loaded[id]
+	return p, ok
+}
+
 // Loaded 返回当前已装 id（按固定顺序）。
 func (h *Host) Loaded() []string {
 	h.mu.Lock()

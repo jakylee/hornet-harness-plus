@@ -27,6 +27,7 @@ import (
 	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/fsacl"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/instancelock"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/pluginhost"
 )
 
 const closureID = "cl-82d6baa780985283"
@@ -270,6 +271,25 @@ func main() {
 	}
 	if typ := findAuditType(filepath.Join(serverDir, "data", "audit.ndjson"), "memory/recall"); typ {
 		fail("未声明召回的场景不得落 memory/recall 事件")
+	}
+
+	// 6d. 插件装载留痕（T-3-007）：记忆是清单里的插件 `memory.durable`，
+	//     启动后 `pluginledger.ndjson` 必须有至少一行 load，且链完整。
+	//     不写在 6c 之前：先证"关着"再证"装上了"，两句都成立才算装配对接。
+	ledgerPath := filepath.Join(serverDir, "data", "plugin", "pluginledger.ndjson")
+	rows, err := pluginhost.VerifyLedger(ledgerPath)
+	if err != nil {
+		fail("插件账本不可读或链断裂: %v", err)
+	}
+	if rows < 1 {
+		fail("插件账本应有 load 行，实得 %d 行", rows)
+	}
+	lraw, err := os.ReadFile(ledgerPath)
+	if err != nil {
+		fail("读插件账本: %v", err)
+	}
+	if !strings.Contains(string(lraw), `"op":"load"`) || !strings.Contains(string(lraw), "memory.durable") {
+		fail("插件账本缺 memory.durable 的 load 行: %s", string(lraw))
 	}
 	if _, code := httpReq(http.MethodPost, "http://"+adminAddr+"/status"); code != http.StatusMethodNotAllowed {
 		fail("注入计数器后 /status 仍必须只读（实得 %d）", code)

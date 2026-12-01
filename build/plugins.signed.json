@@ -1,0 +1,12 @@
+{
+  "schema": "hornet-plugin-manifest/1",
+  "key_id": "ed25519:1d6af0a6dd6db643",
+  "plugins": [
+    {
+      "id": "memory.durable",
+      "version": "0.1.0",
+      "order": 10,
+      "digest": "sha256:bf691895c921f18e4f20c2184bf9de900071dc09e1ce2667b7de7300e648fb7f"
+    }
+  ]
+}

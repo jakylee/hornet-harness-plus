@@ -107,16 +107,16 @@ func RunServerWith(ctx context.Context, cfg config.Config, version string, out i
 
 	closure := h.Closure()
 
-	// T-3-005：记忆后端与治理端口也在监听之前装配；场景未声明召回时端口只读不注入。
-	mem, merr := openMemory(ac.Data, audit, memoryDeclared(ac.Repo, closure.ClosureID), sceneRef(ac.Repo, closure.ClosureID))
-	if merr != nil {
+	// T-3-007：插件宿主在监听之前装配；记忆是清单里的插件 `memory.durable`。
+	plugins, perr := openPlugins(ac.Repo, ac.Data, audit, memoryDeclared(ac.Repo, closure.ClosureID), sceneRef(ac.Repo, closure.ClosureID))
+	if perr != nil {
 		closeWrite()
 		if gov != nil {
 			gov.Close()
 		}
-		return fmt.Errorf("记忆后端不可用: %w", merr)
+		return fmt.Errorf("插件装配失败: %w", perr)
 	}
-	defer mem.Close()
+	defer plugins.Close()
 	// transport 是审计与准入对「这条连接怎么来的」的标记：配了证书就是 TLS（wss），
 	// 回环明文按本地信任面记 unix，其余按公网明文记 wss 由 AllowLow 决定是否放行。
 	transport := "wss"
@@ -147,7 +147,7 @@ func RunServerWith(ctx context.Context, cfg config.Config, version string, out i
 		DataDir:          ac.Data,
 		// F-02：治理链装配出真实提供方时用它执行回合；nil 即回退 echo。
 		Provider:  gov.TurnProvider(),
-		Cognition: mem.Cognition(),
+		Cognition: plugins.Memory.Bridge(),
 	})
 	if err != nil {
 		closeWrite()
