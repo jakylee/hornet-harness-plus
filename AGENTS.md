@@ -1,6 +1,6 @@
 # AGENTS.md — HornetHarness 入口
 
-版本：V1.1（2026-12-01）
+版本：V1.2（2026-12-01）
 
 本文件只做入口，不承载规范正文。规范正文在 `docs/`，工作记忆在 `.workmemory/`。
 
@@ -36,4 +36,5 @@
 * 下一阶段：阶段 1 Walking Skeleton（单入口、F-01、F-07、echo 回合、G-01/G-02）。
 * 阶段 1 进行中：单入口 hornetharness、工作目录与实例锁、设备自检与清单、echo 回合与审计/回合账本已接线并实跑；G-02 门禁跑绿并置 `active`。
 * 阶段 1 已关闭（2026-12-01，owner 签署见 `docs/ops/stage1-exit-evidence.md` V1.1）：九条出口条件逐条通过；G-00/G-01/G-02 三门 `active`，CI 三门接入。
-* 阶段 2 交付完成（2026-12-01，证据见 `docs/ops/stage2-exit-evidence.md`，待 owner 签署）：F-04 全套、F-10 `min_client_version`、liveness/readiness 分层与只读 `status`、预建锁与回环管理面；G-03 置 `active` 并接 CI（4 active / 0 skeleton / 11 planned）。
+* 阶段 2 已关闭（2026-12-01，owner 签署见 `docs/ops/stage2-exit-evidence.md` V1.1）：九条出口条件逐条通过（同目录第二实例拒启、锁被删或被换拒启、退出不出现「锁已释放但写线程仍在」、形态冲突拒启、两种锁权限模型、重连不换 `run_id`、重启后队列可恢复且 Ack 原子、`TypeError` 不自动重放、取消不覆盖新回合）；G-00/G-01/G-02/G-03 四门 `active`，CI 四门接入。
+* 下一阶段：阶段 3（G-04 回合门禁、准入与审批链）。开工前先看 `docs/ops/stage2-exit-evidence.md` 第四节的遗留（Windows 显式 DACL、`/status` 会话与回合计数数据源）。

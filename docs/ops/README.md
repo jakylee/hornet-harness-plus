@@ -1,6 +1,6 @@
 # 运维文档索引
 
-版本：V1.6（2026-12-01）
+版本：V1.7（2026-12-01）
 
 状态：规划中。
 
@@ -19,6 +19,7 @@
 | R5 | 2026-12-01 | L1 | 登记阶段 1 出口证据复核（4 项待补） |
 | R6 | 2026-12-01 | L1 | 新增生命周期、实例锁与轮换运维说明（阶段 2 交付） |
 | R7 | 2026-12-01 | L1 | 登记阶段 2 出口证据（九条逐条取证，待签署） |
+| R8 | 2026-12-01 | L1 | 阶段 2 出口签署（V1.1 accepted），阶段 2 关闭 |
 
 ***
 
@@ -34,7 +35,7 @@
 | `key-escrow.md` | Server 身份私钥独立托管、恢复与丢钥处置 | planned |
 | `windows-service.md` | Windows SCM 服务、`hornetctl` 服务管理、安装 / 升级 / 卸载清单 | draft |
 | `stage1-exit-evidence.md` | 阶段 1 九条出口条件证据 | signed（V1.3） |
-| `stage2-exit-evidence.md` | 阶段 2 九条出口条件证据、交付清单与遗留 | evidence-complete（待签署） |
+| `stage2-exit-evidence.md` | 阶段 2 九条出口条件证据、交付清单与遗留 | signed（V1.1） |
 | `stage0-exit-review.md` | 阶段 0 出口评审、D-04 签署值与移交事项 | signed |
 | `stage0-closure-report.md` | 阶段 0 复制闭包规模、F 改动面与 subtree 裁决输入 | draft |
 
