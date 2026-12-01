@@ -26,8 +26,6 @@ type Grants struct {
 	Protected bool
 }
 
-// HardenDir 给目录设显式受保护 DACL（继承给子对象）。
-func HardenDir(path string) (Grants, error) { return harden(path, true) }
+// HardenDir / HardenFile / Inspect 由平台文件实现：
+// 见 fsacl_windows.go（显式 DACL）与 fsacl_other.go（空操作）。
 
-// HardenFile 给文件设显式受保护 DACL（不设继承位：文件没有子对象）。
-func HardenFile(path string) (Grants, error) { return harden(path, false) }

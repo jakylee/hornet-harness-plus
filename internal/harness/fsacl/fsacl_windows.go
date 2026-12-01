@@ -39,6 +39,12 @@ const (
 	adminsSID = "S-1-5-32-544"
 )
 
+// HardenDir 给目录设显式受保护 DACL（OI/CI 继承给子对象）。
+func HardenDir(path string) (Grants, error) { return harden(path, true) }
+
+// HardenFile 给文件设显式受保护 DACL（文件没有子对象，不设继承位）。
+func HardenFile(path string) (Grants, error) { return harden(path, false) }
+
 // harden 用 SDDL 构造受保护 DACL 并写回对象，随后读回校验。
 func harden(path string, dir bool) (Grants, error) {
 	me, err := CurrentUserSID()
