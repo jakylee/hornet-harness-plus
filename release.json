@@ -1,7 +1,7 @@
 {
   "schema": "hornetharness-release/1",
-  "version": "0.3.10",
-  "tag": "v0.3.10",
+  "version": "0.3.11",
+  "tag": "v0.3.11",
   "date": "2026-12-01",
   "stage": "阶段 3 进行中（T-3-001/002/004/005/006/007 已收口）",
   "contract": "hbs/9",

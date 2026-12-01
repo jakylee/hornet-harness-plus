@@ -39,3 +39,4 @@
 | T-3-006 | 阶段 3 第五增量：插件运行时 pluginhost 与 G-12a（参照 dsh） | main | done |
 | T-3-007 | 阶段 3 第六增量：插件签名工具链与 Server 装配 | main | done |
 | T-3-008 | 阶段 3 第七增量：上下文截断与溢写（context.spill） | main | done |
+| T-3-009 | 阶段 3 第八增量：100 回合对账与粗压测报告 | main | done |
