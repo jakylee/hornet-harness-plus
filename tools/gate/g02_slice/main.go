@@ -26,9 +26,9 @@ import (
 	"time"
 
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/admin"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/wire"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/app"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/clientrt"
-	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/wire"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/devicecheck"
 )

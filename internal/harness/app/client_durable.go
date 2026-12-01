@@ -48,10 +48,10 @@ func RunClientDurable(stop <-chan struct{}, cfg config.Config, q *clientrt.Queue
 	res, err := clientrt.RunNode(stop, clientrt.RunOptions{
 		Queue: q,
 		Client: nodeclient.Options{
-			Addr:     c.HubAddr,
-			Bundle:   bundle,
-			Profile:  "standard",
-			Timeout:  30 * time.Second,
+			Addr:    c.HubAddr,
+			Bundle:  bundle,
+			Profile: "standard",
+			Timeout: 30 * time.Second,
 			// TLS 只加密：身份仍由 bundle 的 hub_pub/hub_fp 固定，故不在此处做证书链校验。
 			TLS:       c.TLS,
 			TLSRootCA: c.TLSRootCA,

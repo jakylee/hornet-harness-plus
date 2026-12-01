@@ -77,13 +77,13 @@ func TestF10_VersionAtLeast(t *testing.T) {
 	}{
 		{"0.1.0", "0.1.0", true, true},
 		{"0.1.1", "0.1.0", true, true},
-		{"0.2.0", "0.10.0", false, true},  // 数值比较，不是字符串比较
-		{"0.10.0", "0.9.9", true, true},   // 同上：字符串比较会判错
+		{"0.2.0", "0.10.0", false, true}, // 数值比较，不是字符串比较
+		{"0.10.0", "0.9.9", true, true},  // 同上：字符串比较会判错
 		{"1.0.0", "0.9.9", true, true},
 		{"0.0.9", "0.1.0", false, true},
-		{"", "0.1.0", false, false},       // hello 缺 app_version
-		{"0.1", "0.1.0", false, false},    // 形状不合法
-		{"9.9.9", "", false, false},       // 门槛自身非法（装配期就该拒启）
+		{"", "0.1.0", false, false},    // hello 缺 app_version
+		{"0.1", "0.1.0", false, false}, // 形状不合法
+		{"9.9.9", "", false, false},    // 门槛自身非法（装配期就该拒启）
 	}
 	for _, c := range cases {
 		atLeast, valid := wire.VersionAtLeast(c.got, c.min)

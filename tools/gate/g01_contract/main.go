@@ -51,8 +51,8 @@ type forkIndex struct {
 
 // forkManifest 是单个 F 的清单：把「目标文件的当前字节」拆成「上游源 + 一段补丁」。
 type forkManifest struct {
-	Fork   string `json:"fork"`
-	Files  []struct {
+	Fork  string `json:"fork"`
+	Files []struct {
 		Target     string `json:"target"`
 		Source     string `json:"source"`
 		Change     string `json:"change"`

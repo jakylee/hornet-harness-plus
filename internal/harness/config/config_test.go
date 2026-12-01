@@ -112,6 +112,7 @@ func TestValidateMinClientVersion(t *testing.T) {
 		}
 	}
 }
+
 // TestValidateAdminListenLoopback：管理面只允许回环。`0.0.0.0`、空 host 与内网地址
 // 都必须拒启——绑上去等于把 uptime、会话数与版本号对公网开放。
 func TestValidateAdminListenLoopback(t *testing.T) {
