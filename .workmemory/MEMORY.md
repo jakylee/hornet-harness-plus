@@ -5,7 +5,7 @@
 ## 治理
 
 - 设计事实源：`项目规划方案.md`（当前 V0.16）。
-- 工程规范：`docs/standards/engineering.md`（V2.6）；入口 `AGENTS.md`。
+- 工程规范：`docs/standards/engineering.md`（V2.7）；入口 `AGENTS.md`。
 - 活文档目录：`docs/`（地图 `docs/README.md`）；一次性材料：`temp-docs/`。
 - 形态术语：Server / Client；上游代码标识保留原名（D-16），复制代码不做机械改名。
 - 仓库：https://github.com/jakylee/hornet-harness-plus（唯一远程 `origin`，默认分支 `main`）。
@@ -21,7 +21,7 @@
 - 复制区不含 `cmd/`：单入口 `cmd/hornetharness` 由 S-01 重写（D-16）。
 - D-01～D-16 已由 owner 裁决关闭，结论见 `decisions.md` 与规划 §19；后续决策从 D-17 起。
 - D-04 工期在阶段 0 闭包规模报告后重签，重估输入分列插件运行时、记忆（含 durable 后端）、Web 控制台三项；重估前不对外承诺。
-- 阶段 0 进行中：A-01～A-07 已由 owner 签署（accepted）；`build/` 门禁 registry、能力矩阵与 `contract/` `hbs/9` 变更清单（approved）已建；Windows 锁 spike 通过；闭包规模报告见 `docs/ops/stage0-closure-report.md`；`hbs/9` 向量重签、冻结哈希与 D-04 重估待完成。
+- 阶段 0 进行中：A-01～A-07 已由 owner 签署（accepted）；`hbs/9` 已重签并冻结（77 批次 / 1108 例）；`internal/basecopy/` 最小闭包 69 包 / 146 文件 / 29,977 行，F-10 已登记，G-01 为 skeleton；Windows 锁 spike 通过；D-04 重估待完成。
 
 ## 多 Agent 协作（指针）
 

@@ -20,5 +20,5 @@
 | --- | --- | --- |
 | A-01～A-07 | accepted | owner 于 2026-12-01 签署；ADR 索引已同步 |
 | `hbs/9` 变更清单 | approved | owner 签署三项差异与冻结程序；域分离标签字节不变 |
-| `hbs/9` 冻结 | pending | `vector_sha256` 与 `face_digest` 为空；完成重签并填 `frozen_at` 后转 `frozen` |
+| `hbs/9` 冻结 | frozen | 77 批次 / 1108 例已重签，全量 `vector_sha256` 入库；`face_digest` 待 conformance |
 | D-04 重估 | pending | 闭包规模报告已出；工期数字待 owner 依据插件、记忆（含 durable）、Web 三项裁决 |

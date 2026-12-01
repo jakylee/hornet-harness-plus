@@ -1,13 +1,11 @@
 # 一次性材料：评估、草稿与临时产物，不入库
 /temp-docs/
 
-# 工作记忆：结论与日志入库；运行态（锁、提案、任务卡、交接）不入库
+# 工作记忆：结论、日志与任务卡入库；运行态（锁、提案、交接）不入库
 /.workmemory/locks/*
 !/.workmemory/locks/.gitkeep
 /.workmemory/inbox/*
 !/.workmemory/inbox/.gitkeep
-/.workmemory/tasks/*
-!/.workmemory/tasks/.gitkeep
 /.workmemory/handoffs/*
 !/.workmemory/handoffs/.gitkeep
 
