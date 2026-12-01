@@ -1,0 +1,56 @@
+diff --git a/internal/basecopy/l2/wire/resume.go b/internal/basecopy/l2/wire/resume.go
+index d01c0e4..30cda14 100644
+--- a/internal/basecopy/l2/wire/resume.go
++++ b/internal/basecopy/l2/wire/resume.go
+@@ -45,7 +45,11 @@ const (
+ // 为什么它是判据而不只是"记下来的字段"：`hbs/8` 起中间帧的 `text` 只带增量、
+ // 末帧才带全文，`hbs/3` 的客户端按"累计"读会得到错乱正文却**不断链**。只把版本
+ // 放进签名材料等于"记下你是谁、从不核对"，因此 Hub 在验签之后比对 `f.Proto`。
+-const ProtoVersion = "hbs/8"
++const ProtoVersion = "hbs/9"
++
++// AppVersion 是本项目程序版本，随 hello 上报并进入握手签名材料（F-10）。
++// 阶段 0 固定为 0.1.0；后续由构建期注入或由 cmd 入口覆盖，不在 wire 层重复解析。
++const AppVersion = "0.1.0"
+ 
+ // resume 帧的字段名。
+ const (
+diff --git a/internal/basecopy/l2/wire/auth.go b/internal/basecopy/l2/wire/auth.go
+index ff88d00..b031b6a 100644
+--- a/internal/basecopy/l2/wire/auth.go
++++ b/internal/basecopy/l2/wire/auth.go
+@@ -51,7 +51,9 @@ func BuildHello(nodePubHex, profile, compRoot string, caps []capability.Capabili
+ 		// 所以加一个键就自动进了签名——不需要"把 8 项列表改成 9 项"，但必须与 `resume` 同步升版，
+ 		// 否则"续连被拒、退回全握手"这条退化路径会把混跑放过去（见 §14.1）。
+ 		FieldProto: ProtoVersion,
+-		"proposal": map[string]any{"aead": []any{handshake.SuiteAEAD}},
++		// F-10（hbs/9）：hello 上报程序版本，整对象进入签名材料。
++		"app_version": AppVersion,
++		"proposal":    map[string]any{"aead": []any{handshake.SuiteAEAD}},
+ 	}, nil
+ }
+ 
+diff --git a/internal/basecopy/l2/wire/turn.go b/internal/basecopy/l2/wire/turn.go
+index c3b71f8..cfb7fac 100644
+--- a/internal/basecopy/l2/wire/turn.go
++++ b/internal/basecopy/l2/wire/turn.go
+@@ -223,7 +223,18 @@ func StreamInt(body map[string]any, key string) (int, bool) {
+ //
+ // 与控制帧的 `error` 共用同一形状，业务面的拒绝也用它，不另造 `turn_error`。
+ func ErrorBody(code string) map[string]any {
+-	return map[string]any{"code": code}
++	return ErrorBodyWithReason(code, "")
++}
++
++// ErrorBodyWithReason 是 hbs/9 的错误回执：`code` 必填，`reason` 可选。
++// reason 只在需要区分同类拒绝时出现；缺省时字节形状与 hbs/8 的 {"code"} 一致。
++// reason 取值必须来自 ADR-01 的闭集，禁止在此处接受任意字符串。
++func ErrorBodyWithReason(code, reason string) map[string]any {
++	m := map[string]any{"code": code}
++	if reason != "" {
++		m["reason"] = reason
++	}
++	return m
+ }
+ 
+ // SidTag 计算 `sid_tag = SHA256("hbs/8|sid|" ‖ session_id)[0:4]`（§14.1）。

@@ -16,7 +16,7 @@
       "id": "G-01",
       "name": "contract",
       "stage": 1,
-      "status": "planned",
+      "status": "skeleton",
       "mount": "tools/gate/g01_contract",
       "covers": ["hbs/9 基线向量零 diff", "相对 hbs/8 差异仅 app_version 与错误帧 reason", "未登记分叉逐字一致", "已登记 fork-manifest 与 patch 可重放"]
     },
@@ -131,8 +131,8 @@
     "judgements": 15,
     "subjudges": 3,
     "active": 0,
-    "skeleton": 1,
-    "planned": 14
+    "skeleton": 2,
+    "planned": 13
   },
   "notes": [
     "status 只取 planned | skeleton | active",

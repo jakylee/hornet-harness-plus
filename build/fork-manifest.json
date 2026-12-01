@@ -1,0 +1,30 @@
+{
+  "schema": "hornet-fork-manifest-index/1",
+  "updated_at": "2026-12-01",
+  "source": {
+    "repo": "hornet-base",
+    "head": "cdba73dca5fbff16c9d2415a48546fb34f3073f5",
+    "snapshot": "2026-11-30",
+    "license": "Apache-2.0"
+  },
+  "import_rewrite": {
+    "from": "github.com/jakylee/hornet-base/internal/",
+    "to": "github.com/jakylee/hornet-harness-plus/internal/basecopy/"
+  },
+  "forks": [
+    {
+      "fork": "F-10",
+      "manifest": "patches/F-10-hbs9/fork-manifest.json",
+      "files": [
+        "internal/basecopy/l2/wire/resume.go",
+        "internal/basecopy/l2/wire/auth.go",
+        "internal/basecopy/l2/wire/turn.go"
+      ]
+    }
+  ],
+  "rules": {
+    "unregistered": "apply import_rewrite then byte-compare with source",
+    "registered": "replay patch.diff and run regression_test.go",
+    "missing_manifest": "fail"
+  }
+}
