@@ -24,6 +24,7 @@ import (
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/admin"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/app"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/fsacl"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/instancelock"
 )
 
@@ -74,6 +75,35 @@ func main() {
 	if runtime.GOOS != "windows" {
 		if st, err := os.Stat(lockPath); err != nil || st.Mode().Perm()&0o077 != 0 {
 			fail("锁文件权限宽于 0600（other/group 可写）: %v", st.Mode().Perm())
+		}
+	} else {
+		// Windows：mode 落不到 ACL 上，判据必须是**显式、受保护的 DACL**（T-3-002 交付 2）。
+		// 只断言「init 返回 nil」不算证据：那条路径上 Chmod 也会"成功"但什么也没改。
+		me, err := fsacl.CurrentUserSID()
+		if err != nil {
+			fail("取当前用户 SID: %v", err)
+		}
+		for _, objPath := range []string{lockPath, filepath.Join(serverDir, "data")} {
+			protected, aces, err := fsacl.Inspect(objPath)
+			if err != nil {
+				fail("读 %s 的 DACL: %v", objPath, err)
+			}
+			if !protected {
+				fail("%s 的 DACL 未受保护（仍在继承父目录的 ACE）", objPath)
+			}
+			want := map[string]bool{me: false, "S-1-5-18": false, "S-1-5-32-544": false}
+			for _, a := range aces {
+				if _, ok := want[a.SID]; ok {
+					want[a.SID] = true
+				} else {
+					fail("%s 的 DACL 里有多余 ACE（显式授权应只有当前用户/SYSTEM/Administrators）: %s", objPath, a.SID)
+				}
+			}
+			for sid, seen := range want {
+				if !seen {
+					fail("%s 的 DACL 缺 %s 的 ACE", objPath, sid)
+				}
+			}
 		}
 	}
 
@@ -168,6 +198,69 @@ func main() {
 	}
 	if _, code := httpReq(http.MethodPost, "http://"+adminAddr+"/status"); code != http.StatusMethodNotAllowed {
 		fail("/status 接受写方法（实得 %d）：只读面必须 405", code)
+	}
+
+	// 6b. 管理面计数器（T-3-002 交付 1）：跑过真回合后 sessions / turns 必须非零，且随回合数增长。
+	//     判据不放在单测里：计数器的数据源是「盘上的会话索引 + 回合账本」，只有真进程 +
+	//     真客户端才能证明装配点接对了；单测只能证明数行的算法对。
+	id, err := admin.LoadOrCreate(scfg.Server.Admin.Keys)
+	if err != nil {
+		fail("读服务器身份: %v", err)
+	}
+	bundle, _, err := admin.Enroll(admin.EnrollOptions{
+		KeysDir: scfg.Server.Admin.Keys, Name: "g03", HubPub: id.Pub,
+		HubFP: id.Fingerprint, HubAddr: hubAddr,
+	})
+	if err != nil {
+		fail("签发设备身份: %v", err)
+	}
+	bundlePath := filepath.Join(clientDir, "bundle.json")
+	if err := admin.SaveBundle(bundlePath, bundle); err != nil {
+		fail("写 bundle: %v", err)
+	}
+	ccfg, err := config.Load(clientDir)
+	if err != nil {
+		fail("读 client 配置: %v", err)
+	}
+	ccfg.Client.HubAddr = hubAddr
+	ccfg.Client.HubFP = bundle.HubFP
+	ccfg.Client.BundlePath = bundlePath
+	if err := config.Save(clientDir, ccfg); err != nil {
+		fail("写 client 配置: %v", err)
+	}
+	// 首条回合之前：字段必须在且为 0——注入后 `omitempty` 不再缺省，缺省就等于没接线。
+	if sess, turns, ok := readCounters(adminAddr); !ok || sess != 0 || turns != 0 {
+		fail("未跑回合时计数器应存在且为 0（sessions=%d turns=%d 字段在=%v）", sess, turns, ok)
+	}
+	for i := 1; i <= 2; i++ {
+		out, code, _ := runCLI(bin, "run", "--workdir", clientDir, "--text", fmt.Sprintf("g03 echo %d", i))
+		if code != 0 || !strings.Contains(out, fmt.Sprintf("echo:g03 echo %d", i)) {
+			fail("第 %d 条回合未成功（退出码 %d）：%s", i, code, out)
+		}
+		// 计数器的读与写是两条路径（盘上索引 vs 内存条目），允许短暂滞后，但必须在期限内到位。
+		deadline := time.Now().Add(10 * time.Second)
+		var sess int
+		var turns int64
+		for {
+			s, tv, ok := readCounters(adminAddr)
+			if ok && s >= 1 && tv >= int64(i) {
+				sess, turns = s, tv
+				break
+			}
+			if time.Now().After(deadline) {
+				fail("第 %d 条回合后 /status 计数器未到位（sessions=%d turns=%d ok=%v）", i, s, tv, ok)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		if sess < 1 {
+			fail("会话数应 ≥1，实得 %d", sess)
+		}
+		if turns != int64(i) {
+			fail("回合数应随回合增长到 %d，实得 %d", i, turns)
+		}
+	}
+	if _, code := httpReq(http.MethodPost, "http://"+adminAddr+"/status"); code != http.StatusMethodNotAllowed {
+		fail("注入计数器后 /status 仍必须只读（实得 %d）", code)
 	}
 
 	// 7. 排空与锁释放顺序：杀掉 Server 后，锁必须可被重新取得——且取得发生在写链关闭之后。
@@ -266,7 +359,24 @@ func main() {
 		_ = l2.Release()
 	}
 
-	fmt.Println("g03_lifecycle: PASS（init 预建锁与权限、admin_listen 回环、退出码 3/4、形态冲突拒启、跨进程排他、liveness/readiness 分层、只读 status、锁释放顺序、锁被删/被换拒启、优雅退出）")
+	fmt.Println("g03_lifecycle: PASS（init 预建锁与权限、admin_listen 回环、退出码 3/4、形态冲突拒启、跨进程排他、liveness/readiness 分层、只读 status、管理面计数器随回合增长、锁释放顺序、锁被删/被换拒启、优雅退出）")
+}
+
+// readCounters 读 `/status` 的 sessions / turns；第三个返回值表示两个字段是否都在
+// （缺省即装配层没注入计数器）。
+func readCounters(adminAddr string) (int, int64, bool) {
+	body, code := httpGet("http://" + adminAddr + "/status")
+	if code != http.StatusOK {
+		return 0, 0, false
+	}
+	var snap struct {
+		Sessions *int   `json:"sessions"`
+		Turns    *int64 `json:"turns"`
+	}
+	if err := json.Unmarshal([]byte(body), &snap); err != nil || snap.Sessions == nil || snap.Turns == nil {
+		return 0, 0, false
+	}
+	return *snap.Sessions, *snap.Turns, true
 }
 
 func buildCLI(repo, root string) (string, error) {

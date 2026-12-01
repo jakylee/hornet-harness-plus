@@ -1,9 +1,9 @@
 {
   "schema": "hornetharness-release/1",
-  "version": "0.3.2",
-  "tag": "v0.3.2",
+  "version": "0.3.3",
+  "tag": "v0.3.3",
   "date": "2026-12-01",
-  "stage": "阶段 3 进行中（第一增量 T-3-001 已落地）",
+  "stage": "阶段 3 进行中（T-3-001、T-3-002 已收口）",
   "contract": "hbs/9",
   "changelog": "CHANGELOG.md",
   "gates": {

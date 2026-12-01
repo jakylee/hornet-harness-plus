@@ -24,5 +24,6 @@
 | D-14 | accepted | 规划 §19 | 2026-12-01 |
 | D-15 | accepted | 规划 §19 | 2026-12-01 |
 | D-16 | accepted（保留上游命名） | 规划 §19 | 2026-12-01 |
+| D-17 | accepted（Windows 权限落实：不引入 x/sys，`init` 设受保护 DACL 并读回校验） | 规划 §19 | 2026-12-01 |
 
 状态只取 `pending`、`accepted`、`rejected`、`superseded`。裁决后同步更新规划 §19 与本表，并在当日日志留记录。

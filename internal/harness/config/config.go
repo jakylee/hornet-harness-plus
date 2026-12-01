@@ -15,6 +15,7 @@ import (
 
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/admin"
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/wire"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/fsacl"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/health"
 )
 
@@ -182,10 +183,13 @@ func Init(dir, mode string, c Config) error {
 	} else {
 		subs = append(subs, "outbox")
 	}
+	dirs := []string{dir}
 	for _, s := range subs {
-		if err := os.MkdirAll(filepath.Join(dir, s), 0o700); err != nil {
+		p := filepath.Join(dir, s)
+		if err := os.MkdirAll(p, 0o700); err != nil {
 			return fmt.Errorf("建子目录 %s 失败: %w", s, err)
 		}
+		dirs = append(dirs, p)
 	}
 	lock := filepath.Join(dir, LockName(mode))
 	if _, err := os.Stat(lock); errors.Is(err, os.ErrNotExist) {
@@ -199,7 +203,23 @@ func Init(dir, mode string, c Config) error {
 	}
 	path := filepath.Join(dir, FileName)
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		return Save(dir, c)
+		if err := Save(dir, c); err != nil {
+			return err
+		}
+	}
+	// Windows：把显式 DACL 落到目录与锁文件上（T-3-002 交付 2）。
+	//
+	// 放在 init 而不是 run：`os.Chmod` 在 Windows 只翻只读属性，0700/0600 落不到 ACL 上，
+	// 实际生效的是父目录继承来的 ACE；而「谁建了这个目录」正是 init。重跑 init 即重新
+	// 加固（幂等），因此老目录也能就地补上。
+	// 失败即拒建：权限没落实就把目录交出去，等于让「布局已就位」这句话不成立。
+	for _, p := range dirs {
+		if _, err := fsacl.HardenDir(p); err != nil {
+			return fmt.Errorf("加固目录 %s 失败: %w", p, err)
+		}
+	}
+	if _, err := fsacl.HardenFile(lock); err != nil {
+		return fmt.Errorf("加固锁文件失败: %w", err)
 	}
 	return nil
 }

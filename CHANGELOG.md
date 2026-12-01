@@ -3,6 +3,16 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.3.3] - 2026-12-01
+
+阶段 3 第二增量（`T-3-002`）：阶段 2 两项遗留关闭。契约仍为 `hbs/9`。
+
+- 管理面计数器接线：新增 `internal/harness/counters`，`/status` 的 `sessions` 取会话索引的完整记录数、`turns` 取账本有效条目数，装配时由 `app.RunServer` 注入；读数不建目录、不碰写链的锁，按文件变化缓存。
+- Windows 显式 DACL（D-17）：新增 `internal/harness/fsacl`，`init` 用标准库 `syscall` 调 advapi32 给工作目录、各子目录与锁文件设**受保护 DACL**（当前用户 / SYSTEM / Administrators 完全控制、切断继承），写后读回校验；不引入 `golang.org/x/sys`。
+- 纠正阶段 2 遗留中的一处判断：`0700`/`0600` 在 Windows 落不到 ACL（`os.Chmod` 只翻只读属性），原「mode 等价判据」不成立。
+- `G-03` 增加两类断言：`/status` 计数器随回合增长（真客户端两轮 echo），以及 `init` 之后锁文件与 `data` 目录的 DACL 事实（Windows 分支读回 ACE 集）。
+- 文档：`docs/ops/stage3-t3-002-evidence.md`；`docs/ops/windows-service.md` 补 §4.1 ACL 小节。
+
 ## [0.3.2] - 2026-12-01
 
 阶段 3 第一增量（`T-3-001`）：模型治理、准入与回合编排。契约仍为 `hbs/9`，帧与握手语义不变。

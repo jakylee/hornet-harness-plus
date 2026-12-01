@@ -17,6 +17,7 @@ import (
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/admin"
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/hubsvc"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/counters"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/health"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/modelgw"
 )
@@ -155,7 +156,11 @@ func RunServerWith(ctx context.Context, cfg config.Config, version string, out i
 	var hs *health.State
 	if addr := cfg.Server.AdminListen; addr != "" {
 		hs = health.New(version, closure.ClosureID, h.Identity().Fingerprint)
-		hs.SetCounters(nil, nil)
+		// 计数器接盘上的真实数据源：会话数取索引的完整记录数，回合数取账本有效条目数。
+		// 两者都不建目录、不碰写链的锁（见 counters 包注释），读失败退化为 0/上次读数，
+		// 不会让 `/status` 变成 500。
+		cnt := counters.New(ac.Data, func() int64 { return int64(ledger.Len()) })
+		hs.SetCounters(cnt.Sessions, cnt.Turns)
 		// readiness 说的是"业务面能不能接活"，此刻业务监听已经 Serve（上面那行 goroutine），
 		// 写链与认证面也已装好，所以真值就是 true。**必须在起管理面之前置真**：
 		// 管理面一监听，`/readyz` 立刻可读；若等 80ms 探测之后再置真，就会出现

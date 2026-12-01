@@ -33,4 +33,4 @@
 | T-2-001 | 阶段 2 耐久队列与生命周期（F-04、F-10、G-03） | main | done |
 | T-3-000 | 阶段 3 前置对账与账本收口（C1–C4） | main | done |
 | T-3-001 | 阶段 3 第一增量：模型治理、准入与回合编排（G-04 / G-05） | main | done |
-| T-3-002 | 阶段 2 遗留接管：管理面计数器与 Windows 显式 DACL | unassigned | pending |
+| T-3-002 | 阶段 2 遗留接管：管理面计数器与 Windows 显式 DACL | main | done |
