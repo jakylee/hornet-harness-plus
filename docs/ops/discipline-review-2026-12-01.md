@@ -122,7 +122,7 @@
 | 项 | 状态 | 落点 |
 | --- | --- | --- |
 | ① 入口去重 | 已完成 | `AGENTS.md` V1.3 只留指针；规范 §2.1 增「状态只在 `README.md` 写一次」 |
-| ② 状态词表统一 | 已完成 | 规范 §2.3.1 按四类文档定词表；全部 24 份文档按类归位；G-00 按路径判定 |
+| ② 状态词表统一 | 已完成 | 规范 §2.3.1 按四类文档定词表；全部 23 份带文档头的文档按类归位（`contract/CHANGELOG.md` 按约定无头，只校验状态）；G-00 按路径判定 |
 | ③ G-00 扩登记校验 | 已完成 | 新增 `checkOpsRegistry` 与状态词表校验；`docs/ops/*` 未登记即失败 |
 | ④ CI 补 `staticcheck` 与 `-race` | 已完成 | `staticcheck` 作业（非复制区，钉 `2024.1.1`）；单测改 `go test -race` |
 | ⑤ 提交信息校验 | 已完成 | `tools/ci/commit_lint.py` + `commit-lint` 作业；type 词表补 `style` |
@@ -137,7 +137,7 @@
 | `.editorconfig` | 已完成 | 换行、缩进、Markdown 行尾；与 `.gitattributes` 的字节锁定配合 |
 | 任务入口 | 已完成 | `Makefile` 转发到 `tools/ci/check.sh`；Windows 可直接 `sh tools/ci/check.sh` |
 | `SECURITY.md` | 已完成 | 私有报告渠道、三级处置时限、明确不在范围 |
-| 文档责任人 | 已完成 | 24 份文档补 `责任人：`；规范 §2.3 增阶段收口复核义务；G-00 校验字段存在 |
+| 文档责任人 | 已完成 | 22 份文档补 `责任人：`（其余 1 份为契约变更日志，无文档头）；规范 §2.3 增阶段收口复核义务；G-00 校验字段存在 |
 | 编码细则 | 已完成 | 规范 §3.12：godoc、错误语言、`context` 值、UTC、随机源、覆盖率与基准口径 |
 | `.screenshots/` | 已完成 | 已在 `.gitignore` 忽略并注明用途 |
 
