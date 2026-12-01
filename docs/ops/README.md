@@ -26,6 +26,7 @@
 | R11 | 2026-12-01 | L1 | 登记阶段 3 第一增量证据（T-3-001，G-04 / G-05 转 active） |
 | R12 | 2026-12-01 | L1 | 登记阶段 3 第二增量证据（T-3-002，管理面计数器与显式 DACL）；`windows-service.md` 补 ACL 小节（D-17） |
 | R13 | 2026-12-01 | L1 | 登记阶段 3 第三增量证据（T-3-004，durable 后端与 G-12c 转 active） |
+| R14 | 2026-12-01 | L1 | 登记阶段 3 第四增量证据（T-3-005，记忆召回接线面；服务端装配未完成） |
 
 ***
 
@@ -42,6 +43,7 @@
 | `windows-service.md` | Windows SCM 服务、`hornetctl` 服务管理、安装 / 升级 / 卸载清单 | draft |
 | `stage1-entry-review.md` | 阶段 0 出口复核与阶段 1 准入确认 | signed |
 | `stage1-exit-evidence.md` | 阶段 1 九条出口条件证据 | signed（V1.3） |
+| `stage3-t3-005-evidence.md` | 阶段 3 第四增量（T-3-005）：记忆召回接线面取证 | 生效 |
 | `stage3-t3-004-evidence.md` | 阶段 3 第三增量（T-3-004）：长期记忆 durable 后端与 G-12c 取证 | 生效 |
 | `stage3-t3-002-evidence.md` | 阶段 3 第二增量（T-3-002）：管理面计数器与 Windows 显式 DACL 取证 | draft |
 | `stage3-evidence.md` | 阶段 3 第一增量（T-3-001）交付与验收取证、门禁口径与已知边界 | draft |

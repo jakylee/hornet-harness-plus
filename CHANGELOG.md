@@ -3,6 +3,16 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.3.5] - 2026-12-01
+
+阶段 3 第四增量（`T-3-005`）：记忆召回接线面。契约仍为 `hbs/9`。
+
+- 新增 `internal/harness/memrecall`：实现 `ports.Cognition` 的召回一半，经 `memorygovernance` 治理端口取命中摘要；`DefaultRecall=false` 时不召回也不落事件，跨用户为空，审计不可写时错误与空命中同时成立。
+- 反思一半（`Settle`）明确返回 `ErrReflectNotConnected`，绝不返回「零断言已对账」；回合循环按既有口径记 `session/degraded` 后继续。
+- 不改 `turn.go` / `hubsvc`：底座已有唯一召回点 `recallMemory`，本增量只补实现侧，不动 G-01 的逐文件重放判据。
+- **未完成**：服务端 `AuthOptions.Cognition` 仍为 nil（缺审计链适配器与场景声明读取），生产回合暂不召回。
+- 文档：`docs/ops/stage3-t3-005-evidence.md`。
+
 ## [0.3.4] - 2026-12-01
 
 阶段 3 第三增量（`T-3-004`）：长期记忆落地到 durable 后端，子判据 G-12c 转 `active`。契约仍为 `hbs/9`。
