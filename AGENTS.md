@@ -33,8 +33,6 @@
 * 工程规范：V2.7（2026-12-01）。
 * D-01～D-16 已由 owner 裁决关闭（D-06 Windows Server 优先；D-08 拓展层实现；D-16 保留上游命名）。
 * 阶段 0 出口完成（2026-12-01，评审见 `docs/ops/stage0-exit-review.md`）：`hbs/9` 冻结、`internal/basecopy/` 最小闭包落盘、Windows/Unix 锁与备份 spike 通过、G-00 `active`、D-04 已按插件 3–4 / 记忆 6–8 / Web 2–3 重估并签署。
-* 下一阶段：阶段 1 Walking Skeleton（单入口、F-01、F-07、echo 回合、G-01/G-02）。
-* 阶段 1 进行中：单入口 hornetharness、工作目录与实例锁、设备自检与清单、echo 回合与审计/回合账本已接线并实跑；G-02 门禁跑绿并置 `active`。
-* 阶段 1 已关闭（2026-12-01，owner 签署见 `docs/ops/stage1-exit-evidence.md` V1.1）：九条出口条件逐条通过；G-00/G-01/G-02 三门 `active`，CI 三门接入。
+* 阶段 1 已关闭（2026-12-01，owner 签署见 `docs/ops/stage1-exit-evidence.md` V1.3）：九条出口条件逐条通过；G-00/G-01/G-02 三门 `active`。
 * 阶段 2 已关闭（2026-12-01，owner 签署见 `docs/ops/stage2-exit-evidence.md` V1.1）：九条出口条件逐条通过（同目录第二实例拒启、锁被删或被换拒启、退出不出现「锁已释放但写线程仍在」、形态冲突拒启、两种锁权限模型、重连不换 `run_id`、重启后队列可恢复且 Ack 原子、`TypeError` 不自动重放、取消不覆盖新回合）；G-00/G-01/G-02/G-03 四门 `active`，CI 四门接入。
 * 下一阶段：阶段 3（G-04 回合门禁、准入与审批链）。开工前先看 `docs/ops/stage2-exit-evidence.md` 第四节的遗留（Windows 显式 DACL、`/status` 会话与回合计数数据源）。
