@@ -1,0 +1,29 @@
+# 编辑器约定：与 .gitattributes 的字节锁定配合，防止换行被编辑器改掉。
+# 背景：Go 复制区与契约向量按字节比对（G-01），CRLF 混入会直接让判据全线 FAIL。
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.go]
+indent_style = tab
+
+[*.md]
+# Markdown 行尾两个空格是硬换行，不能裁。
+trim_trailing_whitespace = false
+
+[*.{json,lock,diff}]
+# 这几类字节由 .gitattributes 的 -text 锁定，编辑器不要补换行或改行尾。
+insert_final_newline = unset
+trim_trailing_whitespace = false
+
+[*.{yml,yaml}]
+indent_size = 2
+
+[Makefile]
+indent_style = tab

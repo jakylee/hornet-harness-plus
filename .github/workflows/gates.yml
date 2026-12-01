@@ -84,6 +84,43 @@ jobs:
       - name: go vet
         run: go vet ./...
 
+  # staticcheck 只查非复制区：internal/basecopy/ 的字节以源快照为准（A-06），
+  # 上游本身带 U1000 / ST1011 之类告警，改它会直接破坏 G-01 逐字比对。
+  # 版本钉死：工具升级等于判据变更，应单独一次提交并在两侧复跑。
+  staticcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: install staticcheck
+        run: go install honnef.co/go/tools/cmd/staticcheck@2024.1.1
+      - name: staticcheck (non-copy)
+        run: staticcheck ./cmd/... ./internal/harness/... ./tools/... ./patches/...
+
+  # 提交信息校验：只看推送进来的新提交，历史不追溯（改历史要强推，被保护规则禁止）。
+  commit-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: commit message
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ -z "$BEFORE" ] || echo "$BEFORE" | grep -Eq '^0+$' || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            RANGE="HEAD~1..HEAD"
+          else
+            RANGE="$BEFORE..$AFTER"
+          fi
+          echo "检查区间：$RANGE"
+          python3 tools/ci/commit_lint.py --range "$RANGE"
+
+  # -race 需要 CGO 与 gcc：ubuntu-latest 自带，Windows 开发机不一定有，
+  # 因此以 CI 为准；本机可 `RACE=1 sh tools/ci/check.sh` 自选。
   unit-tests:
     runs-on: ubuntu-latest
     steps:
@@ -91,7 +128,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.22"
-      - name: go test
-        run: go test ./internal/... ./cmd/... ./patches/...
+      - name: go test -race
+        run: go test -race ./internal/... ./cmd/... ./patches/...
       - name: go build
         run: go build ./...
