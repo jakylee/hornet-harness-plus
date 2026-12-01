@@ -47,8 +47,22 @@ echo '== staticcheck（非复制区）=='
 # shellcheck disable=SC2086
 staticcheck $COPY_FREE_PKGS
 
-echo '== go test =='
-if [ "${RACE:-0}" = "1" ]; then
+echo '== commit message（HEAD）=='
+# 提交信息校验此前只在 CI 跑，结果是"推上去才发现 Refs 行不合规"（2026-12-01：一条 style 提交
+# 只写了任务号，缺少 F-/D-/G-/S-/A- 编号，远程红）。本机有 python 就一起查。
+if command -v python3 >/dev/null 2>&1; then
+    PY=python3
+elif command -v python >/dev/null 2>&1; then
+    PY=python
+else
+    echo '（跳过：本机没有 python，提交信息由 CI 的 commit-lint 把关）'
+    PY=''
+fi
+if [ -n "$PY" ]; then
+    "$PY" tools/ci/commit_lint.py
+fi
+
+echo '== go test =='if [ "${RACE:-0}" = "1" ]; then
     go test -race ./internal/... ./cmd/... ./patches/...
 else
     go test ./internal/... ./cmd/... ./patches/...
