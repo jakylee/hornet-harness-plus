@@ -3,6 +3,14 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.4.2] - 2026-12-01
+
+阶段 3 出口签署后的收口修订。契约仍为 `hbs/9`。
+
+- 修复 `modelgw` 传输错误分类：拨号超时/拒绝先判 `net.OpError` 的 `dial`，归 `NotDelivered`；用户取消仍优先，非拨号 deadline 仍为 `unknown`。避免“请求未送达”被记为不确定而无法退款或有界重试；补 3 条分类测试。
+- 阶段 3 出口评审由 owner 签署（V1.1 accepted），README、MEMORY、open-questions、release.json 与 gate-registry 统一为 9/15 active。
+- CI 增加 `g12-extension` 作业，G-12 不再只依赖本地 `check.sh`。
+
 ## [0.4.1] - 2026-12-01
 
 阶段 3 交付补齐：工具与上下文接线（T-3-011）。契约仍为 `hbs/9`。

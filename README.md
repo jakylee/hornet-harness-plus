@@ -1,6 +1,6 @@
 # HornetHarness
 
-版本：V1.4（2026-12-01）
+版本：V1.5（2026-12-01）
 
 通用 Agent 运行时基座：以统一协议（`hbs/9`）与 Server/Client 语义为内核，在其上叠加薄的产品装配、模型治理、准入、备份恢复、管理面与运维能力；Server 与 Client 是部署时固定的两种形态，全系统使用单一业务事实链，并具备自洽、自修补、自对账能力。
 
@@ -48,7 +48,7 @@
 | 设计事实源 | `项目规划方案.md` V0.18 | 本仓库根 |
 | 工程规范 | `docs/standards/engineering.md` V3.0 | 入口 `AGENTS.md` |
 | 契约基线 | `hbs/9`（派生自 `hbs/8`，F-10）；77 批次 / 1108 例；七面 `face_digest` 三方校验 | `contract/`、`docs/adr/A-01-*.md` |
-| 版本 | 0.4.1（阶段 3 出口 + 接线补齐） | `CHANGELOG.md`、`release.json`、git tag |
+| 版本 | 0.4.2（阶段 3 出口签署 + 拨号分类修复） | `CHANGELOG.md`、`release.json`、git tag |
 | 阶段进度 | 阶段 0、1、2 已出口并关闭；阶段 3 已出口并签署（`T-3-001`～`T-3-011` 收口；遗留见评审 §3） | `docs/ops/stage0-exit-review.md`、`stage1-exit-evidence.md`、`stage2-exit-evidence.md`、`stage3-exit-review.md`、`stage3-100turn-report.md` |
 | 门禁 | G-00～G-05 与 G-12（含 a/b/c）`active`（9/15 判据），G-06～G-11 `planned` | `build/gate-registry.json` |
 | CI | 七门（G-00～G-05、G-12）+ `gofmt`、`go vet`、`staticcheck`、`commit-lint`、`-race` 单测与构建 | `.github/workflows/gates.yml` |

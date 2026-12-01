@@ -1,7 +1,7 @@
 {
   "schema": "hornetharness-release/1",
-  "version": "0.4.1",
-  "tag": "v0.4.1",
+  "version": "0.4.2",
+  "tag": "v0.4.2",
   "date": "2026-12-01",
   "stage": "阶段 3 已出口并签署（owner 2026-12-01，docs/ops/stage3-exit-review.md V1.1）",
   "contract": "hbs/9",
@@ -42,7 +42,7 @@
       "unit-tests"
     ]
   },
-  "notes": "版本号跟随阶段出口；tag、本文件与 CHANGELOG 三者必须一致，阶段收口时同批更新。阶段内的增量按修订号递增。G-12 父判据与 a/b/c 三个子判据均为 active；G-06～G-11 属阶段 4–5，保持 planned。",
+  "notes": "0.4.2 为阶段 3 出口签署后的收口修订：修复 modelgw 拨号失败分类、补 G-12 CI、同步状态账本。版本号跟随阶段出口；tag、本文件与 CHANGELOG 三者必须一致，阶段内的修订按修订号递增。G-12 父判据与 a/b/c 三个子判据均为 active；G-06～G-11 属阶段 4–5，保持 planned。",
   "subjudges_active": [
     "G-12a",
     "G-12b",
