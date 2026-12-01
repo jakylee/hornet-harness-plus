@@ -15,6 +15,7 @@
 - 契约基线 `hbs/9`（派生自 `hbs/8`，F-10）；77 批次 / 1108 例；七面 `face_digest` 三方校验。
 - 门禁 G-00～G-05 `active`（6/13），G-06～G-12 `planned`；CI 跑六门 + `gofmt` + `go vet` + `staticcheck` + `commit-lint` + `-race` 单测 + 构建，均已全绿（2026-12-01 首次核验远程 CI）。
 - 教训：本机全绿不等于门禁成立。`g03-lifecycle` 曾在 CI 侧自阶段 2 起一直为红（`app.RunServer` 先 listen 管理面、后置 readiness 的时序窗口），本机因时序不同未暴露；修复顺序为「业务就绪 → 置真 → listen」，G-03 断言保持单次不轮询。见 `docs/ops/implementation-assessment-2026-12-01.md` §9.4。
+- 教训：工具版本不同等于判据不同。`2026-12-01` 远程 `staticcheck` 红（`tools/gate/g04_turn` 的 SA5011），本机 PATH 里是 2026.2.2、CI 钉死 2024.1.1，新版本不报这一条；`tools/ci/check.sh` 现已断言版本必须等于 2024.1.1，不符直接失败。
 - D-01～D-16 已由 owner 裁决关闭，后续从 D-17 起；D-04 按三项重估签署（阶段 3 19–25、总计 50–70，下限非承诺）。
 - 实施评判：阶段 0–2 通过；P1（C1–C5）已收口，见 `docs/ops/implementation-assessment-2026-12-01.md` §九。
 - 阶段 2 遗留：计数器与 Windows DACL → `T-3-002`；断网重连演练 → G-07（阶段 4）；`TypeError` 门禁化已随 G-04 落地。
