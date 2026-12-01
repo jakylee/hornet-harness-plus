@@ -1,0 +1,37 @@
+{
+  "schema": "hornet-fork-manifest/1",
+  "fork": "F-07",
+  "adr": "docs/adr/A-05-durability-and-backup-consistency.md",
+  "source": {
+    "repo": "hornet-base",
+    "head": "cdba73dca5fbff16c9d2415a48546fb34f3073f5",
+    "snapshot": "2026-11-30",
+    "license": "Apache-2.0"
+  },
+  "import_rewrite": {
+    "from": "github.com/jakylee/hornet-base/internal/",
+    "to": "github.com/jakylee/hornet-harness-plus/internal/basecopy/"
+  },
+  "files": [
+    {
+      "target": "internal/basecopy/l2/hubsvc/sessions.go",
+      "source": "internal/l2/hubsvc/sessions.go",
+      "change": "Append 返回 error：Write 短路与 Sync 失败上抛并由 contract.go fail-closed；打开时对数据目录做 best-effort fsync",
+      "regression": "patches/F-07-durability/regression_test.go"
+    },
+    {
+      "target": "internal/basecopy/l2/hubsvc/ledger.go",
+      "source": "internal/l2/hubsvc/ledger.go",
+      "change": "追加后 Sync 并上抛；压缩改「临时文件 fsync → rename → 目录 fsync」；新增 syncAndClose / syncDirBestEffort",
+      "regression": "patches/F-07-durability/regression_test.go"
+    },
+    {
+      "target": "internal/basecopy/l2/hubsvc/contract.go",
+      "source": "internal/l2/hubsvc/contract.go",
+      "change": "会话索引写入失败时落 session_index_failed 并返回错误，不再忽略返回值",
+      "regression": "patches/F-07-durability/regression_test.go"
+    }
+  ],
+  "replay": "patches/F-07-durability/patch.diff",
+  "notes": "F-07 只改错误传播与 Sync，不改协议、不改帧形状；Windows 目录 fsync 按 A-05 降级并在函数注释里写明代价。"
+}

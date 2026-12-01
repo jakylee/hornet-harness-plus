@@ -161,6 +161,27 @@ func (a *Authenticator) runContract(conn net.Conn, seq *uint32, sess *Session, n
 		return err
 	}
 
+	// F-07：会话索引必须在发出 `contract/ready` **之前**写成功。
+	//
+	// 顺序不是风格问题：先发 ready 再写索引，一旦写失败客户端已经认为会话就绪，
+	// 链上却没有这条记录——这就是规划阶段 1 出口要排除的「索引 Sync 失败仍对外可写」。
+	// 先写后发则失败时客户端只会看到连接断开，重连后会重新落一条，不会留下假就绪。
+	if a.sessions != nil {
+		id, name := sess.Device()
+		if err := a.sessions.Append(SessionRecord{
+			Session: sess.ID(),
+			NodeID:  id,
+			Device:  name,
+			Remote:  sess.Remote(),
+			Root:    root,
+			ReadyAt: nowMs(),
+			HubFP:   a.hubFP,
+		}); err != nil {
+			a.note(sess, "session_index_failed", map[string]any{"err": err.Error()})
+			return fmt.Errorf("会话索引写入失败: %w", err)
+		}
+	}
+
 	// T17（S32/D-163）：`next_reconcile_hint` **不再承诺一条重对账消息**。
 	//
 	// 消息闭集里没有 `contract/reconcile`（S32 决定不补），所以这里的话只能说到做得到的
@@ -175,18 +196,6 @@ func (a *Authenticator) runContract(conn net.Conn, seq *uint32, sess *Session, n
 	}
 	if err := sess.Transition(StateReady); err != nil {
 		return err
-	}
-	if a.sessions != nil {
-		id, name := sess.Device()
-		a.sessions.Append(SessionRecord{
-			Session: sess.ID(),
-			NodeID:  id,
-			Device:  name,
-			Remote:  sess.Remote(),
-			Root:    root,
-			ReadyAt: nowMs(),
-			HubFP:   a.hubFP,
-		})
 	}
 	return nil
 }

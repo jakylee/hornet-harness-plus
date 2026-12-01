@@ -187,6 +187,11 @@ func (l *TurnLedger) appendLocked(b []byte) error {
 	if _, err := l.file.Write(b); err != nil {
 		return err
 	}
+	// F-07：追加必须 fsync 后才算落盘。少了这一步，Settle 返回成功只代表
+	// 「写进了页缓存」，断电/强杀后这条去重记录消失，同一 intent_id 会被再跑一遍。
+	if err := l.file.Sync(); err != nil {
+		return err
+	}
 	l.lines += bytes.Count(b, []byte{'\n'})
 	if l.lines > l.compactAt*len(l.m)+l.compactAt {
 		return l.compactLocked()
@@ -215,6 +220,12 @@ func (l *TurnLedger) compactLocked() error {
 	if err := os.WriteFile(tmp, buf.Bytes(), 0o600); err != nil {
 		return err
 	}
+	// F-07：临时文件先 fsync 再换名，否则 rename 成功而内容为空是可能的（崩溃后
+	// 打开会按坏行拒绝启动）。此处用手写 open/write/sync，os.WriteFile 不带 Sync。
+	if err := syncAndClose(tmp, buf.Bytes()); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
 	if l.file != nil {
 		if err := l.file.Close(); err != nil {
 			return err
@@ -224,6 +235,8 @@ func (l *TurnLedger) compactLocked() error {
 	if err := os.Rename(tmp, l.path); err != nil {
 		return err
 	}
+	// rename 只改目录项，目录本身不 fsync 的话崩溃后可能回到旧文件（F-07）。
+	syncDirBestEffort(filepath.Dir(l.path))
 	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
@@ -231,6 +244,38 @@ func (l *TurnLedger) compactLocked() error {
 	l.file = f
 	l.lines = len(l.m)
 	return nil
+}
+
+// syncAndClose 把 b 写进 path 并 fsync 关句柄。
+func syncAndClose(path string, b []byte) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(b); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+// syncDirBestEffort 对目录做 fsync，失败只吞掉并留注释说明（F-07 的降级面）。
+//
+// Unix 上目录 fsync 让「刚新建 / 刚换名的文件」的目录项落盘，是崩溃后还能找到文件的
+// 前提。Windows 上目录句柄不可 Flush（规划 A-05），调用必然返回 Access denied；
+// 这里吞掉这个错误而不是让整个回合失败：目录项丢失的后果是「重启后该行不存在」，
+// 而文件内容本身已 fsync，不会出现「文件在、内容半截」。
+func syncDirBestEffort(dir string) {
+	f, err := os.Open(dir)
+	if err != nil {
+		return
+	}
+	_ = f.Sync()
+	_ = f.Close()
 }
 
 // prune 清掉超窗条目（只在内存里清；文件按 24h 由下次 `OpenTurnLedger` 重建）。

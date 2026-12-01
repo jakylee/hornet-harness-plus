@@ -20,6 +20,15 @@
         "internal/basecopy/l2/wire/auth.go",
         "internal/basecopy/l2/wire/turn.go"
       ]
+    },
+    {
+      "fork": "F-07",
+      "manifest": "patches/F-07-durability/fork-manifest.json",
+      "files": [
+        "internal/basecopy/l2/hubsvc/sessions.go",
+        "internal/basecopy/l2/hubsvc/ledger.go",
+        "internal/basecopy/l2/hubsvc/contract.go"
+      ]
     }
   ],
   "rules": {

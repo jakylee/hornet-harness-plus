@@ -10,6 +10,7 @@ package hubsvc
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -41,25 +42,38 @@ func OpenSessionIndex(dataDir string) (*SessionIndex, error) {
 	if err != nil {
 		return nil, err
 	}
+	// 新建文件的目录项要落盘，否则崩溃后可能「内容已 sync、文件不存在」（F-07）。
+	syncDirBestEffort(filepath.Dir(path))
 	return &SessionIndex{path: path, f: f}, nil
 }
 
 // Path 返回索引文件路径。
 func (s *SessionIndex) Path() string { return s.path }
 
-// Append 追加一条并 fsync。
-func (s *SessionIndex) Append(rec SessionRecord) {
+// Append 追加一条并 fsync，失败返回错误（F-07）。
+//
+// 为什么不再吞错：索引的用途是「重启后能回答这个会话什么时候就绪」。写失败却返回成功，
+// 等于让审计断点无法判定——链上说会话 ready，索引里没有这条，事后无法区分「丢了」
+// 与「本来就没有」。调用方据此 fail-closed（拒绝把会话算作就绪）。
+func (s *SessionIndex) Append(rec SessionRecord) error {
 	if s == nil || s.f == nil {
-		return
+		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	raw, err := json.Marshal(rec)
 	if err != nil {
-		return
+		return err
 	}
-	_, _ = s.f.Write(append(raw, '\n'))
-	_ = s.f.Sync()
+	b := append(raw, '\n')
+	n, err := s.f.Write(b)
+	if err != nil {
+		return err
+	}
+	if n != len(b) {
+		return io.ErrShortWrite
+	}
+	return s.f.Sync()
 }
 
 // Close 关闭文件。
