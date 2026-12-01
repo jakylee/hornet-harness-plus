@@ -55,6 +55,28 @@ jobs:
       - name: G-03 lifecycle
         run: go run ./tools/gate/g03_lifecycle
 
+  # G-04 / G-05 只用本仓库的装配代码与临时目录，模型调用走进程内脚本化提供方，
+  # 因此不需要上游挂载、也不需要真实模型密钥（判据不因环境而软化）。
+  g04-turn:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: G-04 turn
+        run: go run ./tools/gate/g04_turn
+
+  g05-model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: G-05 model
+        run: go run ./tools/gate/g05_model
+
   # gofmt 只查非复制区：internal/basecopy/ 必须与上游逐字一致（G-01 判定），
   # 上游文件本身不符合 gofmt，格式化会直接破坏逐字比对。
   gofmt:

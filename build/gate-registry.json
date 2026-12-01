@@ -40,17 +40,18 @@
       "id": "G-04",
       "name": "turn",
       "stage": 3,
-      "status": "planned",
+      "status": "active",
       "mount": "tools/gate/g04_turn",
-      "covers": ["准入拒绝不进提供方", "审批来源与参数绑定", "重放不重复结算", "终态表逐条命中", "任何 TypeError 不自动重放"]
+      "covers": ["准入拒绝不进提供方（终态 1）", "审批来源与参数绑定（回执验签 / 转发即失效 / 伪造被拒）", "重放不重复结算（终态 4）", "提供方失败退款且不计费（终态 6）", "任何 TypeError 不自动重放（持久队列标记）"],
+      "notes": "终态表 2/3/5/7/8/9 由底座实现与阶段 1/2 证据承担（2 与 7/8 属 `turn_id` 复用与取消路径，需帧级构造；3 属用户自证），本轮不在此门重复断言，见 docs/ops/stage3-evidence.md"
     },
     {
       "id": "G-05",
       "name": "model",
       "stage": 3,
-      "status": "planned",
+      "status": "active",
       "mount": "tools/gate/g05_model",
-      "covers": ["调用与回退的审批 / 预占 / 结算 / 退款", "unknown 对账", "槽位上限"]
+      "covers": ["调用与回退的审批 / 预占 / 结算 / 退款", "unknown 对账（不重试、不自动退款、进差异清单）", "槽位上限"]
     },
     {
       "id": "G-06",
@@ -130,9 +131,9 @@
     "gates": 13,
     "judgements": 15,
     "subjudges": 3,
-    "active": 4,
+    "active": 6,
     "skeleton": 0,
-    "planned": 11
+    "planned": 9
   },
   "notes": [
     "status 只取 planned | skeleton | active",

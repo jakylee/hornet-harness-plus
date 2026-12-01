@@ -3,6 +3,17 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.3.2] - 2026-12-01
+
+阶段 3 第一增量（`T-3-001`）：模型治理、准入与回合编排。契约仍为 `hbs/9`，帧与握手语义不变。
+
+- 新增 `internal/harness/modelgw`：提供方抽象、OpenAI 兼容真实提供方（错误按「未送达 / 明确失败 / 不确定」分类）、脚本化故障注入、唯一调用入口（核验租约 → 审批 → 预占 → 调用 → 计量 → 结算 / 退款 / `unknown`，回退逐跳重新审批）。
+- 新增 `internal/harness/admission`、`approvalref`、`reservation`、`selfcheck`：令牌桶 / 租户配额 / 会话上限 / 回合级槽位租约；Ed25519 回执签发与参数、额度绑定；`reserved → settled / refunded / unknown` 预占账本（append + fsync）；IC-02～IC-04 与 RC-01 / RC-03 只读对账。
+- F-02：准入插在 owner 解析之后、`recallMemory` 之前，拒绝落 `session/degraded` + `TypeError` + `reason=admission` 并保住连接；槽位租赁绑定回合上下文；回合计量改为可跳过治理层已写行。patch 只含 `turn.go` 三处，接口与装配开关放新增文件。
+- 计量写入点前移到结算处，`settled` 必能在 `cost/meter` 找到同 `turn_id`、同摘要的行；`unknown` 不自动重试、不自动退款。
+- 门禁 `G-04`（turn）、`G-05`（model）置 `active` 并入 CI 与 `tools/ci/check.sh`。
+- 证据：`docs/ops/stage3-evidence.md`。
+
 ## [0.3.1] - 2026-12-01
 
 缺陷修复与过程纪律补齐，不改变契约与门禁判据。

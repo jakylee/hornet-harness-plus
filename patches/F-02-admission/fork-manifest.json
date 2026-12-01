@@ -1,0 +1,30 @@
+{
+  "schema": "hornet-fork-manifest/1",
+  "fork": "F-02",
+  "source": {
+    "repo": "hornet-base",
+    "head": "cdba73dca5fbff16c9d2415a48546fb34f3073f5",
+    "snapshot": "2026-11-30",
+    "license": "Apache-2.0"
+  },
+  "import_rewrite": {
+    "from": "github.com/jakylee/hornet-base/internal/",
+    "to": "github.com/jakylee/hornet-harness-plus/internal/basecopy/"
+  },
+  "files": [
+    {
+      "target": "internal/basecopy/l2/hubsvc/turn.go",
+      "source": "internal/l2/hubsvc/turn.go",
+      "change": "在 owner 解析之后、recallMemory 之前插入唯一准入检查点（F-02）：拒绝即落 session/degraded、回 TypeError（准入带 reason=admission）、保住连接并 return，不写幂等记录、不计费；放行则 defer 归还租约；回合 ctx 创建后挂上租约；回合末计量改走 recordTurnMeter（治理提供方的账已在结算点写过，避免同一金额记两遍）",
+      "regression": "patches/F-02-admission/regression_test.go"
+    }
+  ],
+  "added": [
+    {
+      "target": "internal/basecopy/l2/hubsvc/admit_hook.go",
+      "note": "新增文件（上游没有对应源）：AdmitRequest / TurnLease / AdmitReject、三个装配开关（SetAdmission / SetLeaseRelease / SetProviderMetered）、租约在 ctx 上的载体（ContextWithTurnLease / TurnLeaseFrom）与 recordTurnMeter。策略不在本文件；登记在 build/fork-manifest.json 的 F-02 files 里，因无上游源不参与 patch 重放"
+    }
+  ],
+  "replay": "patches/F-02-admission/patch.diff",
+  "notes": "F-02 只加一个检查点，不改帧形状、不改 BeginTurn 语义。未装配准入钩子（SetAdmission(nil)）时 admitTurn 直接放行，回合循环与上游逐字一致——这让既有 G-02/G-03 的字节面保持不变。拒绝点选在 owner 解析之后：往前挪会把同会话第二 intent 误判成过载，往后挪会让拒绝落进回合内（未定义终态，A-01 §2.4）。"
+}

@@ -18,10 +18,25 @@ import (
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/hubsvc"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/health"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/modelgw"
 )
+
+// Options 是装配期的注入点：为零值即完全按配置装配。
+//
+// 只有门禁会用非零值：G-04/G-05 要注入「脚本化故障链」（超时、5xx、用量缺失），
+// 这些情形无法用生产配置表达，也不该为测试在生产配置里开口子。
+type Options struct {
+	// Chain 覆盖由配置推出的模型提供方链。
+	Chain []modelgw.Provider
+}
 
 // RunServer 以 Server 形态运行，直到收到中断信号或接入循环失败。
 func RunServer(ctx context.Context, cfg config.Config, version string, out io.Writer) error {
+	return RunServerWith(ctx, cfg, version, out, Options{})
+}
+
+// RunServerWith 与 RunServer 相同，但允许注入装配期依赖。
+func RunServerWith(ctx context.Context, cfg config.Config, version string, out io.Writer, opts Options) error {
 	if cfg.Server == nil {
 		return fmt.Errorf("缺少 server 配置")
 	}
@@ -53,6 +68,21 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 		_ = ledger.Close()
 		_ = sessions.Close()
 		_ = audit.Close()
+	}
+
+	// F-02：治理链也在监听之前装配。身份先取出来（Start 会重新加载同一份密钥文件），
+	// 这样预占账本与计量落盘的可用性同样卡在「端口打开之前」。
+	identity, err := admin.LoadOrCreate(ac.Keys)
+	if err != nil {
+		closeWrite()
+		return fmt.Errorf("服务器身份不可用: %w", err)
+	}
+	gov, err := openGovernance(cfg.Server, identity, audit, opts.Chain)
+	if err != nil {
+		closeWrite()
+		return fmt.Errorf("治理链装配失败: %w", err)
+	} else if gov != nil {
+		defer gov.Close()
 	}
 
 	h, err := hubsvc.Start(hubsvc.Options{Config: ac, Version: version})
@@ -103,6 +133,8 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 		MinClientVersion: cfg.Server.MinClientVersion,
 		MeterPath:        filepath.Join(ac.Data, "meters.ndjson"),
 		DataDir:          ac.Data,
+		// F-02：治理链装配出真实提供方时用它执行回合；nil 即回退 echo。
+		Provider: gov.TurnProvider(),
 	})
 	if err != nil {
 		closeWrite()

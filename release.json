@@ -1,18 +1,18 @@
 {
   "schema": "hornetharness-release/1",
-  "version": "0.3.1",
-  "tag": "v0.3.1",
+  "version": "0.3.2",
+  "tag": "v0.3.2",
   "date": "2026-12-01",
-  "stage": "阶段 2 已关闭，阶段 3（拓展层）未开工",
+  "stage": "阶段 3 进行中（第一增量 T-3-001 已落地）",
   "contract": "hbs/9",
   "changelog": "CHANGELOG.md",
   "gates": {
-    "active": ["G-00", "G-01", "G-02", "G-03"],
-    "planned": ["G-04", "G-05", "G-06", "G-07", "G-08", "G-09", "G-10", "G-11", "G-12"]
+    "active": ["G-00", "G-01", "G-02", "G-03", "G-04", "G-05"],
+    "planned": ["G-06", "G-07", "G-08", "G-09", "G-10", "G-11", "G-12"]
   },
   "ci": {
     "workflow": ".github/workflows/gates.yml",
-    "jobs": ["g00-docs", "g01-contract", "g02-slice", "g03-lifecycle", "gofmt", "go-vet", "staticcheck", "commit-lint", "unit-tests"]
+    "jobs": ["g00-docs", "g01-contract", "g02-slice", "g03-lifecycle", "g04-turn", "g05-model", "gofmt", "go-vet", "staticcheck", "commit-lint", "unit-tests"]
   },
-  "notes": "版本号跟随阶段出口；tag、本文件与 CHANGELOG 三者必须一致，阶段收口时同批更新。"
+  "notes": "版本号跟随阶段出口；tag、本文件与 CHANGELOG 三者必须一致，阶段收口时同批更新。阶段内的增量按修订号递增。"
 }

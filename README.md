@@ -48,17 +48,18 @@
 | 设计事实源 | `项目规划方案.md` V0.17 | 本仓库根 |
 | 工程规范 | `docs/standards/engineering.md` V3.0 | 入口 `AGENTS.md` |
 | 契约基线 | `hbs/9`（派生自 `hbs/8`，F-10）；77 批次 / 1108 例；七面 `face_digest` 三方校验 | `contract/`、`docs/adr/A-01-*.md` |
-| 版本 | 0.3.1（阶段 2 之后为缺陷修复与纪律补齐，不升阶段） | `CHANGELOG.md`、`release.json`、git tag |
-| 阶段进度 | 阶段 0、1、2 已出口并关闭；阶段 3 未开工 | `docs/ops/stage0-exit-review.md`、`stage1-exit-evidence.md`、`stage2-exit-evidence.md` |
-| 门禁 | G-00～G-03 `active`（4/13），G-04～G-12 `planned` | `build/gate-registry.json` |
-| CI | 四门 + `gofmt`、`go vet`、`staticcheck`、`commit-lint`、`-race` 单测与构建 | `.github/workflows/gates.yml` |
+| 版本 | 0.3.2（阶段 3 第一增量：模型治理与准入落地，不改契约） | `CHANGELOG.md`、`release.json`、git tag |
+| 阶段进度 | 阶段 0、1、2 已出口并关闭；阶段 3 进行中（第一增量 `T-3-001` 已落地，G-04 / G-05 转 `active`） | `docs/ops/stage0-exit-review.md`、`stage1-exit-evidence.md`、`stage2-exit-evidence.md`、`stage3-evidence.md` |
+| 门禁 | G-00～G-05 `active`（6/13），G-06～G-12 `planned` | `build/gate-registry.json` |
+| CI | 六门 + `gofmt`、`go vet`、`staticcheck`、`commit-lint`、`-race` 单测与构建 | `.github/workflows/gates.yml` |
 | 本地预检 | `sh tools/ci/check.sh`（`RACE=1` 追加竞态检测） | `tools/ci/check.sh` |
 | 决策 | D-01～D-16 已由 owner 裁决关闭，后续从 D-17 起 | 规划 §19、`.workmemory/decisions.md` |
 | 实施评判 | 阶段 0–2 通过；阶段 3 准入条件已收口，可开工 | `docs/ops/implementation-assessment-2026-12-01.md` |
 | 纪律检查 | 规则文本完备度高、执行保障中等（7.0/10）；P0 缺口见报告 | `docs/ops/discipline-review-2026-12-01.md` |
 | 工作记忆 | 结论与任务卡 | `.workmemory/` |
 
-* 阶段 2 四项遗留已分配：管理面计数器与 Windows 显式 DACL → `T-3-002`；`TypeError` 门禁化 → `T-3-001`（G-04）；断网重连进程级演练 → G-07（阶段 4）。证书轮换运维说明与安装器预建锁已在阶段 2 内完成；阶段 3 的粗压测随阶段 3 收口，不单独开卡。
+* 阶段 3 第一增量已收口：`modelgw`（提供方抽象 + 真实 HTTP 提供方 + 故障注入）、F-02 准入点与回合级槽位租约、`approval_ref` 签发与核验、`reserved / settled / refunded / unknown` 预占账本、计量写入点前移到结算处、只读对账；证据见 `docs/ops/stage3-evidence.md`。
+* 阶段 2 剩余遗留：管理面计数器与 Windows 显式 DACL → `T-3-002`；断网重连进程级演练 → G-07（阶段 4）。证书轮换运维说明与安装器预建锁已在阶段 2 内完成；`TypeError` 门禁化已随 G-04 落地。
 * 一次性材料在 `temp-docs/`，不构成事实源，也不入库。
 
 ## 许可与来源

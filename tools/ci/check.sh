@@ -48,5 +48,7 @@ go run ./tools/gate/g00_docs
 go run ./tools/gate/g01_contract -mode=ci
 go run ./tools/gate/g02_slice
 go run ./tools/gate/g03_lifecycle
+go run ./tools/gate/g04_turn
+go run ./tools/gate/g05_model
 
 echo '预检通过。'

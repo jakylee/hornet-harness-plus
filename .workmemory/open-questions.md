@@ -1,6 +1,6 @@
 # 未决问题与阶段出口
 
-版本：V1.2（2026-12-01）
+版本：V1.3（2026-12-01）
 
 状态：生效。
 
@@ -12,6 +12,7 @@
 | --- | --- | --- |
 | R1 | 2026-12-01 | 首版：记录 D-06 / D-08 / D-16 与阶段 0 签署项 |
 | R2 | 2026-12-01 | 阶段 1 / 阶段 2 出口签署后同步状态，关闭过期 pending 行 |
+| R3 | 2026-12-01 | 阶段 3 第一增量收口：G-04 / G-05 置 `active`，阶段 3 状态改「进行中」 |
 
 ***
 
@@ -34,7 +35,9 @@
 | G-01 contract | active | 逐字比对、patch 前向重放、向量零 diff、七面 A/B；CI 跑 `-mode=ci` |
 | G-02 slice | active | 本地与 CI 均跑；`tools/gate/g02_slice` |
 | G-03 lifecycle | active | 本地与 CI 均跑；`tools/gate/g03_lifecycle` |
-| G-04～G-12 | planned | 阶段 3 起逐项落地；registry 见 `build/gate-registry.json` |
+| G-04 turn | active | 本地与 CI 均跑；准入拒绝、回执绑定、重放不重复结算、失败退款 |
+| G-05 model | active | 本地与 CI 均跑；回退审批、`unknown` 对账、槽位上限 |
+| G-06～G-12 | planned | 阶段 3 起逐项落地；registry 见 `build/gate-registry.json` |
 
 ## 3 阶段出口记录
 
@@ -43,4 +46,4 @@
 | 阶段 0 | signed | 2026-12-01；评审 `docs/ops/stage0-exit-review.md`，闭包规模 `docs/ops/stage0-closure-report.md` |
 | 阶段 1 | signed | 证据 `docs/ops/stage1-exit-evidence.md` V1.3；九条全部通过 |
 | 阶段 2 | signed | 证据 `docs/ops/stage2-exit-evidence.md` V1.1；owner 2026-12-01 签署，阶段关闭 |
-| 阶段 3 | pending | 未开工；准入条件已收口，见 `docs/ops/implementation-assessment-2026-12-01.md` |
+| 阶段 3 | 进行中 | 第一增量 `T-3-001` 已收口（`0.3.2`），证据 `docs/ops/stage3-evidence.md`；出口待 `T-3-002`、`T-3-003` 与后半段门禁 |

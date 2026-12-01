@@ -42,6 +42,14 @@
         "internal/basecopy/l2/nodeclient/errs.go",
         "internal/basecopy/l2/nodeclient/source.go"
       ]
+    },
+    {
+      "fork": "F-02",
+      "manifest": "patches/F-02-admission/fork-manifest.json",
+      "files": [
+        "internal/basecopy/l2/hubsvc/turn.go",
+        "internal/basecopy/l2/hubsvc/admit_hook.go"
+      ]
     }
   ],
   "rules": {

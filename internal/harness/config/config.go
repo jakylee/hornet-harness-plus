@@ -43,6 +43,46 @@ type Server struct {
 	AdminListen      string       `json:"admin_listen"`
 	MinClientVersion string       `json:"min_client_version,omitempty"`
 	Admin            admin.Config `json:"admin"`
+	// Model 为空即以 echo 提供方运行（阶段 1/2 的形态），不装配模型治理。
+	Model *Model `json:"model,omitempty"`
+	// Admission 为空即按「不施加任何上限」运行：唯一准入点仍在，只是从不拒绝。
+	Admission *Admission `json:"admission,omitempty"`
+}
+
+// 模型提供方形态。
+const (
+	ProviderHTTP = "http"
+	ProviderFake = "fake"
+)
+
+// Model 是模型提供方配置。
+//
+// 不写默认端点、不写默认模型：缺了就是缺了，装配期拒启（config 校验）。
+type Model struct {
+	// Provider 取 `http`（OpenAI 兼容端点）或 `fake`（脚本化故障注入，只用于门禁与自测）。
+	Provider string `json:"provider"`
+	BaseURL  string `json:"base_url,omitempty"`
+	Model    string `json:"model,omitempty"`
+	// APIKeyEnv 是密钥所在的**环境变量名**，不是密钥本身：配置可入库存档，密钥不入库。
+	APIKeyEnv string `json:"api_key_env,omitempty"`
+	TimeoutMS int    `json:"timeout_ms,omitempty"`
+	// QuotaPerCall 是单次调用的预占额度（token 估算），进审批回执。
+	QuotaPerCall float64 `json:"quota_per_call,omitempty"`
+}
+
+// Admission 是准入检查点的部署参数。数值为 0 表示该项不施加。
+//
+// `budget_hard_tokens` 用指针区分「没写」（nil，不判硬限）与「写了 0」（零额度，全部拒）：
+// 这两件事在语义上相反，用 0 值兼表会把「零额度」悄悄变成「不限额」。
+type Admission struct {
+	RatePerSecond    float64  `json:"rate_per_second,omitempty"`
+	Burst            int      `json:"burst,omitempty"`
+	TenantQuota      int      `json:"tenant_quota,omitempty"`
+	QuotaWindowSec   int      `json:"quota_window_seconds,omitempty"`
+	MaxSessions      int      `json:"max_sessions,omitempty"`
+	MaxSlots         int      `json:"max_slots,omitempty"`
+	LeaseTTLSec      int      `json:"lease_ttl_seconds,omitempty"`
+	BudgetHardTokens *float64 `json:"budget_hard_tokens,omitempty"`
 }
 
 // Client 是 Client 形态的专属配置。HubFP 必填：没有固定服务器身份就不出站。
@@ -253,6 +293,34 @@ func (c Config) ValidateFor(mode, dir string) error {
 		if v := strings.TrimSpace(s.MinClientVersion); v != "" {
 			if _, ok := wire.ParseVersion(v); !ok {
 				return fmt.Errorf("%w: min_client_version 必须是严格 MAJOR.MINOR.PATCH（实得 %q）", ErrConfigMismatch, v)
+			}
+		}
+		// F-02：模型与准入是**可选段**，一旦出现就必须自洽。
+		//
+		// http 提供方缺 base_url 或 model 一律拒启：不猜厂商默认端点、不猜默认模型——
+		// 猜错等于把请求（含用户正文）发往计划外的地方。
+		if m := s.Model; m != nil {
+			switch m.Provider {
+			case ProviderHTTP:
+				if strings.TrimSpace(m.BaseURL) == "" || strings.TrimSpace(m.Model) == "" {
+					return fmt.Errorf("%w: model.provider=http 时 base_url 与 model 必填", ErrConfigMismatch)
+				}
+			case ProviderFake:
+				// 假提供方只用于门禁与自测，不需要地址。
+			default:
+				return fmt.Errorf("%w: model.provider 只接受 http / fake（实得 %q）", ErrConfigMismatch, m.Provider)
+			}
+			if m.QuotaPerCall < 0 || m.TimeoutMS < 0 {
+				return fmt.Errorf("%w: model.quota_per_call 与 timeout_ms 不能为负", ErrConfigMismatch)
+			}
+		}
+		if a := s.Admission; a != nil {
+			if a.RatePerSecond < 0 || a.Burst < 0 || a.TenantQuota < 0 || a.QuotaWindowSec < 0 ||
+				a.MaxSessions < 0 || a.MaxSlots < 0 || a.LeaseTTLSec < 0 {
+				return fmt.Errorf("%w: admission 各阈值不能为负（0 表示不施加）", ErrConfigMismatch)
+			}
+			if a.BudgetHardTokens != nil && *a.BudgetHardTokens < 0 {
+				return fmt.Errorf("%w: admission.budget_hard_tokens 不能为负", ErrConfigMismatch)
 			}
 		}
 	case ModeClient:

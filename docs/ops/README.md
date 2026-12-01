@@ -23,6 +23,7 @@
 | R8 | 2026-12-01 | L1 | 阶段 2 出口签署（V1.1 accepted），阶段 2 关闭 |
 | R9 | 2026-12-01 | L1 | 登记阶段 0–2 实施评判意见（复跑证据、问题清单与阶段 3 准入条件） |
 | R10 | 2026-12-01 | L1 | 补登 `stage1-entry-review.md`（此前遗漏）；登记文档与编码纪律完备性检查 |
+| R11 | 2026-12-01 | L1 | 登记阶段 3 第一增量证据（T-3-001，G-04 / G-05 转 active） |
 
 ***
 
@@ -39,6 +40,7 @@
 | `windows-service.md` | Windows SCM 服务、`hornetctl` 服务管理、安装 / 升级 / 卸载清单 | draft |
 | `stage1-entry-review.md` | 阶段 0 出口复核与阶段 1 准入确认 | signed |
 | `stage1-exit-evidence.md` | 阶段 1 九条出口条件证据 | signed（V1.3） |
+| `stage3-evidence.md` | 阶段 3 第一增量（T-3-001）交付与验收取证、门禁口径与已知边界 | draft |
 | `stage2-exit-evidence.md` | 阶段 2 九条出口条件证据、交付清单与遗留 | signed（V1.1） |
 | `stage0-exit-review.md` | 阶段 0 出口评审、D-04 签署值与移交事项 | signed |
 | `stage0-closure-report.md` | 阶段 0 复制闭包规模、F 改动面与 subtree 裁决输入 | draft |

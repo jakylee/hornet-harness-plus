@@ -1,0 +1,48 @@
+diff --git a/internal/basecopy/l2/hubsvc/turn.go b/internal/basecopy/l2/hubsvc/turn.go
+index 1d65608..bfd93ec 100644
+--- a/internal/basecopy/l2/hubsvc/turn.go
++++ b/internal/basecopy/l2/hubsvc/turn.go
+@@ -732,6 +732,25 @@ func (l *turnLoop) handleIntent(body map[string]any) bool {
+ 	if owner == "" {
+ 		owner = l.sess.DeviceID()
+ 	}
++	// F-02：HornetHarness 唯一准入检查点（规划 §6.2、ADR-01 §2.3）。
++	//
++	// 位置是钉死的：owner 解析之后、recallMemory 之前。往前挪会让同会话第二 intent 被
++	// 误判成过载（`BeginTurn` 的断连语义在前面），往后挪会让拒绝发生在回合内——那属于
++	// 未定义终态。已结算 replay 在上面就返回了，因此不经过这里，也不重复扣配额。
++	//
++	// 拒绝的三件事必须同时成立：落 `session/degraded`、回 `TypeError`、保住连接
++	// （与 `turn_id` 复用分支同形）；不写幂等记录、不计费。
++	lease, admitReject := l.a.admitTurn(l.sess, owner, intentID, turnID)
++	if admitReject != nil {
++		l.a.event(audit.TypeSessionDegraded, l.sess.DeviceID(), l.sess.ID(), owner, map[string]any{
++			"reason": "admission", "detail": admitReject.Reason, "code": admitReject.Code,
++			"intent_id": intentID, "turn_id": turnID,
++		})
++		_ = l.send(wire.TypeError, wire.ErrorBodyWithReason(admitReject.Code, admitReject.WireReason()))
++		return true
++	}
++	// 租约必须在任何出口归还：槽位等 TTL 回收会让后续回合白等一个租约周期。
++	defer l.a.releaseTurn(lease)
+ 	// P15.3：召回只在场景声明了 `settings.memory.default_recall` 时才发生；
+ 	// 命中摘要进本回合账本（这样"断言有依据"可被复算），正文仍留在记忆后端。
+ 	l.recallMemory(owner, text)
+@@ -739,6 +758,8 @@ func (l *turnLoop) handleIntent(body map[string]any) bool {
+ 	// 只记标记的话，"取消"要等到提供方自己返回才生效，模型钱已经花了；接上 ctx 后
+ 	// 取消能真断在途调用（HTTP/SSE），这是"取消能省钱"的唯一实现方式。
+ 	ctx, cancelTurn := context.WithCancel(context.Background())
++	// F-02：租约随 ctx 传进 `RunTurn` 与模型治理层；回退调用复用同一回合租约（A-02 §2.2）。
++	ctx = ContextWithTurnLease(ctx, lease)
+ 	l.setTurnCancel(cancelTurn)
+ 	defer func() {
+ 		l.setTurnCancel(nil)
+@@ -817,7 +838,7 @@ func (l *turnLoop) handleIntent(body map[string]any) bool {
+ 		l.a.event(audit.TypeProviderFallback, l.sess.DeviceID(), l.sess.ID(), owner, map[string]any{
+ 			"turn_id": turnID, "provider": rec.Provider, "reason": rec.FallbackReason,
+ 		})
+-	} else if err := l.a.recordMeter(rec, owner, l.sess.ID()); err != nil {
++	} else if err := l.a.recordTurnMeter(rec, owner, l.sess.ID()); err != nil {
+ 		l.a.event(audit.TypeSessionDegraded, l.sess.DeviceID(), l.sess.ID(), owner, map[string]any{
+ 			"reason": "meter_degraded", "detail": err.Error(),
+ 		})
