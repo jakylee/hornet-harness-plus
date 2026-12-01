@@ -30,6 +30,19 @@ jobs:
       - name: G-01 contract (offline)
         run: go run ./tools/gate/g01_contract -mode=ci
 
+  # G-02 只用本仓库的装配代码、CLI 与临时目录，另有随仓库入库的闭包样本
+  # （dist/cl-82d6baa780985283/，见 .gitignore 的白名单说明），因此 runner 不需要上游挂载。
+  # Linux 下探测监听端口用 ss / netstat（tools/gate/g02_slice/listen_linux.go）。
+  g02-slice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: G-02 slice
+        run: go run ./tools/gate/g02_slice
+
   # G-03 不需要上游挂载：它只用本仓库的 CLI 与临时工作目录，
   # 因此 CI 与开发机跑同一条命令（判据不因环境而软化）。
   g03-lifecycle:
@@ -41,6 +54,35 @@ jobs:
           go-version: "1.22"
       - name: G-03 lifecycle
         run: go run ./tools/gate/g03_lifecycle
+
+  # gofmt 只查非复制区：internal/basecopy/ 必须与上游逐字一致（G-01 判定），
+  # 上游文件本身不符合 gofmt，格式化会直接破坏逐字比对。
+  gofmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: gofmt (non-copy)
+        run: |
+          unformatted="$(gofmt -l cmd internal/harness patches tools)"
+          if [ -n "$unformatted" ]; then
+            echo "以下文件未通过 gofmt："
+            echo "$unformatted"
+            exit 1
+          fi
+          echo "gofmt: 非复制区全部通过"
+
+  go-vet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: go vet
+        run: go vet ./...
 
   unit-tests:
     runs-on: ubuntu-latest

@@ -1,31 +1,46 @@
-# 未决问题
+# 未决问题与阶段出口
 
-版本：V1.1（2026-12-01）
+版本：V1.2（2026-12-01）
 
 状态：生效。
 
-> 2026-12-01 owner 已关闭 D-01～D-16，详见 `decisions.md` 与规划 §19。当前无阻塞阶段 0 的未决项；D-04 的工期在阶段 0 闭包规模报告后重签。
+范围：跨 Agent 的未决事项、决策状态与阶段出口记录；只记状态与指针，结论以《项目规划方案》§19 与 `decisions.md` 为准。
+
+变更记录：
+
+| # | 日期 | 摘要 |
+| --- | --- | --- |
+| R1 | 2026-12-01 | 首版：记录 D-06 / D-08 / D-16 与阶段 0 签署项 |
+| R2 | 2026-12-01 | 阶段 1 / 阶段 2 出口签署后同步状态，关闭过期 pending 行 |
+
+***
+
+## 1 未决事项
+
+当前无阻塞阶段 3 的未决项。D-01～D-16 已由 owner 裁决关闭，结论见 `decisions.md` 与规划 §19；后续决策从 D-17 起。
 
 | 编号 | 问题 | 结论 |
 | --- | --- | --- |
-| D-06 | 平台优先级 | 修改为 Windows Server 优先，随后 Linux Server + Windows/Linux Client |
-| D-08 | 浏览器写面、插件运行时、长期记忆编排 | 修改为拓展层实现；复用底座插件包与 `memory*`，不引入第二套协议/身份/存储 |
-| D-16 | 复制代码命名 | 保留上游命名；G-01 逐字比对，不再要求 rename-map |
+| D-06 | 平台优先级 | Windows Server 优先，随后 Linux Server + Windows/Linux Client |
+| D-08 | 浏览器写面、插件运行时、长期记忆编排 | 拓展层实现；复用底座插件包与 `memory*`，不引入第二套协议 / 身份 / 存储 |
+| D-16 | 复制代码命名 | 保留上游命名；G-01 逐字比对，不要求 rename-map |
 
-关闭后已同步：`decisions.md` 状态、规划 §19、当日日志与 ADR 索引。后续若出现新决策，按 D-17 起递增。
-
-## 阶段 0 签署记录
+## 2 决策与门禁状态
 
 | 项 | 状态 | 说明 |
 | --- | --- | --- |
-| A-01～A-07 | accepted | owner 于 2026-12-01 签署；ADR 索引已同步 |
-| `hbs/9` 变更清单 | frozen | 三项差异与冻结程序已签；77 批次 / 1108 例重签，全量 `vector_sha256` 入库 |
-| `hbs/9` 冻结 | frozen | `face_digest` 已补齐七面并三方校验（2026-12-01）；产物 `contract/conformance/A.json`、`B.json` |
-| D-04 重估 | signed | 插件 3–4、记忆（含 durable）6–8、Web 2–3；阶段 3 合计 19–25；总计 50–70 工程日 |
-| A-06 subtree 裁决 | signed | 默认复制闭包，不启用 `git subtree` |
-| G-00 docs | active | `tools/gate/g00_docs` 本地通过，`.github/workflows/gates.yml` 已接入 |
-| G-01 contract | skeleton | 检查器通过；patch 前向重放与 CI 属阶段 1 |
-| Unix 锁 | passed | WSL `Ubuntu-22.04` 实机四项断言通过 |
-| Windows 服务清单 | done | `docs/ops/windows-service.md` 已落稿，实现属阶段 5 |
-| 阶段 0 出口 | signed | 2026-12-01；评审见 `docs/ops/stage0-exit-review.md` |
-| 阶段 1 出口 | pending | 证据 V1.2 九条通过；待 owner 签署 |
+| D-01～D-16 | closed | owner 2026-12-01 裁决；D-04 按三项重估签署（阶段 3 19–25、总计 50–70 工程日） |
+| G-00 docs | active | 本地与 CI 均跑；`tools/gate/g00_docs` |
+| G-01 contract | active | 逐字比对、patch 前向重放、向量零 diff、七面 A/B；CI 跑 `-mode=ci` |
+| G-02 slice | active | 本地与 CI 均跑；`tools/gate/g02_slice` |
+| G-03 lifecycle | active | 本地与 CI 均跑；`tools/gate/g03_lifecycle` |
+| G-04～G-12 | planned | 阶段 3 起逐项落地；registry 见 `build/gate-registry.json` |
+
+## 3 阶段出口记录
+
+| 阶段 | 状态 | 说明 |
+| --- | --- | --- |
+| 阶段 0 | signed | 2026-12-01；评审 `docs/ops/stage0-exit-review.md`，闭包规模 `docs/ops/stage0-closure-report.md` |
+| 阶段 1 | signed | 证据 `docs/ops/stage1-exit-evidence.md` V1.3；九条全部通过 |
+| 阶段 2 | signed | 证据 `docs/ops/stage2-exit-evidence.md` V1.1；owner 2026-12-01 签署，阶段关闭 |
+| 阶段 3 | pending | 未开工；准入条件已收口，见 `docs/ops/implementation-assessment-2026-12-01.md` |

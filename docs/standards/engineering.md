@@ -1,6 +1,6 @@
 # HornetHarness 工程规范 — 文档、编码与工作记忆
 
-版本：V2.7（2026-12-01）
+版本：V2.8（2026-12-01）
 
 状态：生效。本文件是**过程纪律**，不是设计文档，不构成设计事实源。
 
@@ -24,6 +24,7 @@
 | R8 | 2026-12-01 | §3.9、§3.10、§5.2 | L1 | 与规划 V0.15 对齐：D-16 保留上游命名；新增 G-12 拓展层门禁与测试要求 |
 | R9 | 2026-12-01 | §3.6 | L1 | 与 A-05、阶段 0 spike 对齐：Windows 以 `MoveFileEx(MOVEFILE_WRITE_THROUGH)` 替代目录 fsync |
 | R10 | 2026-12-01 | §3.1 | L1 | 与 A-06 对齐：`internal/basecopy/` 未登记文件不执行本地 gofmt，字节以源快照为准 |
+| R11 | 2026-12-01 | §5.1、§5.2 | L1 | 预检命令改为非复制区 `gofmt`（与 CI 同一条）；CI 分层补四门、`gofmt`、`go vet` 与构建，`staticcheck` 标注为待接入 |
 
 ***
 
@@ -351,11 +352,13 @@ PR 描述必须包含：
 提交前必须运行（命令以 `build/gate-mount.json` 挂载为准）：
 
 ```
-gofmt -l .
+gofmt -l cmd internal/harness patches tools
 go vet ./...
 staticcheck ./...
 go test -race ./...
 ```
+
+`gofmt` 只查非复制区：`internal/basecopy/` 的字节以源快照为准（§3.1、A-06），格式化会破坏 G-01 逐字比对；CI 用同一条命令。`staticcheck` 当前只在本地要求，未入 CI——接入前须在 Windows 与 Linux 两侧各跑一次全绿，不许挂了却没跑过。
 
 并按改动范围运行对应门禁：契约改动跑 G-01；回合 / 模型改动跑 G-04/G-05；拓展层改动跑 G-12；备份改动跑 G-06/G-07；自洽改动跑 G-11。
 
@@ -363,9 +366,9 @@ go test -race ./...
 
 | 层 | 内容 | 对应门禁 |
 | --- | --- | --- |
-| fast | 格式、vet、staticcheck、单元测试 | G-00 |
-| contract | `hbs/9` 基线向量零 diff、F-10 差异清单、未登记分叉文件逐字一致、`fork-manifest` 完整 | G-01 |
-| integration | 真实 echo、形态装配、审计落盘 | G-02、G-03 |
+| fast | `gofmt`（非复制区）、`go vet`、单元测试、构建；`staticcheck` 待接入 | G-00 |
+| contract | `hbs/9` 基线向量零 diff、F-10 差异清单、未登记分叉文件逐字一致、`fork-manifest` 完整 | G-01（CI 跑 `-mode=ci` 离线判据） |
+| integration | 真实 echo、形态装配、审计落盘、生命周期与实例锁 | G-02、G-03 |
 | turn / model | 准入、审批、预占结算、槽位 | G-04、G-05 |
 | extension | 插件、Web 控制台、长期记忆 | G-12 |
 | ops | 备份、恢复、自洽、资源、安全、发布 | G-06 至 G-11 |

@@ -14,6 +14,7 @@
 | --- | --- | --- | --- |
 | R1 | 2026-12-01 | L1 | 首版：九条出口条件逐条取证，交付与遗留登记 |
 | R2 | 2026-12-01 | L1 | owner 签署：九条通过，阶段 2 关闭，遗留项移交给阶段 3 及以后 |
+| R3 | 2026-12-01 | L1 | 出口后补记：CI 由三门扩为四门并加 `gofmt` / `go vet`；签署判定与九条结论不变 |
 
 ***
 
@@ -58,6 +59,8 @@
 | G-03 lifecycle | active | PASS（init 预建锁与权限、`admin_listen` 回环、退出码 3/4、形态冲突拒启、跨进程排他、liveness/readiness 分层、只读 status、锁释放顺序、锁被删或被换拒启、优雅退出） |
 
 `build/gate-registry.json`：active 4 / skeleton 0 / planned 11。CI（`.github/workflows/gates.yml`）已接入 G-00、G-01（`-mode=ci`）、G-03、全量 `go test` 与 `go build`。
+
+补记（2026-12-01，出口后）：CI 已补 `g02-slice`、`gofmt`（只查非复制区）与 `go-vet` 三个作业，现在是四门加格式与静态检查。G-02 依赖的闭包样本 `dist/cl-82d6baa780985283/` 随仓库入库，Linux runner 无需上游挂载即可跑；签署时「三门」的表述在补记前是准确的，签署判定本身不变。
 
 ## 四、遗留与移交
 
