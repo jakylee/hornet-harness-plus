@@ -1,6 +1,6 @@
 # 阶段 0 复制闭包规模报告
 
-版本：V0.1（2026-12-01）
+版本：V0.2（2026-12-01）
 
 状态：生效（阶段 0 证据；D-04 重估输入）。
 
@@ -13,6 +13,7 @@
 | # | 日期 | 类型 | 摘要 |
 | --- | --- | --- | --- |
 | R1 | 2026-12-01 | L3 | 首版：闭包规模、F 改动面与 subtree 裁决 |
+| R2 | 2026-12-01 | L3 | 补实际复制结果：69 包 / 146 文件 / 29,977 行；F-10 三文件；向量 77 批次 / 1108 例 |
 
 ***
 
@@ -74,3 +75,23 @@ D-04 工期重估必须分列三项，不得合并：
 3. Web 控制台：loopback / token / Origin、管理面代理、Client intent 转发。
 
 本报告只给可复算规模与改动面，不替代 owner 的工期裁决；重估前不对外承诺。
+
+## 6 实际复制结果（2026-12-01）
+
+最小复制闭包已落盘到 `internal/basecopy/`：
+
+| 项 | 值 |
+| --- | --- |
+| 包数 | 69 |
+| 非测试 Go 文件 | 146 |
+| 行数 | 29,977 |
+| 源 HEAD | `cdba73dca5fbff16c9d2415a48546fb34f3073f5` |
+| 许可 | Apache-2.0，`internal/basecopy/LICENSE` |
+| import 改写 | `github.com/jakylee/hornet-base/internal/` → `github.com/jakylee/hornet-harness-plus/internal/basecopy/` |
+| F 修改 | F-10 三个文件：`l2/wire/resume.go`、`l2/wire/auth.go`、`l2/wire/turn.go` |
+| 构建 | `go build ./internal/...` 通过 |
+| 回归 | `go test ./patches/F-10-hbs9` 通过；patch 可反向校验 |
+
+`hbs/9` 向量已重签：77 批次 / 1108 例，`gen_catalog --check` 通过；全量 `vector_sha256` 已写入 `contract/freeze-baseline.json`，`face_digest` 待 A/B conformance 产物后补。
+
+复制记录见 `internal/basecopy/COPY-RECORDS.json`；F 清单见 `build/fork-manifest.json`。

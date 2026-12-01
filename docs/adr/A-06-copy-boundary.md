@@ -34,6 +34,7 @@
 
 * F 修改一律内联到 `internal/basecopy` 对应文件，文件随即移出纯复制集合。
 * 未登记文件不得改动；必须改时先立 F 号与 ADR。
+* 纯复制区不执行本地 `gofmt`：上游字节是 G-01 的比对锚点，重排会被判为漂移。已登记 F 文件与 `internal/harness/` 按工程规范格式化。
 * `cmd/` 整体不入复制区；单入口 `cmd/hornetharness` 由 S-01 重写。
 * 不恢复 `rename-map.json` 机制（D-16）。
 
@@ -94,7 +95,7 @@
 
 1. 读 `build/fork-manifest.json`；缺失即失败。
 2. 对 `internal/basecopy/` 每个文件：
-   * 不在任何 manifest：与源快照文件逐字哈希比对；不一致即失败。
+   * 不在任何 manifest：先按 `build/fork-manifest.json` 的 `import_rewrite` 做唯一一次 import 前缀替换，再与源快照文件逐字哈希比对；除该替换外不得归一化。
    * 在某个 manifest：检查该 F 的 `patch.diff` 可重放、`regression_test.go` 通过、manifest 字段完整；任一缺失即失败。
 3. 对 `contract/vectors`：与 `hbs/9` 冻结基线逐字节比对；差异清单只允许 `ProtoVersion`、hello `app_version`、错误帧 `reason`。
 4. 两步分开输出：对 `hbs/8` 快照的比对证明未改路径未漂移；对 `hbs/9` 冻结清单的比对证明新契约自身一致。
@@ -158,7 +159,7 @@ DSH 根许可为 MIT（Copyright (c) 2026 DeepSeek）；`vendor/` 下的 Cordis 
 
 | 门禁 / 测试 | 判据 |
 | --- | --- |
-| G-01 | manifest 缺失失败；未登记文件逐字一致；已登记 patch 可重放且回归通过；`hbs/9` 差异仅三项 |
+| G-01 | manifest 缺失失败；未登记文件按 `import_rewrite` 归一后逐字一致；已登记 patch 可重放且回归通过；`hbs/9` 差异仅三项 |
 | 规模报告 | 包数、文件数、行数、F 改动面可复算 |
 | 许可检查 | 每个复制模块有许可结论；发布包含声明 |
 | re-sync 演练 | 重复制 + 重放 patch + 向量 + G-01/G-02 全通过 |
