@@ -28,6 +28,7 @@ import (
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/admin"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/app"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/clientrt"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/wire"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/devicecheck"
 )
@@ -219,6 +220,55 @@ func main() {
 	if err != nil || snap.Pending != 0 || snap.BodyMissing != 0 {
 		fail("收工后 outbox 快照应为空（pending=%d body_missing=%d）: %v", snap.Pending, snap.BodyMissing, err)
 	}
+
+	// 5c. F-10：程序版本门槛（`min_client_version`，ADR-01 §2.6）。
+	//
+	// 判据是三条可观测事实：握手期就被拒（不是连上再说）、对端回执带 `reason=version`、
+	// 审计里同样落下 `reason=version`。门槛抬到 9.9.9（远高于本端程序版本），
+	// 跑一条 echo 必须失败。
+	cancel()
+	select {
+	case err := <-srvErr:
+		if err != nil {
+			fail("Server 退出报错: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		fail("Server 未在期限内退出（版本门槛段无法复用端口）")
+	}
+	scfg.Server.MinClientVersion = "9.9.9"
+	addrVer, err := freeAddr()
+	if err != nil {
+		fail("挑空闲端口失败: %v", err)
+	}
+	scfg.Server.Admin.Listen = addrVer
+	if err := config.Save(serverDir, scfg); err != nil {
+		fail("写 min_client_version 配置: %v", err)
+	}
+	ccfg.Client.HubAddr = addrVer
+	if err := config.Save(clientDir, ccfg); err != nil {
+		fail("写 client hub_addr: %v", err)
+	}
+	ctx, cancel = context.WithCancel(context.Background())
+	srvErr = make(chan error, 1)
+	go func() { srvErr <- app.RunServer(ctx, scfg, "gate", os.Stdout) }()
+	if err := waitAddr(addrVer, 10*time.Second); err != nil {
+		fail("版本门槛 Server 未在期限内监听 %s: %v", addrVer, err)
+	}
+	refusedBefore := countAuditType(auditPath, "handshake/refused")
+	errVer := app.RunClient(ccfg, "version echo", io.Discard)
+	if errVer == nil {
+		fail("程序版本低于 min_client_version=9.9.9 的客户端未被拒")
+	}
+	if !strings.Contains(errVer.Error(), "AUTH_FAILED") || !strings.Contains(errVer.Error(), wire.ReasonVersion) {
+		fail("版本拒绝的对外信息不对（期望 AUTH_FAILED 且带 reason=version）：%v", errVer)
+	}
+	// 审计口径只存 payload 摘要（不落明文），所以这里判"拒绝事件确实进链且带摘要"；
+	// 明文 reason 由上面那条客户端断言覆盖。两条合起来才是 ADR-01 §2.6 的两处要求。
+	if err := waitAuditRefused(auditPath, refusedBefore, 5*time.Second); err != nil {
+		fail("审计链未新增 handshake/refused: %v", err)
+	}
+	// 门槛清掉，后面的 TLS 段继续按"不限制"跑。
+	scfg.Server.MinClientVersion = ""
 
 	// 6. TLS 仅加密：换证书重起 Server，Client 走 TLS 再跑一条 echo。
 	//
@@ -468,7 +518,7 @@ func main() {
 	}
 	fcancel()
 
-	fmt.Printf("g02_slice: PASS（echo 回合、TLS echo、审计链 %d 行、会话索引、回合账本、形态装配、启动顺序、CLI echo、Client 无监听、写链失败不监听、F-04 持久队列常驻）\n", len(lines))
+	fmt.Printf("g02_slice: PASS（echo 回合、TLS echo、审计链 %d 行、会话索引、回合账本、形态装配、启动顺序、CLI echo、Client 无监听、写链失败不监听、F-04 持久队列常驻、F-10 版本门槛）\n", len(lines))
 }
 
 func buildCLI(repo, root string) (string, error) {
@@ -610,4 +660,42 @@ func waitOutboxDrained(dir string, d time.Duration) error {
 	}
 	snap, err := clientrt.Peek(dir)
 	return fmt.Errorf("期限内仍有积压 pending=%d body_missing=%d: %v", snap.Pending, snap.BodyMissing, err)
+}
+
+// countAuditType 数审计链里某类事件出现了几次。
+//
+// 审计口径只落 payload 摘要（`audit.PayloadDigest`），明文 `reason` 不进链，
+// 因此"拒绝是否落审计"只能按事件类型的条数增量判，不能按字段值搜。
+func countAuditType(path, typ string) int {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		var rec struct {
+			Type string `json:"type"`
+		}
+		if err := json.Unmarshal([]byte(line), &rec); err == nil && rec.Type == typ {
+			n++
+		}
+	}
+	return n
+}
+
+// waitAuditRefused 等 handshake/refused 的条数超过基线：拒绝必须进链，且带 payload 摘要。
+func waitAuditRefused(path string, before int, d time.Duration) error {
+	deadline := time.Now().Add(d)
+	for {
+		if countAuditType(path, "handshake/refused") > before {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("期限内 handshake/refused 未增加（基线 %d）", before)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }

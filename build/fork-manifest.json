@@ -18,7 +18,9 @@
       "files": [
         "internal/basecopy/l2/wire/resume.go",
         "internal/basecopy/l2/wire/auth.go",
-        "internal/basecopy/l2/wire/turn.go"
+        "internal/basecopy/l2/wire/turn.go",
+        "internal/basecopy/l2/wire/version.go",
+        "internal/basecopy/l2/hubsvc/auth.go"
       ]
     },
     {

@@ -94,6 +94,8 @@ func RunServer(ctx context.Context, cfg config.Config, version string, out io.Wr
 		SceneDigest: sceneDigest(ac.Repo, closure.ClosureID),
 		VisibleCaps: []string{"echo"},
 		ToolsAllow:  toolsAllow(ac.Repo, closure.ClosureID),
+		// F-10：最低客户端版本（配置已校验过格式；空即不限制）。
+		MinClientVersion: cfg.Server.MinClientVersion,
 		MeterPath:   filepath.Join(ac.Data, "meters.ndjson"),
 		DataDir:     ac.Data,
 	})

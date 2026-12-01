@@ -819,7 +819,14 @@ func refuseErr(body map[string]any) error {
 	if code == "" {
 		code = "AUTH_FAILED"
 	}
-	// 不臆造原因：Hub 刻意不告诉客户端"错在哪"，客户端也不该假装知道。
+	// `hbs/9`（F-10）：错误回执可带 `reason`，闭集是 admission / backup_drain /
+	// version / provider_failed。带上它的意义只有一条：让升级期那类"版本太低"的拒绝
+	// 在客户端一眼可见，而不是让人去服务器审计里猜。
+	//
+	// 不带 reason 时措辞与上游逐字一致，也不会凭猜补一个值。
+	if reason, _ := body["reason"].(string); reason != "" {
+		return fmt.Errorf("%s(%s)：认证被拒（细节只在对端审计里）", code, reason)
+	}
 	return fmt.Errorf("%s：认证被拒（细节只在对端审计里）", code)
 }
 

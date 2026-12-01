@@ -30,6 +30,18 @@
       "source": "internal/l2/wire/turn.go",
       "change": "新增 ErrorBodyWithReason；ErrorBody 缺省形状不变",
       "regression": "patches/F-10-hbs9/regression_test.go"
+    },
+    {
+      "target": "internal/basecopy/l2/hubsvc/auth.go",
+      "source": "internal/l2/hubsvc/auth.go",
+      "change": "MinClientVersion 选项与 Authenticator 字段；hello proto 校验之后、设备注册表之前校验程序版本（ADR-01 §2.6 插入点）；拒绝拆出 refuseWith 以让对外帧带 reason；failKey 把 version 排除在设备退避之外",
+      "regression": "patches/F-10-hbs9/regression_test.go"
+    }
+  ],
+  "added": [
+    {
+      "target": "internal/basecopy/l2/wire/version.go",
+      "note": "新增文件（上游没有对应源）：严格 MAJOR.MINOR.PATCH 解析、三元组比较、ReasonVersion 常量与 hello.app_version 读取；登记在 build/fork-manifest.json 的 F-10 files 里，因无上游源不参与 patch 重放"
     }
   ],
   "replay": "patches/F-10-hbs9/patch.diff",

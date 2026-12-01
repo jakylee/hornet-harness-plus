@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/admin"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/wire"
 )
 
 const (
@@ -235,6 +236,15 @@ func (c Config) ValidateFor(mode, dir string) error {
 		}
 		if strings.TrimSpace(s.Admin.ClosureID) == "" {
 			return fmt.Errorf("%w: closure_id 必填", ErrConfigMismatch)
+		}
+		// F-10（ADR-01 §2.6）：`min_client_version` 可选，一旦出现必须是严格 X.Y.Z。
+		//
+		// 在这里拒启而不是留到握手期才判：配置写错是**部署期**问题，让 Server 起不来
+		// 比让它的每一个客户端都在握手时被拒更像话——后者看起来像客户端的问题。
+		if v := strings.TrimSpace(s.MinClientVersion); v != "" {
+			if _, ok := wire.ParseVersion(v); !ok {
+				return fmt.Errorf("%w: min_client_version 必须是严格 MAJOR.MINOR.PATCH（实得 %q）", ErrConfigMismatch, v)
+			}
 		}
 	case ModeClient:
 		if c.Client == nil {

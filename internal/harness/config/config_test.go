@@ -81,3 +81,34 @@ func TestValidateRejectsForeignDataRoot(t *testing.T) {
 		t.Fatalf("缺 closure_id 必须拒启，实际 %v", err)
 	}
 }
+
+// F-10（ADR-01 §2.6）：`min_client_version` 可选；一旦出现必须是严格 X.Y.Z，否则拒启。
+//
+// 判据放在装配前而不是握手期：配置写错是部署期问题，让 Server 起不来比让每一个客户端
+// 在握手时被拒更像话——后者看起来像客户端的问题。
+func TestValidateMinClientVersion(t *testing.T) {
+	dir := t.TempDir()
+	if err := Init(dir, ModeServer, Default(dir, ModeServer, dir, "cl-test")); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 缺省 = 不限制。
+	if err := c.ValidateFor(ModeServer, dir); err != nil {
+		t.Fatalf("min_client_version 缺省应通过: %v", err)
+	}
+	for _, ok := range []string{"0.1.0", "1.2.3", "10.0.0"} {
+		c.Server.MinClientVersion = ok
+		if err := c.ValidateFor(ModeServer, dir); err != nil {
+			t.Fatalf("合法值 %q 被拒: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"1.2", "1.2.3.4", "01.2.3", "1.2.3-rc1", "v1.2.3"} {
+		c.Server.MinClientVersion = bad
+		if err := c.ValidateFor(ModeServer, dir); !errors.Is(err, ErrConfigMismatch) {
+			t.Fatalf("非法值 %q 必须拒启，实际 %v", bad, err)
+		}
+	}
+}

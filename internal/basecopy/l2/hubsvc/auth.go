@@ -66,6 +66,10 @@ type Authenticator struct {
 	// 只有端侧 hello 也声明且本端在此清单内的特性才回声进 welcome。
 	features []string
 
+	// minClientVersion 是允许接入的最低客户端程序版本（F-10）；空表示不限制。
+	// 已在装配期校验过格式（非法即拒启），这里只做比较。
+	minClientVersion string
+
 	// sceneDigest 是闭包锁里的场景摘要；空值时心跳用 SceneDigestUnset 占位。
 	sceneDigest string
 	// hbEvery/hbLimit 为 0 时取 heartbeat 包常量（测试注入更短节奏，生产不改默认）。
@@ -184,6 +188,12 @@ type AuthOptions struct {
 	// 缺省为空 → `features` 键不出现，字节与旧版逐字相同。
 	Features []string
 
+	// MinClientVersion 是允许接入的最低客户端程序版本（F-10、ADR-01 §2.6）。
+	//
+	// 空表示不限制（字节面与上游一致）。非空时必须是严格 `MAJOR.MINOR.PATCH`——
+	// 装配层负责校验"配置本身合法"（非法即拒启），这里只负责"比较"。
+	MinClientVersion string
+
 	// SceneDigest 是闭包锁里的场景摘要（`closure.lock` 的 `scene_digest`）。
 	SceneDigest string
 
@@ -283,7 +293,9 @@ func NewAuthenticator(o AuthOptions) (*Authenticator, error) {
 		sessions: o.Sessions, log: o.Log, sceneRef: o.SceneRef, closureID: o.ClosureID,
 		compRoot: o.CompRoot, hubFP: o.Identity.Fingerprint, visibleCaps: o.VisibleCaps,
 		features: append([]string(nil), o.Features...),
-		sceneDigest: o.SceneDigest, hbEvery: o.HeartbeatInterval, hbLimit: o.HeartbeatTimeout,
+		// F-10：最低客户端版本（已由装配层校验过格式，非法即拒启）。
+		minClientVersion: o.MinClientVersion,
+		sceneDigest:      o.SceneDigest, hbEvery: o.HeartbeatInterval, hbLimit: o.HeartbeatTimeout,
 		writeBudget:    o.WriteBudget,
 		idleTimeout:    o.IdleTimeout,
 		creditWait:     o.CreditWaitTimeout,
@@ -463,6 +475,31 @@ func (a *Authenticator) Handle(conn net.Conn) {
 		a.refuse(conn, sess, "hello_proto_mismatch", "hello 自报协议版本与本端不符",
 			map[string]any{"node_id": nodeID, "peer_proto": hp})
 		return
+	}
+
+	// F-10（ADR-01 §2.6）：程序版本校验紧跟在协议版本之后、**设备注册表之前**。
+	//
+	// 顺序的两条理由：版本不是凭据，不需要先查注册表；而排在协议版本之后，是因为
+	// "协议对不上"比"程序太旧"更根本——协议不符时连 app_version 这个键存不存在都说不准。
+	//
+	// `min_client_version` 缺省（空）表示不限制，此时整段不执行，字节面与上游一致。
+	if min := a.minClientVersion; min != "" {
+		got := wire.HelloAppVersion(hello)
+		ok, valid := wire.VersionAtLeast(got, min)
+		if !valid {
+			// 缺失或格式非法：与"版本太低"共用 reason=version（闭集只有这一个值），
+			// 靠 detail 与审计字段区分两种成因。
+			a.refuseWith(conn, sess, wire.ReasonVersion, "version",
+				"hello.app_version 缺失或不是严格 MAJOR.MINOR.PATCH",
+				map[string]any{"node_id": nodeID, "app_version": got, "min_client_version": min})
+			return
+		}
+		if !ok {
+			a.refuseWith(conn, sess, wire.ReasonVersion, "version",
+				"客户端程序版本低于 min_client_version",
+				map[string]any{"node_id": nodeID, "app_version": got, "min_client_version": min})
+			return
+		}
 	}
 
 	// 走到这里说明首帧是合法 `hello`：本次连接不算"垃圾连接"，不记限速。
@@ -646,12 +683,21 @@ func (a *Authenticator) Handle(conn net.Conn) {
 // 的后果是"老客户端试 5 次续连 → 该设备进 10 分钟退避 → 连全握手也进不去"，
 // 把一个可解释的版本差变成一次说不清的连不上。拒绝仍然落审计（`peer_proto` 在案）。
 func (a *Authenticator) refuse(conn net.Conn, sess *Session, reason, detail string, fields map[string]any) {
+	a.refuseWith(conn, sess, "", reason, detail, fields)
+}
+
+// refuseWith 是拒绝的唯一实现：`wireReason` 非空时对外错误帧带 `reason`（`hbs/9`）。
+//
+// 为什么把 `reason` 与内部 `reason` 分成两个参数：内部那个是审计口径（`backoff`、`device`、
+// `hello_proto_mismatch` …），远多于 ADR-01 §2.5 的闭集四个值。把内部值直接写进帧，
+// 等于每天在扩一次闭集；分开之后，"哪些拒绝该对外带 reason"变成一个显式决定。
+func (a *Authenticator) refuseWith(conn net.Conn, sess *Session, wireReason, reason, detail string, fields map[string]any) {
 	key, count := failKey(conn, fields, reason)
 	var until time.Time
 	if count {
 		until = a.fails.Fail(key)
 	}
-	_ = wire.WriteMessage(conn, 0, wire.TypeError, map[string]any{"code": AuthFailCode})
+	_ = wire.WriteMessage(conn, 0, wire.TypeError, wire.ErrorBodyWithReason(AuthFailCode, wireReason))
 	if fields == nil {
 		fields = map[string]any{}
 	}
@@ -682,7 +728,9 @@ func (a *Authenticator) refuse(conn net.Conn, sess *Session, reason, detail stri
 //     仍按设备号计数，那是有身份依据的计数。
 func failKey(conn net.Conn, fields map[string]any, reason string) (string, bool) {
 	switch reason {
-	case "rate_limited", "backoff", "resume_unknown", "resume_proto_mismatch":
+	// F-10：`version` 不计数。版本不是凭据也不是坏行为——升级期一整机队都会被拒，
+	// 计进设备退避等于让"升级完再来"变成"等退避窗口过去再来"（ADR-01 §2.6）。
+	case "rate_limited", "backoff", "resume_unknown", "resume_proto_mismatch", "version":
 		return "", false
 	}
 	if nodeID, _ := fields["node_id"].(string); nodeID != "" {
