@@ -183,7 +183,7 @@
       "id": "G-12",
       "name": "extension",
       "stage": 3,
-      "status": "planned",
+      "status": "active",
       "mount": "tools/gate/g12_extension",
       "covers": [
         "G-12a 插件",
@@ -203,13 +203,14 @@
         },
         {
           "id": "G-12b",
-          "status": "planned",
+          "status": "active",
           "covers": [
             "loopback",
             "token",
             "Origin / CSRF",
             "写操作只经管理面与 Client intent"
-          ]
+          ],
+          "notes": "T-3-010 实施：`internal/harness/webconsole` 只读控制台——仅回环绑定、Bearer/query 令牌（常量时间比较）、跨源 Origin 403、写方法一律 405。门禁 `checkWebConsole` 用 httptest 直打 handler。"
         },
         {
           "id": "G-12c",
@@ -221,16 +222,17 @@
           ],
           "notes": "T-3-004 起实施：durable 后端 internal/harness/memorystore（追加日志 + tombstone，重启重放）+ 门禁 tools/gate/g12_extension（scope/级联删除、memory/* 事件与审计降级 fail-closed、durable 重启与 TTL 过期、单一召回协议扫描）。G-12a/G-12b 仍未实施，父判据保持 planned。"
         }
-      ]
+      ],
+      "notes": "三个子判据均 active：G-12a 插件（构建期清单 + 签名 + 固定顺序 + pluginledger，禁运行期加入）、G-12b Web 控制台（loopback / token / Origin / 无写面，`internal/harness/webconsole`）、G-12c 长期记忆（durable 后端 + 治理端口 + 单一召回协议）。生产装配：插件与记忆已装配；Web 控制台目前只有包与门禁，未默认启动。"
     }
   ],
   "summary": {
     "gates": 13,
     "judgements": 15,
     "subjudges": 3,
-    "active": 8,
+    "active": 9,
     "skeleton": 0,
-    "planned": 7
+    "planned": 6
   },
   "notes": [
     "status 只取 planned | skeleton | active",

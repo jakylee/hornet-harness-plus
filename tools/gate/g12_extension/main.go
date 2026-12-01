@@ -45,11 +45,13 @@ func main() {
 	checkNoSecondRecall(repo)
 	checkPlugins(tmp)
 	checkRecallEndToEnd(tmp)
+	checkWebConsole()
+	fmt.Println("G-12b Web 控制台：通过（loopback / token / Origin / 无写面）")
 	fmt.Println("G-12c 召回端到端：通过（写入 → 召回 → 真实审计链出现命中摘要）")
 	fmt.Println("G-12a 插件：通过（构建期清单与签名、固定顺序、账本链、禁运行期加入）")
 
 	fmt.Println("G-12c 长期记忆：通过（scope/cascade、事件与 fail-closed、durable 重启、单一召回协议）")
-	fmt.Println("SKIP: G-12b Web（planned）")
+
 }
 
 // memLog 是审计链的最小替身：锚定真实 `audit.Record` 形态，只记不链。

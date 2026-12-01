@@ -3,6 +3,15 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.4.0] - 2026-12-01
+
+阶段 3（拓展层）出口。契约仍为 `hbs/9`。
+
+- 新增 `internal/harness/webconsole`：只读控制台——仅回环绑定、Bearer/query 令牌（常量时间比较）、跨源 `Origin` 403、写方法一律 405（没有第二个写入口）。门禁 `checkWebConsole` 用 httptest 直打 handler；G-12b 转 `active`，父判据 G-12 随之 `active`。
+- 门禁总账：13 门 / 15 判据，`active` 9、`planned` 6（G-06～G-11 属阶段 4–5）。
+- 新增 `docs/ops/stage3-exit-review.md`：出口条件逐条判定通过；**并明确列出未完成项**——工具派发接线（capability / approval / ports）未做、Web 控制台未默认启动、插件仅两个、记忆写入入口属阶段 4。
+- 版本跨到 0.4.0（阶段出口版本），tag `v0.4.0`。
+
 ## [0.3.11] - 2026-12-01
 
 阶段 3 第八增量（`T-3-009`）：100 回合对账与粗压测报告（只进报告，不进门禁）。
