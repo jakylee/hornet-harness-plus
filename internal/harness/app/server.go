@@ -20,6 +20,7 @@ import (
 	"github.com/jakylee/hornet-harness-plus/internal/harness/counters"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/health"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/modelgw"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/wiring"
 )
 
 // Options 是装配期的注入点：为零值即完全按配置装配。
@@ -117,6 +118,23 @@ func RunServerWith(ctx context.Context, cfg config.Config, version string, out i
 		return fmt.Errorf("插件装配失败: %w", perr)
 	}
 	defer plugins.Close()
+	// 场景声明 → 运行时行为：允许面、审批挂载点、上下文外置阈值只在 wiring 里读一次。
+	// 读不到闭包或声明自相矛盾即拒启——不带着"用户写了但没生效"的配置对外服务。
+	wire, werr := wiring.Load(ac.Repo, closure.ClosureID)
+	if werr != nil {
+		closeWrite()
+		if gov != nil {
+			gov.Close()
+		}
+		return fmt.Errorf("接线设置不可用: %w", werr)
+	}
+	if werr := wire.Check(); werr != nil {
+		closeWrite()
+		if gov != nil {
+			gov.Close()
+		}
+		return fmt.Errorf("接线声明不成立: %w", werr)
+	}
 	// transport 是审计与准入对「这条连接怎么来的」的标记：配了证书就是 TLS（wss），
 	// 回环明文按本地信任面记 unix，其余按公网明文记 wss 由 AllowLow 决定是否放行。
 	transport := "wss"
@@ -139,14 +157,14 @@ func RunServerWith(ctx context.Context, cfg config.Config, version string, out i
 		SceneRef:    sceneRef(ac.Repo, closure.ClosureID),
 		ClosureID:   closure.ClosureID,
 		SceneDigest: sceneDigest(ac.Repo, closure.ClosureID),
-		VisibleCaps: []string{"echo"},
-		ToolsAllow:  toolsAllow(ac.Repo, closure.ClosureID),
+		VisibleCaps: wire.VisibleCaps(runtimeCaps()),
+		ToolsAllow:  wire.Allow,
 		// F-10：最低客户端版本（配置已校验过格式；空即不限制）。
 		MinClientVersion: cfg.Server.MinClientVersion,
 		MeterPath:        filepath.Join(ac.Data, "meters.ndjson"),
 		DataDir:          ac.Data,
 		// F-02：治理链装配出真实提供方时用它执行回合；nil 即回退 echo。
-		Provider:  gov.TurnProvider(),
+		Provider:  wiring.WrapProvider(gov.TurnProvider(), wire.SpillMaxBytes, spillFunc(plugins)),
 		Cognition: plugins.Memory.Bridge(),
 	})
 	if err != nil {
@@ -258,32 +276,28 @@ func sceneDigest(repo, closureID string) string {
 	return ""
 }
 
-// toolsAllow 从闭包的 `effective.settings_flat["settings.tools.allow"]` 读允许的 slot 列表。
+// runtimeCaps 是本端真有的能力（代码里真实实现的 slot）；是否对外宣称由场景允许面决定，
+// 判据在 wiring.VisibleCaps：两个方向都要卡，运行时多的不宣称、场景允许但本端没有的也不宣称。
+func runtimeCaps() []string {
+	return []string{"echo.route", "echo"}
+}
+
+// spillFunc 把 wiring 的外置回调接到 `context.spill` 插件。
 //
-// 为什么读闭包：允许面是闭包合成后的生效值（规划 §5.4），在装配处再写一份常量
-// 就等于给同一件事第二定义。读不到返回空表——空表即「不派发任何 slot」，是 fail-closed。
-func toolsAllow(repo, closureID string) []string {
-	raw, err := os.ReadFile(filepath.Join(repo, "dist", closureID, "closure.json"))
-	if err != nil {
+// 插件对外置的判定是"超过 inlineLimit 才落盘"，阈值小于它时插件会按内联返回，
+// 那种配置等于"配了外置但永远不会外置"——wiring.Check 已经把它拒掉，这里只做兜底报错。
+func spillFunc(plugins *pluginSet) wiring.SpillFunc {
+	if plugins == nil || plugins.Spill == nil {
 		return nil
 	}
-	var cl struct {
-		Effective struct {
-			SettingsFlat map[string]any `json:"settings_flat"`
-		} `json:"effective"`
-	}
-	if err := json.Unmarshal(raw, &cl); err != nil {
-		return nil
-	}
-	vals, ok := cl.Effective.SettingsFlat["settings.tools.allow"].([]any)
-	if !ok {
-		return nil
-	}
-	out := make([]string, 0, len(vals))
-	for _, v := range vals {
-		if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
-			out = append(out, s)
+	return func(kind string, body []byte) (string, string, int, error) {
+		ref, err := plugins.Spill.Put(kind, body)
+		if err != nil {
+			return "", "", 0, err
 		}
+		if ref.Inline {
+			return "", "", 0, fmt.Errorf("上下文未外置：插件按内联返回")
+		}
+		return ref.ID, ref.Digest, ref.Bytes, nil
 	}
-	return out
 }

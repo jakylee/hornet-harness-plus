@@ -3,6 +3,15 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.4.1] - 2026-12-01
+
+阶段 3 交付补齐：工具与上下文接线（T-3-011）。契约仍为 `hbs/9`。
+
+- 新增 `internal/harness/wiring`：从闭包读一次允许面（`settings.tools.allow`）、拒绝面（`settings.tools.deny`）、审批挂载点（`capabilities.actuate.approval_mount`）、上下文外置阈值（`settings.context.spill_max_bytes`），装配层据此拒启或放行。
+- 装配改动：`VisibleCaps` 不再硬编码 `echo`，改由 `VisibleCaps(运行时 ∩ 允许面)` 给出（真值为 `echo.route`）；`ToolsAllow` 用同一份 `Allow`；删掉 `app/server.go` 里重复读闭包的 `toolsAllow()`。
+- `context.spill` 有了消费者：`wiring.SpillProvider` 在阈值 >0 时把超长回合输入外置、只回填 ref/摘要/预览；阈值默认 0，生产路径不变。
+- 门禁新增 `checkWiring`（读真闭包、可见面两向卡、三类拒启、真外置真落盘）。`tools.deny` 非空仍只做拒启——拒绝面未实现，不静默忽略。
+
 ## [0.4.0] - 2026-12-01
 
 阶段 3（拓展层）出口。契约仍为 `hbs/9`。

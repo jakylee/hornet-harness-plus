@@ -46,6 +46,8 @@ func main() {
 	checkPlugins(tmp)
 	checkRecallEndToEnd(tmp)
 	checkWebConsole()
+	checkWiring(repo)
+	fmt.Println("G-12 接线：通过（允许面/可见面来自闭包、声明自相矛盾即拒启、超阈值上下文真外置）")
 	fmt.Println("G-12b Web 控制台：通过（loopback / token / Origin / 无写面）")
 	fmt.Println("G-12c 召回端到端：通过（写入 → 召回 → 真实审计链出现命中摘要）")
 	fmt.Println("G-12a 插件：通过（构建期清单与签名、固定顺序、账本链、禁运行期加入）")

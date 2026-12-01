@@ -24,6 +24,7 @@
 | G-04 turn | 准入拒绝不进提供方、终态表逐条命中、`TypeError` 不自动重放 | 门禁 PASS（`tools/gate/g04_turn`） | 通过 |
 | G-05 model | 调用/回退的审批、预占、结算、退款、`unknown` 对账、槽位上限 | 门禁 PASS（`tools/gate/g05_model`） | 通过 |
 | G-12a 插件 | 构建期固定顺序与签名、装载/卸载落 `pluginledger`、禁运行期动态加入 | 门禁 PASS；G-03 断言两插件装载与顺序、账本链完整 | 通过 |
+| G-12 接线 | 允许面、可见面、审批挂载点、外置阈值来自闭包；声明自相矛盾即拒启 | 门禁 PASS（`checkWiring`：读真闭包、三类拒启、真外置） | 通过 |
 | G-12b Web 控制台 | loopback、token、Origin / CSRF、写操作只经管理面与 Client intent | 门禁 PASS（`internal/harness/webconsole` + `checkWebConsole`） | 通过 |
 | G-12c 长期记忆 | scope / 保留 / forget cascade、durable 经 `memory*` 落事件、无第二召回协议 | 门禁 PASS；召回端到端（写入 → 召回 → 真实审计链）PASS | 通过 |
 | 100 回合对账 | 账本行数与 id 去重、计量口径、会话口径 | `stage3-100turn-report.md`：100/100、计量 0、会话 100 | 通过 |
@@ -44,10 +45,12 @@
 | T-3-008 | 上下文截断与溢写（`context.spill`） | `stage3-t3-008-evidence.md` |
 | T-3-009 | 100 回合对账与粗压测报告 | `stage3-100turn-report.md` |
 | T-3-010 | 只读 Web 控制台、G-12b | 本文件 §1 |
+| T-3-011 | 工具与上下文接线（`wiring`：允许面/可见面/审批挂载点/外置阈值） | `stage3-t3-011-evidence.md` |
 
 ## 3 界定（写清楚，不留含糊）
 
-- **工具派发接线（capability / approval / ports）未完成**：仓库内没有把 capability 声明校验与审批链装到工具派发上；规划把它列为阶段 3 交付项，本评审**不宣称已完成**。已交付的是上下文截断与溢写（`context.spill` 插件，尚无消费者）。该缺口带入阶段 4，与 G-09 security 一并收口。
+- **工具与上下文接线已完成（T-3-011）**：`internal/harness/wiring` 成为允许面、可见面、审批挂载点、上下文外置阈值的唯一读点，装配层据此拒启或放行；`context.spill` 有了消费者（阈值默认关，生产路径未变）。原先写在这里的「接线未完成」不再成立。
+- **仍未实现的是拒绝面**：`settings.tools.deny` 非空即拒启，代码里没有 deny 生效路径；远端工具（ports 级派发）不在本阶段范围。
 - **Web 控制台未默认启动**：包与门禁就绪，生产开关（监听地址、令牌来源）属运维面，未接配置。
 - **插件只有两个**（`memory.durable`、`context.spill`）；生产密钥轮换未做。
 - 记忆的写入入口（lesson 出口）依赖反思，属阶段 4 认知层。

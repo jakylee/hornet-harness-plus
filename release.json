@@ -1,7 +1,7 @@
 {
   "schema": "hornetharness-release/1",
-  "version": "0.4.0",
-  "tag": "v0.4.0",
+  "version": "0.4.1",
+  "tag": "v0.4.1",
   "date": "2026-12-01",
   "stage": "阶段 3 已出口（出口评审 docs/ops/stage3-exit-review.md）",
   "contract": "hbs/9",
