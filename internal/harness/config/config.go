@@ -112,6 +112,9 @@ type Config struct {
 }
 
 // ResolveWorkdir 解析工作目录：显式 --workdir 优先，否则按形态取缺省。
+//
+// 解析结果落在远程盘（UNC / 映射盘）上即拒启：审计与预占账本的「返回即已落盘」
+// 在那种盘上不成立（A-04 §5.5），宁可起不来，也不要起来后账对不上。
 func ResolveWorkdir(mode, explicit string) (string, error) {
 	switch mode {
 	case ModeServer, ModeClient:
@@ -119,13 +122,24 @@ func ResolveWorkdir(mode, explicit string) (string, error) {
 		return "", fmt.Errorf("未知形态: %q", mode)
 	}
 	if strings.TrimSpace(explicit) != "" {
-		return filepath.Abs(explicit)
+		abs, err := filepath.Abs(explicit)
+		if err != nil {
+			return "", err
+		}
+		if IsRemotePath(abs) {
+			return "", fmt.Errorf("%w: %s", ErrRemotePath, abs)
+		}
+		return abs, nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("解析用户主目录失败: %w", err)
 	}
-	return filepath.Join(home, ".hornetharness", mode), nil
+	dir := filepath.Join(home, ".hornetharness", mode)
+	if IsRemotePath(dir) {
+		return "", fmt.Errorf("%w: %s", ErrRemotePath, dir)
+	}
+	return dir, nil
 }
 
 // LockName 返回形态对应的锁文件名。锁文件是布局的一部分，不是运行期产物。
@@ -268,10 +282,33 @@ func Save(dir string, c Config) error {
 		return err
 	}
 	tmp := filepath.Join(dir, FileName+".tmp")
-	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
+	// 落盘顺序：写 → 文件 fsync → 关 → rename → 目录 fsync（A-05 同口径）。
+	// `os.WriteFile` + `Rename` 少了文件 Sync：崩溃后可能拿到一个长度对、内容空的配置，
+	// 而配置是启动的第一道门——它一空，后面的形态判定全是猜的。
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, filepath.Join(dir, FileName))
+	if _, err := f.Write(append(raw, '\n')); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, filepath.Join(dir, FileName)); err != nil {
+		return err
+	}
+	// 目录 fsync 在 Windows 上不可用（目录句柄不可 Flush），降级不阻断，但 Unix 上必须真做。
+	if df, derr := os.Open(dir); derr == nil {
+		_ = df.Sync()
+		_ = df.Close()
+	}
+	return nil
 }
 
 // ValidateFor 校验形态所需的必填项，并确认配置里的数据路径与工作目录一致。

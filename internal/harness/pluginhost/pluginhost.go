@@ -255,13 +255,19 @@ func (h *Host) loadOne(ctx context.Context, id string) error {
 
 // rollback 逆序卸载已装项（失败也要把账写全，账写不下去就是降级而不是静默）。
 func (h *Host) rollback(ctx context.Context) error {
+	// 严格 LIFO：按**装载顺序**逆序卸，而不是按 id 字典序逆序。
+	// 字典序只是碰巧对当前两个插件成立，第三个 `order` 不同的插件进来就会卸错依赖。
 	h.mu.Lock()
 	ids := make([]string, 0, len(h.loaded))
-	for id := range h.loaded {
-		ids = append(ids, id)
+	seen := map[string]bool{}
+	for i := len(h.order) - 1; i >= 0; i-- {
+		id := h.order[i]
+		if _, ok := h.loaded[id]; ok && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
 	}
 	h.mu.Unlock()
-	sort.Sort(sort.Reverse(sort.StringSlice(ids)))
 	var firstErr error
 	for _, id := range ids {
 		if err := h.Unload(ctx, id); err != nil && firstErr == nil {

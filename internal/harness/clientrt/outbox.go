@@ -98,7 +98,11 @@ func Open(dir string, capacity int) (*Queue, error) {
 func (q *Queue) loadRun() error {
 	raw, err := os.ReadFile(filepath.Join(q.dir, FileRun))
 	if errors.Is(err, os.ErrNotExist) {
-		q.runID = newRunID()
+		id, rerr := newRunID()
+		if rerr != nil {
+			return rerr
+		}
+		q.runID = id
 		q.nextSeq = 1
 		return q.saveRunLocked()
 	}
@@ -340,12 +344,19 @@ func syncDirBestEffort(dir string) {
 	_ = f.Close()
 }
 
-func newRunID() string {
+// newRunID 生成 run_id；熵源不可用即失败，不回退到时间戳。
+//
+// 时间戳可预测：两个客户端在同一纳秒撞上会得到同一个 run_id，outbox 的
+// 「一次运行一条链」就退化成两条链共用编号——这是 §3.12 要求 fail closed 的原因。
+// runRand 是 run_id 的熵源，单独抽出来是为了能在测试里注入失败（fail closed 必须可验证）。
+var runRand = rand.Read
+
+func newRunID() (string, error) {
 	var b [6]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return fmt.Sprintf("r-%d", time.Now().UTC().UnixNano())
+	if _, err := runRand(b[:]); err != nil {
+		return "", fmt.Errorf("run_id 熵源不可用: %w", err)
 	}
-	return "r-" + hex.EncodeToString(b[:])
+	return "r-" + hex.EncodeToString(b[:]), nil
 }
 
 // Snapshot 是 outbox 的只读视图，供 `status` 使用：Open 会建目录，查询不能建。

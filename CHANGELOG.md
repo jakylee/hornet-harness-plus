@@ -3,6 +3,16 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.4.4] - 2026-12-02
+
+阶段 4 前置的纪律项（T-4-002）。契约仍为 `hbs/9`。
+
+- `config.Save` 补文件与目录 fsync（写 → fsync → close → rename → 目录 fsync），崩溃后不再可能拿到空配置。
+- `ResolveWorkdir` 拒绝远程盘数据根：UNC 直接拒，盘符路径用 `GetDriveTypeW` 判 `DRIVE_REMOTE`（标准库 syscall，不引 `x/sys`）；非 Windows 只认显式网络挂载前缀，避免容器 overlay 被误判。
+- `clientrt.newRunID` 熵源失败即报错，不再回退时间戳；熵源抽成 `runRand` 以便注入测试。
+- `pluginhost.rollback` 改为按装载顺序逆序卸载（严格 LIFO），不再按 id 字典序。
+- 新增 `docs/ops/stage4-t4-002-evidence.md`；评估行动清单 A-6 关闭、A-7 的 P1-2 关闭。
+
 ## [0.4.3] - 2026-12-02
 
 阶段 4 前置的 P0 修复（T-4-001）。契约仍为 `hbs/9`。
