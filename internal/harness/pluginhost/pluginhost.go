@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/audit"
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/pluginsignature"
 	"os"
 	"path/filepath"
@@ -68,6 +69,15 @@ type Plugin interface {
 	Unload(ctx context.Context) error
 }
 
+// Auditor 是审计链的最小写入口（hubsvc.AuditLog 满足）。
+//
+// 插件改变的是运行期可达能力面，所以「装了哪个、什么版本、什么时候」必须能归因到
+// 审计链上（§17 把"扩展不落审计"列为反模式）。运行形态账本 `pluginledger.ndjson`
+// 记的是可离线复算的链，审计链记的是可归因的事实——两者由同一次装载动作产生。
+type Auditor interface {
+	Append(rec audit.Record, payload any) (string, error)
+}
+
 // Entry 是清单里的一项。
 type Entry struct {
 	ID      string `json:"id"`
@@ -108,6 +118,12 @@ type Options struct {
 	Keys       map[string]ed25519.PublicKey
 	LedgerPath string
 	Now        func() time.Time
+
+	// Audit 为 nil 时只写运行形态账本（门禁/单测的轻量路径）；生产装配必须给。
+	Audit    Auditor
+	Session  string
+	SceneRef string
+	UserID   string
 }
 
 // Host 是插件宿主。
@@ -120,6 +136,11 @@ type Host struct {
 	sealed    bool
 	ledger    *ledger
 	now       func() time.Time
+
+	audit    Auditor
+	session  string
+	sceneRef string
+	userID   string
 }
 
 // New 校验清单签名并返回宿主；未 Seal 前可以 Register。
@@ -185,6 +206,7 @@ func New(opt Options) (*Host, error) {
 	return &Host{
 		entries: entries, order: order, factories: map[string]func() Plugin{},
 		loaded: map[string]Plugin{}, ledger: lg, now: now,
+		audit: opt.Audit, session: opt.Session, sceneRef: opt.SceneRef, userID: opt.UserID,
 	}, nil
 }
 
@@ -254,6 +276,12 @@ func (h *Host) loadOne(ctx context.Context, id string) error {
 	if err := p.Load(ctx); err != nil {
 		return codeErr(CodeLoadFailed, "id=%q Load 失败：%v", id, err)
 	}
+	// 先落审计事实，再确认装载：审计链写不下去就不算"装上过"（fail-closed）。
+	// 反过来（先记 loaded 再落审计）会留下"状态已变、链上无记录"的窗口。
+	if err := h.landPlugin(audit.TypePluginLoaded, entry); err != nil {
+		_ = p.Unload(ctx)
+		return err
+	}
 	h.mu.Lock()
 	h.loaded[id] = p
 	h.mu.Unlock()
@@ -315,6 +343,9 @@ func (h *Host) Unload(ctx context.Context, id string) error {
 	if !declared {
 		return codeErr(CodeNotDeclared, "id=%q 卸载时已不在清单内", id)
 	}
+	if err := h.landPlugin(audit.TypePluginUnloaded, entry); err != nil {
+		return err
+	}
 	return h.ledger.append("unload", id, entry.Version, entry.Digest, h.now())
 }
 
@@ -354,6 +385,22 @@ func (h *Host) entryOf(id string) (Entry, bool) {
 		}
 	}
 	return Entry{}, false
+}
+
+// landPlugin 把一条插件生命周期事实写进审计链。
+//
+// payload 与底座 pluginledger 的 land 同口径：{"plugins":[按 id 排序的 id]}——
+// 门禁据此复算摘要，确认"审计链上这条"与"账本里那行"说的是同一批插件。
+func (h *Host) landPlugin(typ string, e Entry) error {
+	if h.audit == nil {
+		return nil
+	}
+	if _, err := h.audit.Append(audit.Record{
+		Type: typ, UserID: h.userID, Session: h.session, SceneRef: h.sceneRef,
+	}, map[string]any{"plugins": []string{e.ID}}); err != nil {
+		return codeErr(CodeLedgerDegraded, "%s 事实未落审计链：%v", typ, err)
+	}
+	return nil
 }
 
 // —— 账本 ——

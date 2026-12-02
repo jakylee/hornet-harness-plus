@@ -6,9 +6,17 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/audit"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/factlayers"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/factsink"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/groupcommit"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/pluginledger"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/pluginlifecycle"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l2/hubsvc"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/pluginhost"
 )
 
@@ -57,9 +65,15 @@ func checkPlugins(dir string) {
 	manifest := signManifest(t, priv, "gate-key", entries)
 
 	ledgerPath := dir + "/plugin/pluginledger.ndjson"
+	auditPath := filepath.Join(dir, "audit", "audit.ndjson")
+	al, err := hubsvc.OpenAudit(auditPath, audit.ProfileStandard)
+	if err != nil {
+		t.fail("打开审计链失败：" + err.Error())
+	}
 	h, err := pluginhost.New(pluginhost.Options{
 		Manifest: manifest, Signature: sign(t, priv, entries), Keys: keys,
 		LedgerPath: ledgerPath, Now: time.Now,
+		Audit: al, Session: "gate", SceneRef: "gate", UserID: "gate",
 	})
 	if err != nil {
 		t.fail("合法清单被拒：" + err.Error())
@@ -99,6 +113,11 @@ func checkPlugins(dir string) {
 	if n, err := pluginhost.VerifyLedger(ledgerPath); err != nil || n != 3 {
 		t.fail(fmt.Sprintf("账本应为 3 行且链完整，实得 %d 行 err=%v", n, err))
 	}
+
+	// 插件事实必须落审计链（P6.4）：装载两条、卸载一条，摘要按底座口径复算。
+	checkPluginAudit(t, auditPath)
+	// 底座 pluginledger 演练交叉：状态回到装载前、两条审计事实、严格 LIFO。
+	checkPluginLedgerChain(t, dir)
 
 	// 清单里有、但二进制里没有工厂的 id：装载必须失败并回滚。
 	onlyA := []pluginhost.Entry{entries[0]}
@@ -176,6 +195,115 @@ func canonicalForSign(t *testingT, entries []pluginhost.Entry) []byte {
 		t.fail("签名载荷序列化失败：" + err.Error())
 	}
 	return b
+}
+
+// checkPluginAudit 断言插件生命周期事实真的落在审计链上，且顺序与 payload 摘要可复算。
+//
+// 只断言 ndjson 账本是不够的：账本是运行形态的自证，审计链才是"谁在什么时候改变了
+// 运行期能力面"的归因事实。两者必须由同一次装载动作产生。
+func checkPluginAudit(t *testingT, auditPath string) {
+	recs, err := factsink.ReadAudit(auditPath)
+	if err != nil {
+		t.fail("读审计链失败：" + err.Error())
+		return
+	}
+	if _, err := audit.Verify(recs); err != nil {
+		t.fail("审计链完整性校验失败：" + err.Error())
+		return
+	}
+	loaded := make([]audit.Record, 0, 2)
+	unloaded := make([]audit.Record, 0, 1)
+	for _, r := range recs {
+		switch r.Type {
+		case audit.TypePluginLoaded:
+			loaded = append(loaded, r)
+		case audit.TypePluginUnloaded:
+			unloaded = append(unloaded, r)
+		}
+	}
+	if len(loaded) != 2 || len(unloaded) != 1 {
+		t.fail(fmt.Sprintf("审计链应有 plugin/loaded 两条、plugin/unloaded 一条，实得 %d / %d", len(loaded), len(unloaded)))
+		return
+	}
+	// 装载顺序 b→a；卸载发生在两次装载之后。
+	wantOrder := []string{"probe.b", "probe.a"}
+	for i, id := range wantOrder {
+		d, err := audit.PayloadDigest(map[string]any{"plugins": []string{id}})
+		if err != nil {
+			t.fail("复算 payload 摘要失败：" + err.Error())
+			return
+		}
+		if loaded[i].PayloadDigest != d {
+			t.fail(fmt.Sprintf("第 %d 条 plugin/loaded 的摘要与 %s 不符", i+1, id))
+		}
+	}
+	if unloaded[0].Ts < loaded[1].Ts {
+		t.fail("plugin/unloaded 早于最后一次 plugin/loaded")
+	}
+}
+
+// checkPluginLedgerChain 用底座 pluginledger 做一次「装载 → 卸载」演练，交叉核对：
+// 状态必须回到装载前、两条审计事实、操作序严格 LIFO。
+//
+// 这是四包里的账本一项的真实使用点：pluginledger 的形态是"演练 + 落审计事实"，
+// 不是"每次装载落一行"的运行时账本——这正是生产侧继续用 ndjson 链、而把归因
+// 交给审计链的原因。
+func checkPluginLedgerChain(t *testingT, dir string) {
+	rt := factlayers.NewRuntime()
+	w, err := rt.OpenWriter()
+	if err != nil {
+		t.fail("开运行事实写者失败：" + err.Error())
+		return
+	}
+	ev, err := factsink.OpenEvents(filepath.Join(dir, "plugin", "facts.ndjson"))
+	if err != nil {
+		t.fail("开事件日志失败：" + err.Error())
+		return
+	}
+	defer ev.Close()
+	cm, err := groupcommit.NewCommitter(rt, w, ev.DurableSink(), 0)
+	if err != nil {
+		t.fail("建批提交器失败：" + err.Error())
+		return
+	}
+	as, err := factsink.OpenAudit(filepath.Join(dir, "plugin", "ledger-audit.ndjson"))
+	if err != nil {
+		t.fail("开演练审计链失败：" + err.Error())
+		return
+	}
+	defer as.Close()
+	chain, err := audit.NewWithDensity(as.Sink(), 0)
+	if err != nil {
+		t.fail("建演练审计链失败：" + err.Error())
+		return
+	}
+	lander, err := groupcommit.NewLander(chain, cm, 0)
+	if err != nil {
+		t.fail("建落盘器失败：" + err.Error())
+		return
+	}
+	led, err := pluginledger.New(lander, "gate", "gate-scene", "gate", func() int64 { return time.Now().UnixMilli() })
+	if err != nil {
+		t.fail("建生命周期账本失败：" + err.Error())
+		return
+	}
+	res, err := led.Run([]pluginlifecycle.Plugin{
+		{ID: "probe.b", Apply: []string{"spill"}, Start: []pluginlifecycle.Effect{{ID: "open-spill", On: "open", Undo: "close"}}},
+		{ID: "probe.a", Apply: []string{"memory"}},
+	})
+	if err != nil {
+		t.fail("底座账本演练失败：" + err.Error())
+		return
+	}
+	if res.Code != pluginledger.CodeOK || !res.Lifecycle.Restored {
+		t.fail(fmt.Sprintf("底座账本演练未回到装载前：code=%s restored=%v", res.Code, res.Lifecycle.Restored))
+	}
+	if res.AuditRecords != 2 {
+		t.fail(fmt.Sprintf("底座账本应落 2 条审计事实，实得 %d", res.AuditRecords))
+	}
+	if !pluginlifecycle.VerifyOrder(res.Lifecycle.Operations) {
+		t.fail("底座账本的操作序不是严格 LIFO")
+	}
 }
 
 func signManifest(t *testingT, priv ed25519.PrivateKey, keyID string, entries []pluginhost.Entry) []byte {

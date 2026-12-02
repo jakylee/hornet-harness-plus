@@ -58,6 +58,8 @@ func openPlugins(repo, dataDir string, audit *hubsvc.AuditLog, declared bool, sc
 	host, err := pluginhost.New(pluginhost.Options{
 		Manifest: manifest, Signature: sig, Keys: keys,
 		LedgerPath: filepath.Join(dataDir, "plugin", "pluginledger.ndjson"),
+		// 插件事实落同一条审计链（P6.4）：装了什么、哪个版本、什么时候。
+		Audit: audit, Session: "server-boot", SceneRef: sceneRef, UserID: "server",
 	})
 	if err != nil {
 		return nil, err

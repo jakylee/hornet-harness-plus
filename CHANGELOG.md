@@ -3,6 +3,15 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.4.9] - 2026-12-02
+
+阶段 4 前置：插件账本归因进审计链（T-4-006），P1-1 收口。契约仍为 `hbs/9`。
+
+- `pluginhost` 增 `Auditor` 端口：装载/卸载事实写审计链（`plugin/loaded`、`plugin/unloaded`），payload 与底座 `pluginledger` 同口径，写失败即撤回装载并返回 `PLUGIN_LEDGER_DEGRADED`。
+- `app.openPlugins` 传入审计链与归属（`Session=server-boot`、`UserID=server`）；`g02_slice` 审计链由 11 行变 13 行，即两次装载各一条事实。
+- G-12a 增两类断言：审计链归因（条数、顺序、摘要复算、整链校验）与底座账本演练交叉（`factlayers` → `groupcommit` → `factsink` → `audit` → `pluginledger` 全链装配，断言状态回到装载前、2 条审计事实、严格 LIFO）。
+- 新增 `docs/ops/stage4-t4-006-evidence.md`；评估 A-7 关闭，注明账本职责按底座设计拆分（归因走审计链、演练走 pluginledger、运行形态账本保留 ndjson）。
+
 ## [0.4.8] - 2026-12-02
 
 阶段 4 前置：插件运行时对齐底座（T-4-005，A-07）。契约仍为 `hbs/9`。
