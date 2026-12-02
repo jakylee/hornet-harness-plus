@@ -66,7 +66,9 @@ type Model struct {
 	Model    string `json:"model,omitempty"`
 	// APIKeyEnv 是密钥所在的**环境变量名**，不是密钥本身：配置可入库存档，密钥不入库。
 	APIKeyEnv string `json:"api_key_env,omitempty"`
-	TimeoutMS int    `json:"timeout_ms,omitempty"`
+	// TimeoutMS 是单次调用总预算（毫秒）：拨号与 TLS 握手同样受它约束，不继承
+	// http.DefaultTransport 的 30s / 10s 隐藏上限。<=0 取 modelgw.DefaultHTTPTimeout。
+	TimeoutMS int `json:"timeout_ms,omitempty"`
 	// QuotaPerCall 是单次调用的预占额度（token 估算），进审批回执。
 	QuotaPerCall float64 `json:"quota_per_call,omitempty"`
 }

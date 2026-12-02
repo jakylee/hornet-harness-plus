@@ -14,7 +14,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -49,9 +51,25 @@ func NewHTTP(cfg HTTPConfig) (*HTTPProvider, error) {
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = DefaultHTTPTimeout
 	}
+	// 不用裸 `http.Client{Timeout: ...}`：Transport 为 nil 时会落到 http.DefaultTransport，
+	// 它自带 30s 拨号上限与 10s TLS 握手上限，不受 timeout_ms 控制。那会让"单次调用预算"
+	// 这个配置在三处各有一个真值，拨号失败也会以隐藏上限触发。
+	//
+	// Clone 而非改 DefaultTransport：后者是包级共享对象，改它会影响同进程里的其他 HTTP 客户端。
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return nil, fmt.Errorf("modelgw: DefaultTransport 不是 *http.Transport")
+	}
+	transport := base.Clone()
+	dialer := &net.Dialer{Timeout: cfg.Timeout, KeepAlive: 30 * time.Second}
+	transport.DialContext = dialer.DialContext
+	transport.TLSHandshakeTimeout = cfg.Timeout
+	// 响应头读取不另设时钟：它已由 Client.Timeout 的总预算覆盖。再设一个
+	// ResponseHeaderTimeout 会出现两个同时到点的时钟，错误形态随调度变化
+	// （Linux 上先撞它，得到非 DeadlineExceeded 的超时串）。
 	return &HTTPProvider{
 		cfg:    cfg,
-		client: &http.Client{Timeout: cfg.Timeout},
+		client: &http.Client{Transport: transport, Timeout: cfg.Timeout},
 	}, nil
 }
 
@@ -104,9 +122,21 @@ func (p *HTTPProvider) Complete(ctx context.Context, req Request) (Completion, e
 	if p.cfg.APIKey != "" {
 		hreq.Header.Set("Authorization", "Bearer "+p.cfg.APIKey)
 	}
+	// A-02 §2.4 的可验证证据是"请求是否写出"，不是错误串长什么样：拨号、TLS 握手、
+	// 代理 CONNECT 都可能失败在请求写出之前，而它们的错误形态彼此不同。httptrace
+	// 在请求体真正写出后回调；未回调即证明上游不可能因这次请求产生计费。
+	requestWritten := &atomic.Bool{}
+	trace := &httptrace.ClientTrace{
+		WroteRequest: func(info httptrace.WroteRequestInfo) {
+			if info.Err == nil {
+				requestWritten.Store(true)
+			}
+		},
+	}
+	hreq = hreq.WithContext(httptrace.WithClientTrace(ctx, trace))
 	resp, err := p.client.Do(hreq)
 	if err != nil {
-		return Completion{}, classifyTransport(err)
+		return Completion{}, classifyTransport(err, requestWritten.Load())
 	}
 	defer resp.Body.Close()
 	raw, rerr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -146,23 +176,38 @@ func (p *HTTPProvider) Complete(ctx context.Context, req Request) (Completion, e
 
 // classifyTransport 区分「没送出去」与「送出去了但结果不明」。
 //
-// 判据是**拨号阶段**：`dial` 失败说明请求根本没到对端（Windows 上连接被拒是
-// WSAECONNREFUSED，与 Unix 的 ECONNREFUSED 不是同一个 errno，所以按阶段判而不按 errno 判）。
-// 超时、连接被重置、读响应中断都可能已经在上游产生计费，一律按 unknown 处理。
-func classifyTransport(err error) *Error {
+// 主判据是 httptrace.WroteRequest 是否成功回调：请求写出之前失败（拨号、TLS 握手、
+// 代理 CONNECT）不可能让上游计费，按 NotDelivered 退款并允许有界回退；写出之后的
+// 超时、连接重置、读响应中断都可能已经在上游产生计费，一律按 unknown 处理。
+// 保留拨号阶段的 errno 判定只是为了给出更具体的 reason，不改变分类。
+//
+// 用户取消仍优先按 provider_canceled 处理（既有口径，见 dc9d31a），不在这里改语义。
+func classifyTransport(err error, requestWritten bool) *Error {
 	if errors.Is(err, context.Canceled) {
 		return &Error{Class: Uncertain, Reason: "provider_canceled", Err: err}
 	}
-	// 拨号失败先于 deadline 判定：拨号超时也会带 `context.DeadlineExceeded`，
-	// 但请求根本没送到对端，不能按 unknown 处理（否则无法退款、无法有界重试）。
 	var op *net.OpError
 	if errors.As(err, &op) {
 		if op.Op == "dial" || errors.Is(op.Err, syscall.ECONNREFUSED) {
 			return &Error{Class: NotDelivered, Reason: "provider_conn_refused", Err: err}
 		}
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
+	if !requestWritten {
+		return &Error{Class: NotDelivered, Reason: "provider_not_delivered", Err: err}
+	}
+	if isTimeout(err) {
 		return &Error{Class: Uncertain, Reason: "provider_timeout", Err: err}
 	}
 	return &Error{Class: Uncertain, Reason: "provider_transport", Err: err}
+}
+
+// isTimeout 不只看 context.DeadlineExceeded：Go 1.22 的 Client.Timeout 在等待响应头时
+// 给出的错误串与 1.27 不同，且不一定包装 DeadlineExceeded。net.Error.Timeout()
+// 是跨版本稳定的判据。
+func isTimeout(err error) bool {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var ne net.Error
+	return errors.As(err, &ne) && ne.Timeout()
 }

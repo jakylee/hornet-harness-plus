@@ -1,6 +1,6 @@
 # A-02 模型治理：槽位租约、审批绑定与预占—结算—退款
 
-版本：V1.0（2026-12-01）
+版本：V1.1（2026-12-01）
 
 状态：accepted
 
@@ -16,6 +16,7 @@
 | # | 日期 | 类型 | 摘要 |
 | --- | --- | --- | --- |
 | R1 | 2026-12-01 | L2 | 首版：lease、审批绑定、reservation 状态机与对账规程 |
+| R2 | 2026-12-01 | L2 | 补记（不改变决策）：`timeout_ms` 同时约束拨号与 TLS 握手；失败分类以 `WroteRequest` 是否成功回调为主判据 |
 
 ***
 
@@ -67,6 +68,7 @@ GovernedProvider.Call
 * `refunded` 只在具备可验证的"未送达"证据时允许：请求在建立连接前失败、provider 明确回执未受理。
 * 无法证明"未调用"或"已退款"的进入 `unknown`；`unknown` 禁止自动重试、禁止自动退款，直到对账或人工裁决。
 * reservation 账本只承载控制状态（请求号、预占额、provider 幂等键、状态），不得作为计费依据，不得写第二套审计。
+* 实现补记（2026-12-01）：`model.timeout_ms` 是单次调用总预算，同时用于独立 `http.Transport` 的拨号与 TLS 握手超时，不再继承 `http.DefaultTransport` 的 30s / 10s 隐藏上限；不得修改包级共享的 `DefaultTransport`。传输失败的 **未送达证据** 取 `httptrace.WroteRequest` 是否成功回调——未写出即不可能产生上游计费，可退款并允许有界回退；写出后的超时 / 重置进 `unknown`。错误类型与 errno 只用于细化 `reason`（超时按 `net.Error.Timeout()` 判定，兼容 Go 1.22 / 1.27 的错误形态差异），用户取消仍优先记为 `provider_canceled`。
 
 ### 2.5 金额真值
 
