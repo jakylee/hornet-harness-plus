@@ -3,6 +3,16 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.4.8] - 2026-12-02
+
+阶段 4 前置：插件运行时对齐底座（T-4-005，A-07）。契约仍为 `hbs/9`。
+
+- `internal/basecopy/l1/` 就位底座四包 `pluginloader` / `pluginlifecycle` / `pluginledger` / `pluginsignature`（复制区 155 文件 / 1 296 639 字节）。
+- 摘要口径统一：`pluginhost.Digest` 与 `tools/plugin-manifest` 都调 `pluginsignature.ContentDigest`；清单随之重签（`plugins.signed.json` / `plugins.sig` 字节变化，`key_id` 与公钥不变）。
+- `pluginhost.LoadAll` 装载前用 `pluginloader.Load` 整体对账：清单顺序 / binding / 可用工厂不自洽即 `PLUGIN_RUNTIME_ADD_FORBIDDEN`，一个都不装。
+- `pluginhost.rollback` 用 `pluginlifecycle.VerifyOrder` 核对卸载序严格 LIFO，从结构性约定变成可计算判定。
+- 新增 `docs/ops/stage4-t4-005-evidence.md`；评估 A-7 的 P1-1 记为部分关闭，账本迁移单列 T-4-006。
+
 ## [0.4.7] - 2026-12-02
 
 阶段 4 前置：记忆写入口与控制台生产装配（T-4-004）。契约仍为 `hbs/9`。

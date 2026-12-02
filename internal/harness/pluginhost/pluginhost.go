@@ -22,9 +22,11 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/pluginsignature"
 	"os"
 	"path/filepath"
 	"sort"
@@ -83,8 +85,9 @@ type Manifest struct {
 
 // Digest 返回声明摘要：绑定"哪个 id 的哪个版本"，防止清单被改版本号绕过。
 func Digest(id, version string) string {
-	sum := sha256.Sum256([]byte(id + "@" + version))
-	return "sha256:" + hex.EncodeToString(sum[:])
+	// 摘要口径由底座 pluginsignature 定义（A-07）：这里只负责拼"标识@版本"这个内容串。
+	// 自己再写一遍 sha256 就是第二套口径——签出来的清单与底座对不上时，谁也说不清是谁错。
+	return pluginsignature.ContentDigest(id + "@" + version)
 }
 
 // canonical 是签名覆盖的字节：插件按 id 排序后序列化，字段顺序由结构体固定。
@@ -218,6 +221,10 @@ func (h *Host) Order() []string {
 // LoadAll 按固定顺序装载清单内插件；任何失败都回滚已装项并返回错误。
 func (h *Host) LoadAll(ctx context.Context) error {
 	h.Seal()
+	// 装载前先整体对账（底座 pluginloader）：清单顺序、binding、可用集合必须自洽。
+	if err := h.checkLoader(); err != nil {
+		return err
+	}
 	for _, id := range h.Order() {
 		if err := h.loadOne(ctx, id); err != nil {
 			_ = h.rollback(ctx)
@@ -258,8 +265,16 @@ func (h *Host) rollback(ctx context.Context) error {
 	// 严格 LIFO：按**装载顺序**逆序卸，而不是按 id 字典序逆序。
 	// 字典序只是碰巧对当前两个插件成立，第三个 `order` 不同的插件进来就会卸错依赖。
 	h.mu.Lock()
+	loadedOrder := make([]string, 0, len(h.loaded))
 	ids := make([]string, 0, len(h.loaded))
 	seen := map[string]bool{}
+	orderSeen := map[string]bool{}
+	for _, id := range h.order {
+		if _, ok := h.loaded[id]; ok && !orderSeen[id] {
+			orderSeen[id] = true
+			loadedOrder = append(loadedOrder, id)
+		}
+	}
 	for i := len(h.order) - 1; i >= 0; i-- {
 		id := h.order[i]
 		if _, ok := h.loaded[id]; ok && !seen[id] {
@@ -268,6 +283,11 @@ func (h *Host) rollback(ctx context.Context) error {
 		}
 	}
 	h.mu.Unlock()
+	// 顺序自检：卸载序必须与真实装载序严格 LIFO（底座 pluginlifecycle 判定）。
+	// 这是断言式检查——构造上本应恒真；一旦不真，说明有人改了遍历方式而没改语义。
+	if !unloadOrderOK(loadedOrder, ids) {
+		return fmt.Errorf("pluginhost: 卸载序不是严格 LIFO（装载 %v，卸载 %v）", loadedOrder, ids)
+	}
 	var firstErr error
 	for _, id := range ids {
 		if err := h.Unload(ctx, id); err != nil && firstErr == nil {

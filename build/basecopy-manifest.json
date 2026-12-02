@@ -222,6 +222,22 @@
       "size": 6632,
       "sha256": "sha256:1797bc7dde640d13adf291553b1865592004108293a4d1a015ee3d1794b55489"
     },
+    "internal/basecopy/l1/pluginledger/pluginledger.go": {
+      "size": 6072,
+      "sha256": "sha256:540c7df8225a6f4292cf6bf46260c526ee77ca0d0d11a202f35df43932cbe3e0"
+    },
+    "internal/basecopy/l1/pluginlifecycle/pluginlifecycle.go": {
+      "size": 5906,
+      "sha256": "sha256:b614f19ece227b524fca53707676f46c0eae60495c690000d3e796935db3e787"
+    },
+    "internal/basecopy/l1/pluginloader/pluginloader.go": {
+      "size": 4819,
+      "sha256": "sha256:326a93c6d7b96879a5f012a8db03530f526b1ea13db49bbe774ce4785d8aa44a"
+    },
+    "internal/basecopy/l1/pluginsignature/pluginsignature.go": {
+      "size": 3923,
+      "sha256": "sha256:23fcf455586570bd48aa859abd49ab3d6f3abb1222730174308baec8f0f3126e"
+    },
     "internal/basecopy/l1/ports/ports.go": {
       "size": 7400,
       "sha256": "sha256:ba339d29533a92a51828697f338a66bed6bd66f61ed9301082217e402f6fcb30"
@@ -607,6 +623,6 @@
       "sha256": "sha256:f2dbfb47da82d4eeeb35cd0f56d12247788cc7244950266678bb020ae44c8926"
     }
   },
-  "count": 151,
-  "total_bytes": 1275919
+  "count": 155,
+  "total_bytes": 1296639
 }

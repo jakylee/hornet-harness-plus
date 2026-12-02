@@ -13,11 +13,13 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/pluginsignature"
 	"os"
 	"path/filepath"
 	"sort"
@@ -40,8 +42,10 @@ type manifest struct {
 }
 
 func digest(id, version string) string {
-	sum := sha256.Sum256([]byte(id + "@" + version))
-	return "sha256:" + hex.EncodeToString(sum[:])
+	// 与运行时 pluginhost.Digest 同口径：都交给底座 pluginsignature（A-07）。
+	// 这里曾经自己写了一遍 sha256——工具签出来的 digest 和底座算出来的不一样，
+	// 运行时验不过，却还能"签名与清单一致"，问题只会推迟到端到端才炸。
+	return pluginsignature.ContentDigest(id + "@" + version)
 }
 
 func canonical(plugins []entry) ([]byte, error) {

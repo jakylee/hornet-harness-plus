@@ -47,5 +47,7 @@
 | T-4-002 | 阶段 4 前置：配置 fsync、run_id fail closed、远程盘拒启、插件回滚 LIFO | main | done |
 | T-4-003 | 阶段 4 前置：复制区清单进 CI、G-03/G-04 收回过度声明 | main | done |
 | T-4-004 | 阶段 4 前置：记忆写入口（管理面）与控制台生产装配 | main | done |
+| T-4-005 | 阶段 4 前置：插件运行时对齐底座（A-07 摘要 / 装载 / 生命周期接线） | main | done |
+| T-4-006 | 阶段 4 前置：插件账本迁移到底座 pluginledger（含既有 ndjson 与 G-12a 判据改写） | main | pending |
 
 `T-4-000` 不重新开放阶段 3；关闭前阶段 4 不启动。任务卡见 `tasks/T-4-000.md`，评估见 `docs/ops/code-design-assessment-2026-12-01.md` V1.1。
