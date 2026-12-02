@@ -7,13 +7,18 @@ import (
 	"testing"
 )
 
-// TestResolveWorkdirRejectsRemote 覆盖 P1-11：远程盘上的数据根必须拒启。
+// TestResolveWorkdirRejectsRemote 覆盖 P1-11：远程盘数据根必须拒启。
+//
+// 只断言「被本平台判定为远程」的路径：Windows 认 UNC 与 DRIVE_REMOTE，
+// 非 Windows 只认显式网络挂载前缀——两边都能被判远程的样本不同，不能共用一条断言。
 func TestResolveWorkdirRejectsRemote(t *testing.T) {
-	if _, err := ResolveWorkdir(ModeServer, `\\server\share\hh`); err == nil {
-		t.Fatal("UNC 路径必须拒")
-	}
-	if _, err := ResolveWorkdir(ModeServer, "/net/share/hh"); err == nil && IsRemotePath("/net/share/hh") {
-		t.Fatal("网络挂载前缀必须拒")
+	for _, remote := range remoteSamples() {
+		if !IsRemotePath(remote) {
+			t.Fatalf("%s 应被判定为远程路径", remote)
+		}
+		if _, err := ResolveWorkdir(ModeServer, remote); err == nil {
+			t.Fatalf("%s 必须拒启", remote)
+		}
 	}
 	dir := t.TempDir()
 	got, err := ResolveWorkdir(ModeServer, dir)
