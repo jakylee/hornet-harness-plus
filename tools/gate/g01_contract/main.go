@@ -125,6 +125,9 @@ func main() {
 		fmt.Println("SKIP 挂载检查与逐字比对（-mode=ci：CI 无 hornet-base 挂载）")
 	}
 	problems = append(problems, checkForks(*repo, full)...)
+	// 复制区完整性：不管有没有上游挂载都可比——比的是仓库里的清单，
+	// 它代表「登记那一刻的上游字节」。没有这一条，复制区改动在 CI 里无人发现。
+	problems = append(problems, checkSliceManifest(*repo)...)
 	problems = append(problems, checkVectors(*repo)...)
 	problems = append(problems, checkFaces(*repo)...)
 	problems = append(problems, checkDelta(*repo)...)
@@ -140,7 +143,71 @@ func main() {
 		fmt.Println("g01_contract: PASS（未登记文件逐字一致、F 清单完整且 patch 可重放、向量零 diff、七面 A/B 逐例一致、差异清单三项）")
 		return
 	}
-	fmt.Println("g01_contract: PASS（F 清单完整、向量零 diff、七面 A/B 逐例一致、差异清单三项；逐字比对与 patch 重放在本机 full 模式）")
+	fmt.Println("g01_contract: PASS（复制区清单逐字一致、F 清单完整、向量零 diff、七面 A/B 逐例一致、差异清单三项；与上游的逐字比对与 patch 重放需 -mode=full 与 hornet-base 挂载）")
+}
+
+// checkSliceManifest 比对复制区与 build/basecopy-manifest.json。
+//
+// 清单缺失即失败：缺清单时的「通过」等于把完整性判据悄悄关掉。
+func checkSliceManifest(repo string) []string {
+	raw, err := os.ReadFile(filepath.Join(repo, "build", "basecopy-manifest.json"))
+	if err != nil {
+		return []string{"读不到 build/basecopy-manifest.json：先跑 go run ./tools/slice-manifest"}
+	}
+	var want struct {
+		Files map[string]struct {
+			Size   int64  `json:"size"`
+			SHA256 string `json:"sha256"`
+		} `json:"files"`
+	}
+	if err := json.Unmarshal(raw, &want); err != nil {
+		return []string{"basecopy-manifest.json 不可解: " + err.Error()}
+	}
+	root := filepath.Join(repo, "internal", "basecopy")
+	var problems []string
+	seen := map[string]bool{}
+	werr := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			return nil
+		}
+		rel := filepath.ToSlash(path)
+		if !strings.HasSuffix(rel, ".go") {
+			return nil
+		}
+		w, ok := want.Files[rel]
+		if !ok {
+			problems = append(problems, "复制区新增未登记文件: "+rel)
+			return nil
+		}
+		seen[rel] = true
+		body, rerr := os.ReadFile(path)
+		if rerr != nil {
+			return rerr
+		}
+		sum := sha256.Sum256(body)
+		if got := "sha256:" + hex.EncodeToString(sum[:]); got != w.SHA256 {
+			problems = append(problems, "复制区文件与清单不一致: "+rel)
+		} else if int64(len(body)) != w.Size {
+			problems = append(problems, "复制区文件长度与清单不一致: "+rel)
+		}
+		return nil
+	})
+	if werr != nil {
+		return append(problems, "扫描复制区失败: "+werr.Error())
+	}
+	for rel := range want.Files {
+		if !seen[rel] && strings.HasSuffix(rel, ".go") {
+			problems = append(problems, "清单里的文件已不存在: "+rel)
+		}
+	}
+	sort.Strings(problems)
+	if len(problems) == 0 {
+		fmt.Printf("复制区清单一致（%d 个 .go 文件）\n", len(seen))
+	}
+	return problems
 }
 
 func loadJSON(path string, v any) error {

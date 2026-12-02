@@ -143,7 +143,7 @@ V1.1 补充：取消发生在 `RunTurn` 之前时，`turn.go:160-163` 已检查 
 | A-2 ✅ | P0 | P0-3：`SpillProvider` 转发 `ProvideTurnCtx`，保持提供方 ID 与计量归因 | `spill_max_bytes>0` + 治理提供方的真实/假提供方回合通过，meter 恰一行 |
 | A-3 ✅（裁决：不进 Bind，见 D-19） | P1 | P1-0（原 P0-2）：`Bind` 比较 `Quota/UserID`；是否改 `RequestID` 按 F-10 裁决 | 不同额度/用户的回执被拒；契约向量按流程更新 |
 | A-4 ✅（裁决：已派发照计，见 D-18） | P0 | P0-4：owner 裁决取消/计费口径 | 裁决记录 + 对应 `turn.go` 测试；不再出现“已计费但未派发”的未定义状态 |
-| A-5 | P1 | P1-6～P1-8：G-01 full、G-03 cover、G-04 终态表补齐执行点或删掉过度声明 | active 判据在 CI/预检中有可复跑断言，无 SKIP |
+| A-5 ✅（复制区清单进 CI；两条过度声明收回） | P1 | P1-6～P1-8：G-01 full、G-03 cover、G-04 终态表补齐执行点或删掉过度声明 | active 判据在 CI/预检中有可复跑断言，无 SKIP |
 | A-6 ✅ | P1 | P1-9～P1-11：配置 fsync、`run_id` fail closed、网络盘拒启 | 故障注入/路径用例通过 |
 | A-7（部分：P1-2 已关闭，LIFO） | P1 | P1-1/P1-2 插件对齐底座与 LIFO；P1-4/P1-5 记忆写入与 Web 生产装配 | 进入阶段 4 任务卡并逐项关闭 |
 

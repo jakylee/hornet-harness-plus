@@ -31,7 +31,8 @@
         "未登记分叉逐字一致",
         "已登记 fork-manifest 与 patch 可重放",
         "七面 face_digest 与 A/B conformance 一致"
-      ]
+      ],
+      "notes": "复制区完整性在 CI 有真执行点：`build/basecopy-manifest.json` 由 `tools/slice-manifest` 生成，`-mode=ci` 比对清单（新增/改动/删除都报）。与上游 hornet-base 的逐字比对与 patch 重放仍需 `-mode=full` + 挂载，属开发机前置项，CI 显式打印 SKIP，不冒充查过。"
     },
     {
       "id": "G-02",
@@ -66,7 +67,8 @@
         "队列驱动回合循环 F-04",
         "hello app_version 与 min_client_version",
         "Windows Client 锁"
-      ]
+      ],
+      "notes": "实证清单（每条都有断言）：init 预建锁与权限、admin_listen 回环、退出码 3/4、形态冲突拒启、跨进程排他、liveness/readiness 分层、只读 status、管理面计数器随回合增长、锁释放顺序、锁被删/被换拒启、优雅退出。**未断言**（原 cover 曾声明，已删除该声明）：重启策略、设备清单原子保存、Windows Client 锁——前者由 G-07 覆盖，后两者只有单测，尚未进门禁。"
     },
     {
       "id": "G-04",
@@ -81,7 +83,7 @@
         "提供方失败退款且不计费（终态 6）",
         "任何 TypeError 不自动重放（持久队列标记）"
       ],
-      "notes": "终态表 2/3/5/7/8/9 由底座实现与阶段 1/2 证据承担（2 与 7/8 属 `turn_id` 复用与取消路径，需帧级构造；3 属用户自证），本轮不在此门重复断言，见 docs/ops/stage3-evidence.md"
+      "notes": "终态表实证 1 / 4 / 6（成功、准入拒绝、提供方失败）；2 / 3 / 5 / 7 / 8 / 9 未实证，原「逐条命中」的表述已收回——它们要么由 G-05 覆盖（回退与 unknown），要么属阶段 4 的对账面。判据：准入拒绝不进提供方且不自动重放、审批回执验签/绑定/伪造被拒、已结算 replay 不重复结算、提供方失败 refunded 且不计费、Client 无 approval_ref 入口。"
     },
     {
       "id": "G-05",

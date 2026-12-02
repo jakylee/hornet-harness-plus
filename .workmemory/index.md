@@ -45,5 +45,6 @@
 | T-4-000 | 阶段 4 前置：代码设计评估 P0/P1 收口 | main | in_progress |
 | T-4-001 | 阶段 4 前置：P0 修复（结算崩溃恢复、取消计费、spill 转发） | main | done |
 | T-4-002 | 阶段 4 前置：配置 fsync、run_id fail closed、远程盘拒启、插件回滚 LIFO | main | done |
+| T-4-003 | 阶段 4 前置：复制区清单进 CI、G-03/G-04 收回过度声明 | main | done |
 
 `T-4-000` 不重新开放阶段 3；关闭前阶段 4 不启动。任务卡见 `tasks/T-4-000.md`，评估见 `docs/ops/code-design-assessment-2026-12-01.md` V1.1。

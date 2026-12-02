@@ -1,0 +1,612 @@
+{
+  "schema": "hornetharness-basecopy-manifest/1",
+  "root": "internal/basecopy",
+  "files": {
+    "internal/basecopy/COPY-RECORDS.json": {
+      "size": 823,
+      "sha256": "sha256:a747465972cb6bd5e6f2d16c039932583b60eadd13df3727080631062c586b47"
+    },
+    "internal/basecopy/LICENSE": {
+      "size": 11357,
+      "sha256": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "internal/basecopy/l1/approvaldim/approvaldim.go": {
+      "size": 7627,
+      "sha256": "sha256:76fd18c7f959e4c0493aaae59ee3c353a236a9d7bfab25a9b6817889e2e2eae0"
+    },
+    "internal/basecopy/l1/approvalgate/approvalgate.go": {
+      "size": 6234,
+      "sha256": "sha256:cc0b1e99a9ea0e07d15618f14f11526fc8331e9d63c0cc7b02e8c08f503e27bd"
+    },
+    "internal/basecopy/l1/approvalmounts/approvalmounts.go": {
+      "size": 3124,
+      "sha256": "sha256:514310116630329927911cfe67d6298678562b84678fd92bec3a8590f84f4d49"
+    },
+    "internal/basecopy/l1/approvalpolicy/approvalpolicy.go": {
+      "size": 4649,
+      "sha256": "sha256:cff1e339fd79cf4f661242eb14aad18f1e99f6126740fc6d4ba50d3bd54bf9f1"
+    },
+    "internal/basecopy/l1/approvalport/approvalport.go": {
+      "size": 9362,
+      "sha256": "sha256:a0a4eb0349d21c954740add21d5a1238abe2b10b8cffc3c57fd3e8f772f8adfe"
+    },
+    "internal/basecopy/l1/approvalqueue/queue.go": {
+      "size": 8243,
+      "sha256": "sha256:aa4d72234bce08f909faa0bd6b7e7e72f493a36558c4caf524d74a2bdae5dc71"
+    },
+    "internal/basecopy/l1/audit/audit.go": {
+      "size": 14372,
+      "sha256": "sha256:c28b1a31146a2d29aa951154cb1e752d688ecf694503f4fc6ce831f23517cb64"
+    },
+    "internal/basecopy/l1/audit/resume.go": {
+      "size": 1652,
+      "sha256": "sha256:f1c63c0a6de7c9ba776c50289858e11116634bc0f72ba651f5c42c8d9872a819"
+    },
+    "internal/basecopy/l1/blockmanifest/blockmanifest.go": {
+      "size": 8832,
+      "sha256": "sha256:f7d0fa0872efce85ab0a40197de00539c0a3b0dbf715698b8836f02c1e1fbf18"
+    },
+    "internal/basecopy/l1/blockmanifest/declaration.go": {
+      "size": 2355,
+      "sha256": "sha256:8d3140dc26a2b0a123501a1f3bce16c6a6521b7cd78fef8bbc1a820b98dd3f9b"
+    },
+    "internal/basecopy/l1/budgetpre/budgetpre.go": {
+      "size": 9755,
+      "sha256": "sha256:8da42d2d0acbe1088a5a0d381db67ebbf7061359cac2e0ad178586ed5cc353ec"
+    },
+    "internal/basecopy/l1/capability/declare.go": {
+      "size": 8919,
+      "sha256": "sha256:b374d9a340d8df9213f2030e2d333c37fea8735f3a2e0d111983ed22ca542b08"
+    },
+    "internal/basecopy/l1/capability/digest.go": {
+      "size": 6548,
+      "sha256": "sha256:faa9f80b7fc3d87e6cc621a142d697a5ab3e25c9d4e02a99da5ddc2a53abc18a"
+    },
+    "internal/basecopy/l1/claimguard/claimguard.go": {
+      "size": 5319,
+      "sha256": "sha256:5baa9853dd5eaa5031a3b457fe008e545ae2c79d106e00a6653335417030aeca"
+    },
+    "internal/basecopy/l1/claimpredicates/claimpredicates.go": {
+      "size": 9779,
+      "sha256": "sha256:b20b9b048f4cbc190d64063b69e40ecada287e9bdbd70fe23eedda765f49c2e6"
+    },
+    "internal/basecopy/l1/closureload/closureload.go": {
+      "size": 8799,
+      "sha256": "sha256:85e064a50b6c9864705d75d42affe892b0e76c79c0e47c2c2555763a1d742511"
+    },
+    "internal/basecopy/l1/contractexchange/contractexchange.go": {
+      "size": 4176,
+      "sha256": "sha256:5fbac092c207b49fc80723160ceed013320e460fc282a61eafaa28c0da1def6a"
+    },
+    "internal/basecopy/l1/contractfsm/contractfsm.go": {
+      "size": 6846,
+      "sha256": "sha256:26aaa90b5899dc82c36f34ede3fb9b5da7bf226738cc5eec3f9507490c8437b4"
+    },
+    "internal/basecopy/l1/contractorch/orch.go": {
+      "size": 11727,
+      "sha256": "sha256:43b07910bc7bff41be8312f17972bc6b88ed5397ccb13c0526bf0fa90c991105"
+    },
+    "internal/basecopy/l1/costmeter/costmeter.go": {
+      "size": 3244,
+      "sha256": "sha256:a4aa98f5f0dbf78e4f70997aa7f95d51e3f6508ab02ed9f07a29e0bd79e07382"
+    },
+    "internal/basecopy/l1/devcaps/devcaps.go": {
+      "size": 8478,
+      "sha256": "sha256:47d9ec61ec7344536382670b3bb627f2c226ca4b243f81583b16f6a9a3400883"
+    },
+    "internal/basecopy/l1/deviceid/deviceid.go": {
+      "size": 2962,
+      "sha256": "sha256:90721f9ccd51fc5215c24a4ddce627c5f70897b53bf4ee9d64380182970f9530"
+    },
+    "internal/basecopy/l1/ecdh/ecdh.go": {
+      "size": 1480,
+      "sha256": "sha256:68605fe104c586d830cb249b482faabf06f6b74378219f0841c4f01b977246a8"
+    },
+    "internal/basecopy/l1/eventchain/eventchain.go": {
+      "size": 7024,
+      "sha256": "sha256:16d4cfb3d699b005b215bc71c0a427880ba2140917506fbb3c8332965f9afe87"
+    },
+    "internal/basecopy/l1/factlayers/factlayers.go": {
+      "size": 12938,
+      "sha256": "sha256:4d8d7ebb414ad472fb709b100665acf6edae4cbc0684347d53149f13e8bd6942"
+    },
+    "internal/basecopy/l1/factsink/durable.go": {
+      "size": 1836,
+      "sha256": "sha256:b08648853004ef35b751f65ca70486e05069ae34708cfa8bbf6119c8e707eeb8"
+    },
+    "internal/basecopy/l1/factsink/factsink.go": {
+      "size": 7250,
+      "sha256": "sha256:1b4a6de7e69fdc5bfa0796e01236e0ce30e411d1bb41af27e7c2194722396fe6"
+    },
+    "internal/basecopy/l1/forgetcascade/forgetcascade.go": {
+      "size": 3649,
+      "sha256": "sha256:0e6fc7a7044477ed05bc06cc09a7ec2511c7812b3469a2d6efb07fb033818839"
+    },
+    "internal/basecopy/l1/groupcommit/groupcommit.go": {
+      "size": 11240,
+      "sha256": "sha256:81c18e0e12beceba0f72de1ea7a63186bc5ba57387c164c7367da6fd92e583a0"
+    },
+    "internal/basecopy/l1/groupcommit/landing.go": {
+      "size": 11111,
+      "sha256": "sha256:7b1adbfffef76866b3491d60c0501bdd55d8b034aafd14f7203345c8aa85fd4b"
+    },
+    "internal/basecopy/l1/groupcommit/turn.go": {
+      "size": 5845,
+      "sha256": "sha256:4f9947354a4ebb38d28c6e793bfbd186c7789207513f2325b9051dc940c80fe8"
+    },
+    "internal/basecopy/l1/handshake/features.go": {
+      "size": 2511,
+      "sha256": "sha256:a1ec005780260bad2538c29ef9311d5b46d14dc90ddcc7049e2eb47ba31f0cd6"
+    },
+    "internal/basecopy/l1/handshake/handshake.go": {
+      "size": 10265,
+      "sha256": "sha256:ca39db5060504ae97ebb56b38cbbacd046a8851c48c95115f2d61add565f0a34"
+    },
+    "internal/basecopy/l1/handshake/rekey.go": {
+      "size": 3097,
+      "sha256": "sha256:5d822d83d7d493f8fba50c6a8325c0513a005c80c999c638034ec454bcede0d7"
+    },
+    "internal/basecopy/l1/handshake/resume.go": {
+      "size": 4312,
+      "sha256": "sha256:f4fc1328db992bedf3d19ffef92dbfd3ec4b4755c0e6a95ab9b750319d9160e9"
+    },
+    "internal/basecopy/l1/handshakeorch/orch.go": {
+      "size": 11754,
+      "sha256": "sha256:23eb002403a84242cc1ac5646cecc364088c5d12756ab5a8ae67433d69c2563a"
+    },
+    "internal/basecopy/l1/heartbeat/heartbeat.go": {
+      "size": 8274,
+      "sha256": "sha256:512c24fc1b7c335cbba92407eea91899f8d665e4321bde67cfb3dd05e13bf006"
+    },
+    "internal/basecopy/l1/identity/identity.go": {
+      "size": 19039,
+      "sha256": "sha256:b1e7a6c5b4d0998a9e214baffe6cf8f6ee06bf396d60ecaa04f4af767fa88a36"
+    },
+    "internal/basecopy/l1/irschema/audit.go": {
+      "size": 7354,
+      "sha256": "sha256:f9dc353d06aeb1ea73a4428596f7b0ca0e4236213451cb1c53ac3ce23fd3cf73"
+    },
+    "internal/basecopy/l1/irschema/irschema.go": {
+      "size": 9177,
+      "sha256": "sha256:15df723936efa4bffe1ad7a202e71c3b990497a2de82773e4bd9e82ebdcc5e8f"
+    },
+    "internal/basecopy/l1/irschema/verify.go": {
+      "size": 2919,
+      "sha256": "sha256:d3389e663f9d7f862e32969a5b9f85bb4307c8d72bcfda084473ace88bd059d7"
+    },
+    "internal/basecopy/l1/kdf/kdf.go": {
+      "size": 2967,
+      "sha256": "sha256:67dbf676426019115176ae99b886596604a13bdf7fa2be10fe4b092c4d4676f9"
+    },
+    "internal/basecopy/l1/lazyloader/lazyloader.go": {
+      "size": 14182,
+      "sha256": "sha256:c15896192f2ce6bccd18595b7d12ac94f046cd1c09b22b170013effe821d1784"
+    },
+    "internal/basecopy/l1/llmprecall/llmprecall.go": {
+      "size": 6091,
+      "sha256": "sha256:4fd9bd138d66d7deddc0ee61849f5ab5073b552c7d5f38f25c7bbbeef3eff786"
+    },
+    "internal/basecopy/l1/memorygovernance/memorygovernance.go": {
+      "size": 13274,
+      "sha256": "sha256:4e4107197cd0b56474dfdc3ae7ebc486d873e5063b961231555952bace59e69b"
+    },
+    "internal/basecopy/l1/memoryscopedim/memoryscopedim.go": {
+      "size": 5459,
+      "sha256": "sha256:e1bc06e05d8523cbdcf3570c12f0447edba19ad15684ced3cc128ba180810896"
+    },
+    "internal/basecopy/l1/memorysession/memorysession.go": {
+      "size": 4844,
+      "sha256": "sha256:83856fc86a48370e9a7950372db00015e09dffa28bfabfc5936b0cf4094e969e"
+    },
+    "internal/basecopy/l1/meterwriter/meterwriter.go": {
+      "size": 10572,
+      "sha256": "sha256:3a7a273b71dad90d2673e3dd4846aef0dfd2fa3f70e936dd9b9e14b6cf4e72ca"
+    },
+    "internal/basecopy/l1/nodeexec/nodeexec.go": {
+      "size": 19328,
+      "sha256": "sha256:5a443754d96cc21207e78d22e91e9cb02ee746e76ee0dcedf0608cbe4a4297cd"
+    },
+    "internal/basecopy/l1/nodeexec/render.go": {
+      "size": 3820,
+      "sha256": "sha256:bee978fb6dcab53fc5e188cc1ece567c3b03820f5b6511b53f56dde422046360"
+    },
+    "internal/basecopy/l1/outbox/outbox.go": {
+      "size": 11235,
+      "sha256": "sha256:03fcc9c9d5ecb5e6aa9c8c100c52aae7eb4079f2c889f36a87243750ba5519e7"
+    },
+    "internal/basecopy/l1/pairing/pairing.go": {
+      "size": 3919,
+      "sha256": "sha256:7f4e597479cb338a13913ec7410dd8c19dee761664000f510fb173a0373465d1"
+    },
+    "internal/basecopy/l1/pintable/pintable.go": {
+      "size": 6632,
+      "sha256": "sha256:1797bc7dde640d13adf291553b1865592004108293a4d1a015ee3d1794b55489"
+    },
+    "internal/basecopy/l1/ports/ports.go": {
+      "size": 7400,
+      "sha256": "sha256:ba339d29533a92a51828697f338a66bed6bd66f61ed9301082217e402f6fcb30"
+    },
+    "internal/basecopy/l1/providers/providers.go": {
+      "size": 14751,
+      "sha256": "sha256:a9833ca616fa40d4cf1954770202d2a318759461114e087939e38cf521fa89b0"
+    },
+    "internal/basecopy/l1/providers/streaming.go": {
+      "size": 5064,
+      "sha256": "sha256:49fa7338cb5ad5485b621b88f786d48996b530b595f8bbedd66500e710cfd9a6"
+    },
+    "internal/basecopy/l1/redlineguard/redlineguard.go": {
+      "size": 8209,
+      "sha256": "sha256:5b4abae10e7ae9af3372a07ba8d065c4b8039c621fd774634436ab9d01a75568"
+    },
+    "internal/basecopy/l1/reflectevents/reflectevents.go": {
+      "size": 8810,
+      "sha256": "sha256:0d571765334f13bd652cddcc969b64fc36976adbb72587bea03e947343d4061a"
+    },
+    "internal/basecopy/l1/reflectexit/reflectexit.go": {
+      "size": 8383,
+      "sha256": "sha256:2a569009653f1c77debb071422e2b2ef88f79f309c87b18646fb46c0f074a49c"
+    },
+    "internal/basecopy/l1/reflectionport/reflectionport.go": {
+      "size": 11945,
+      "sha256": "sha256:855f158b13aaea56650ab62694cfb7c76e0945720b2f4af5a779c0b2d4ca309e"
+    },
+    "internal/basecopy/l1/rekey/rekey.go": {
+      "size": 4572,
+      "sha256": "sha256:6e0234dfc57074afd5a05915a49e8e95ab19fdb002ebf00e476f4b5a051b680c"
+    },
+    "internal/basecopy/l1/rekey/sealer.go": {
+      "size": 3669,
+      "sha256": "sha256:9e2ad71d97c2021e7bec5221b72efc6209e18a2b621bb47fa1039144df6fd308"
+    },
+    "internal/basecopy/l1/renderfallback/renderfallback.go": {
+      "size": 6472,
+      "sha256": "sha256:9e7fb57506ea56fef4b6b0b49199806b9349eaf051357f446038317ad4aea4bc"
+    },
+    "internal/basecopy/l1/renderplan/renderplan.go": {
+      "size": 17376,
+      "sha256": "sha256:afbcbafd7feae61095c902bfe368d060bd3e755830f1c7fa90bd44fa3f349bec"
+    },
+    "internal/basecopy/l1/resume/resume.go": {
+      "size": 3440,
+      "sha256": "sha256:01a47a609ce1f591b77bdd8f9718f5c2de06325bd4a2dbe3777531de70ac1324"
+    },
+    "internal/basecopy/l1/secprofile/secprofile.go": {
+      "size": 9386,
+      "sha256": "sha256:44b014084a14d4868cf96544affd65cce2fe7ae59c6c753752a0d6bba6b2d221"
+    },
+    "internal/basecopy/l1/sessionchain/retain.go": {
+      "size": 6135,
+      "sha256": "sha256:c33789a987f441986546f903179da8028409d3d0b733fd0a52e748f1dc3ffced"
+    },
+    "internal/basecopy/l1/sessionchain/sessionchain.go": {
+      "size": 4485,
+      "sha256": "sha256:de442f7c029d73df3277cbf9b4e96dc5725f35c519e68e763a7be8ad59f644f6"
+    },
+    "internal/basecopy/l1/snapcatchup/snapcatchup.go": {
+      "size": 13855,
+      "sha256": "sha256:667508e0f94078737632e89657d6c62a0ac66d132542a63ae82b52c8328917f5"
+    },
+    "internal/basecopy/l1/streamfanout/streamfanout.go": {
+      "size": 14505,
+      "sha256": "sha256:3d7546c2bd126f2c7bbe9c8e987b6366d70b7e904b0031b6c212fb30247f0173"
+    },
+    "internal/basecopy/l1/textdigest/textdigest.go": {
+      "size": 831,
+      "sha256": "sha256:e587a6df537d71521f2ebcd9fba40d0fa120a834678648e6b28d96153c0511ea"
+    },
+    "internal/basecopy/l1/transcript/transcript.go": {
+      "size": 2621,
+      "sha256": "sha256:e80a7b1f50a712df923d617e1c585ac0c8f3a9d8cdb92310913b250648e0d4d5"
+    },
+    "internal/basecopy/l1/ttshubrender/ttshubrender.go": {
+      "size": 7660,
+      "sha256": "sha256:ec468de62b660d086cada7d8b416d4db7f18effb6cef74b047c1f074f33f74c9"
+    },
+    "internal/basecopy/l1/ttsoffload/ttsoffload.go": {
+      "size": 16436,
+      "sha256": "sha256:ed1b3810b2928e60f568cbd24a27409c892557d5d13c2f963b5d90882ed51240"
+    },
+    "internal/basecopy/l1/ttssynth/ttssynth.go": {
+      "size": 3543,
+      "sha256": "sha256:d3c67919b57cad63cad2d651183147b6e546e82a2e9822a7fd7389274348da9a"
+    },
+    "internal/basecopy/l1/turn/journal.go": {
+      "size": 2594,
+      "sha256": "sha256:7bb6b17dff5a34e982fe2442baf92087d25e36aa75762496c382c41e57ccc8d3"
+    },
+    "internal/basecopy/l1/turn/turn.go": {
+      "size": 8977,
+      "sha256": "sha256:eeb9c4311867e718e48142fce576729234c221e8852a110bac06da78a7fdff3f"
+    },
+    "internal/basecopy/l2/admin/config.go": {
+      "size": 10125,
+      "sha256": "sha256:c38195a520bfa2653f5675648c8703d23e502271899c946c862add377a3a1e91"
+    },
+    "internal/basecopy/l2/admin/enroll.go": {
+      "size": 11469,
+      "sha256": "sha256:2784e8bab5de5f94257de504addef2b759b17f9f7ff631cb63bada15ff108367"
+    },
+    "internal/basecopy/l2/admin/identity.go": {
+      "size": 4515,
+      "sha256": "sha256:4934944fa284b705e3e04f02dcef331b9de636dca70fdab679a1914481f04dc0"
+    },
+    "internal/basecopy/l2/hubsvc/admit_hook.go": {
+      "size": 4846,
+      "sha256": "sha256:c203562282a6a15bee060ab91f164b643e40ff15c678af5c10ab3c3e656f3f1a"
+    },
+    "internal/basecopy/l2/hubsvc/approval.go": {
+      "size": 7969,
+      "sha256": "sha256:0c532787bef19ba0533a7e18875fdcaa06799b273ace9f3a234e706c5c672be1"
+    },
+    "internal/basecopy/l2/hubsvc/audit.go": {
+      "size": 3815,
+      "sha256": "sha256:757d4927239f04dc99e0c28576994bb40c06dee142c78af94f5cbacb8279f5d4"
+    },
+    "internal/basecopy/l2/hubsvc/auth.go": {
+      "size": 35061,
+      "sha256": "sha256:936bdd928464c64465503c32ce48bdcd6b6a220a4f39c7dc7f96a1e213d40b07"
+    },
+    "internal/basecopy/l2/hubsvc/authfail.go": {
+      "size": 2568,
+      "sha256": "sha256:d40a35d544f627c234f151b1a99a95e8a38da3c7b24cc768121f7f17bae39dad"
+    },
+    "internal/basecopy/l2/hubsvc/bcastdrop.go": {
+      "size": 3547,
+      "sha256": "sha256:0199820876620b53f37d3bc8c63ad6feb58b6bbf4b3de999d41993d27db4b08f"
+    },
+    "internal/basecopy/l2/hubsvc/cognition_compat.go": {
+      "size": 1790,
+      "sha256": "sha256:18a37e201590ab55c7a7400fc985c725920aeab4d430185ecdc51e6bef9b1ec6"
+    },
+    "internal/basecopy/l2/hubsvc/contract.go": {
+      "size": 10380,
+      "sha256": "sha256:cb642d0f0728d7f4bcae0913750d68ad34f885ddd76aa4f424f5bb9350a0a968"
+    },
+    "internal/basecopy/l2/hubsvc/credit.go": {
+      "size": 9803,
+      "sha256": "sha256:e292607e48738a6c121f22d8ba201fc6e857a1623c9d70c6211d9568b233f787"
+    },
+    "internal/basecopy/l2/hubsvc/grant.go": {
+      "size": 5059,
+      "sha256": "sha256:e99f7445341f9b2ec9ac2b31294dc75d03eddbfd79da0950330f6b7f95cacd60"
+    },
+    "internal/basecopy/l2/hubsvc/grantforce.go": {
+      "size": 7805,
+      "sha256": "sha256:8794c3d3f7ac8387feec864764e5a5b012b8be52ea455a5be6d0132dd3534fcb"
+    },
+    "internal/basecopy/l2/hubsvc/heartbeat.go": {
+      "size": 9208,
+      "sha256": "sha256:2dd69048fbb8a53f29ad282f741e3f0fe9201d5f61f5b81191c7f187158fb0d2"
+    },
+    "internal/basecopy/l2/hubsvc/hub.go": {
+      "size": 10412,
+      "sha256": "sha256:d08a948ecfc686fe15015e0498fb42bcd937e9715699bcb6f9fe4c14855f4333"
+    },
+    "internal/basecopy/l2/hubsvc/ledger.go": {
+      "size": 10616,
+      "sha256": "sha256:2c0ea9be1b314bf6ece51080128f2bf52d32040d63766f7663e57499477f31a0"
+    },
+    "internal/basecopy/l2/hubsvc/lock_unix.go": {
+      "size": 1167,
+      "sha256": "sha256:8b7cfb1ce45bb737c8b0d88426f6535973b96f668832c65937a29998b416623e"
+    },
+    "internal/basecopy/l2/hubsvc/lock_windows.go": {
+      "size": 1288,
+      "sha256": "sha256:5bcb5d58ce7fd9d3be27b2bebcece1355c5236e096322a83a724e4a163c7b38c"
+    },
+    "internal/basecopy/l2/hubsvc/media.go": {
+      "size": 13662,
+      "sha256": "sha256:d84b92a3aa7edb38cdeb462a147393402a1e12f406e0a7c70d9b822eaaf92b7f"
+    },
+    "internal/basecopy/l2/hubsvc/meter.go": {
+      "size": 3841,
+      "sha256": "sha256:9633703ad03242a39907d8772f49c5da3d6665b0dc69f609cff087052cb674af"
+    },
+    "internal/basecopy/l2/hubsvc/readloop.go": {
+      "size": 13355,
+      "sha256": "sha256:5cdbe88ad1a22287f378f5016268e0e7a320e22486442c9756545587f7dbb4b5"
+    },
+    "internal/basecopy/l2/hubsvc/rekey.go": {
+      "size": 6047,
+      "sha256": "sha256:9ca5e417f3569c33e0b4ec8ac56ba0bf81cb0c33989dadda317654f992b52d53"
+    },
+    "internal/basecopy/l2/hubsvc/resume.go": {
+      "size": 17475,
+      "sha256": "sha256:0c890414cbc253c605e1a511e703e9fc53dd21282047b5b2fc01f9f7007c6c8e"
+    },
+    "internal/basecopy/l2/hubsvc/resumestore.go": {
+      "size": 6089,
+      "sha256": "sha256:0354ec5bc98664c37e1f3cc3f4d2b71455cb17997c4ab225d7301f6b7252f88d"
+    },
+    "internal/basecopy/l2/hubsvc/runlog.go": {
+      "size": 2050,
+      "sha256": "sha256:080419a98b6604c17ad6cbc812757e146bffde2ef3d51f927fc29570172eab89"
+    },
+    "internal/basecopy/l2/hubsvc/session.go": {
+      "size": 10038,
+      "sha256": "sha256:57beab22118cd961436641d78eb2ba5b29390ccb4229c18f8229743d7638c91d"
+    },
+    "internal/basecopy/l2/hubsvc/sessions.go": {
+      "size": 2673,
+      "sha256": "sha256:68b91742247d9ffbfee262b2f9d096a972a20a913acc7ba0f5727e721dbd3e92"
+    },
+    "internal/basecopy/l2/hubsvc/singleton.go": {
+      "size": 6117,
+      "sha256": "sha256:ba9f71a843fc69f753eaf686bc23f29bceca4326ec7291f0c6c69ecea499d28d"
+    },
+    "internal/basecopy/l2/hubsvc/table.go": {
+      "size": 7530,
+      "sha256": "sha256:7f3eb9ae88d5c370f2cc33e75c9e5582934a246881bbb6610cd98769d80dbfdc"
+    },
+    "internal/basecopy/l2/hubsvc/tls.go": {
+      "size": 1566,
+      "sha256": "sha256:b5dccba6684f155225ec1f340fd2ddeaa838fd20e25eaf0f5ac2a4c890f64c5c"
+    },
+    "internal/basecopy/l2/hubsvc/tool.go": {
+      "size": 17268,
+      "sha256": "sha256:6f16bcf6713d0c6a0b387a5ea837914c1bb30776777f3e56a76eeb44cbb7316b"
+    },
+    "internal/basecopy/l2/hubsvc/tts.go": {
+      "size": 20059,
+      "sha256": "sha256:48c62d037a1ebc2c9e921a98c63b1965f2604559717fdc6e50b1bae21b52f5be"
+    },
+    "internal/basecopy/l2/hubsvc/turn.go": {
+      "size": 70314,
+      "sha256": "sha256:8bb4dbc299d97478709eaafb3ccbc69fc7e732ce7f30bcde59a2fe66f6e10a18"
+    },
+    "internal/basecopy/l2/hubsvc/userassert.go": {
+      "size": 12471,
+      "sha256": "sha256:80e20a2d823880822d5d650cd25e3a7690d6055ddb695717a341a5ce13364f63"
+    },
+    "internal/basecopy/l2/hubsvc/usersfile.go": {
+      "size": 2962,
+      "sha256": "sha256:e0363831f98ed0d9bbcb94a54e7156fc5ca0a0e61e1bf9e9ce099f0d6a3f0376"
+    },
+    "internal/basecopy/l2/hubsvc/writequeue.go": {
+      "size": 4893,
+      "sha256": "sha256:0c53e97c584fba4cc3ceac5c148fd3655fceec37ebcc1d52984392ba078bb897"
+    },
+    "internal/basecopy/l2/nodeclient/auth.go": {
+      "size": 41017,
+      "sha256": "sha256:ccad8c3925894264a7442ca8d55fed7285979c0dd29406f5a4da81a7bdbd0489"
+    },
+    "internal/basecopy/l2/nodeclient/budget.go": {
+      "size": 1228,
+      "sha256": "sha256:48b966ad9cc8f3f42eea2fcf1f82257743f002884cf807e82ce64c4f0d0a15cd"
+    },
+    "internal/basecopy/l2/nodeclient/chunk.go": {
+      "size": 5091,
+      "sha256": "sha256:9fe9d3b94b09c7259f3822324fed3ccb43b666e72c5cf2111af75c7cfcbb3036"
+    },
+    "internal/basecopy/l2/nodeclient/contract.go": {
+      "size": 4925,
+      "sha256": "sha256:542aacec6cb38e08d70337079d9376de3d52733c40d5fa559710e78de09900df"
+    },
+    "internal/basecopy/l2/nodeclient/dispatch.go": {
+      "size": 7724,
+      "sha256": "sha256:d28e06dde0ff137e551b858717d4782ebeec3faf38d4a935fe0137ba18cc5d74"
+    },
+    "internal/basecopy/l2/nodeclient/errs.go": {
+      "size": 2031,
+      "sha256": "sha256:8a1f47689607cdd41129a2920ee1a529dec0f51a2e96b76b71a38f68b8b6cc9c"
+    },
+    "internal/basecopy/l2/nodeclient/media.go": {
+      "size": 6254,
+      "sha256": "sha256:8d5d365ef29ea0661686e80a7d33081f7f0419912974e3c6b9591079ad4a070e"
+    },
+    "internal/basecopy/l2/nodeclient/pending.go": {
+      "size": 3455,
+      "sha256": "sha256:42abbae471cf04fdf7d202d7f590345e1d0159b7c72ce9a7786021fcd5ed6d69"
+    },
+    "internal/basecopy/l2/nodeclient/reconnect.go": {
+      "size": 13614,
+      "sha256": "sha256:b7a677817685ebe8793d870fa051f30a81cf8684e8e4837334677ddf41512e4c"
+    },
+    "internal/basecopy/l2/nodeclient/resume.go": {
+      "size": 9342,
+      "sha256": "sha256:d15b0d4a7183fe084ff04b872583d7158d9526aa029d306370ae24ef8e1a413c"
+    },
+    "internal/basecopy/l2/nodeclient/source.go": {
+      "size": 1886,
+      "sha256": "sha256:6926bcc1abf48d7cdec5413ec9c13d65467ae2ac3db3cb3e007ec41cfaaf8fa1"
+    },
+    "internal/basecopy/l2/nodeclient/tls.go": {
+      "size": 2051,
+      "sha256": "sha256:012e52bb854d2be175a5eb7d38d68a3e123416c9d9ac8e6dab49dfe0e2333014"
+    },
+    "internal/basecopy/l2/nodeclient/tts.go": {
+      "size": 8658,
+      "sha256": "sha256:73c90589976f7235e0f5d4493b8cb647b4a554bb60a1e751b69cd9da39bc933e"
+    },
+    "internal/basecopy/l2/nodeclient/turn.go": {
+      "size": 53047,
+      "sha256": "sha256:f88b8d24d4a81dc31d38185eee6aae411406f254f8e74484a06bad5313f906be"
+    },
+    "internal/basecopy/l2/wire/auth.go": {
+      "size": 8295,
+      "sha256": "sha256:5dc5a054e21b7436ceb06d6f5d54dacdda0ea447bfa3ebfeed2b257a675d1182"
+    },
+    "internal/basecopy/l2/wire/completion.go": {
+      "size": 10858,
+      "sha256": "sha256:280249214cf914b12f12fc89474ff2ad4064f083d2bdf221ba75937edf395bd8"
+    },
+    "internal/basecopy/l2/wire/contract.go": {
+      "size": 7242,
+      "sha256": "sha256:f3cbbb235be391d334f7099b6cf1de79bad634f026210c7cce0c7b625b23e174"
+    },
+    "internal/basecopy/l2/wire/control.go": {
+      "size": 9465,
+      "sha256": "sha256:9ec67cf9abf6de876ce7a46c627685c5f59660e13e5cdc61b6e89dcfbd07de35"
+    },
+    "internal/basecopy/l2/wire/dispatch.go": {
+      "size": 7530,
+      "sha256": "sha256:5775b358d4b8474000d9c3901c7a26a78a427ab936e919808566296e29b0bb34"
+    },
+    "internal/basecopy/l2/wire/featurereg.go": {
+      "size": 2048,
+      "sha256": "sha256:5c8bea6c3fee960ecdfab10d4b2663b6b1920c21c6d345052d120541aa113ecb"
+    },
+    "internal/basecopy/l2/wire/heartbeat.go": {
+      "size": 2812,
+      "sha256": "sha256:ed6d48caf56fe635aeaa3da804d0fdb4ba52105d9391aeb485d58eedda05b57c"
+    },
+    "internal/basecopy/l2/wire/known.go": {
+      "size": 1757,
+      "sha256": "sha256:5e8ea1c092b3377fe4a55be8f80cded8766dd8fe98cb025612fb6116dab3a7a0"
+    },
+    "internal/basecopy/l2/wire/namespace.go": {
+      "size": 3760,
+      "sha256": "sha256:1099120c8dd1b6a5c8b4fc3ec788f93019dc2c144c144312bf9b7ebf40957d04"
+    },
+    "internal/basecopy/l2/wire/rekey.go": {
+      "size": 7962,
+      "sha256": "sha256:0d03b3c8852d573975dd475f97092d9676aef3cf805ba6d6e874a34b60a9d719"
+    },
+    "internal/basecopy/l2/wire/resume.go": {
+      "size": 13984,
+      "sha256": "sha256:5024511f987271d7f07dedb95d018485d2002cad045343e1827ab16788160486"
+    },
+    "internal/basecopy/l2/wire/sealed.go": {
+      "size": 5916,
+      "sha256": "sha256:eb0f803afa6d77692ec42a82dced2f4eeb930d3a9a32746ebe4ed142ee6cd2be"
+    },
+    "internal/basecopy/l2/wire/tts.go": {
+      "size": 6453,
+      "sha256": "sha256:3e81d3a619a18273c21a0aef30bfeedaa8bff49e9d1520c471a395b1b7d2ac12"
+    },
+    "internal/basecopy/l2/wire/turn.go": {
+      "size": 11852,
+      "sha256": "sha256:6be38c1b0f87393c90244a831248504cc59c555273504f75a2b2ca4ca51c713a"
+    },
+    "internal/basecopy/l2/wire/version.go": {
+      "size": 3682,
+      "sha256": "sha256:c2aed85c1a57e97d5eea7f0b9dc7529c73c355d59e9b22830909e9919e19aaa6"
+    },
+    "internal/basecopy/l2/wire/wire.go": {
+      "size": 6106,
+      "sha256": "sha256:a2d282c3b0334f3c833c6d4b153f4a5d9766c22f7dd9859ba60bad20f3f6bb16"
+    },
+    "internal/basecopy/l3/cognition/cognition.go": {
+      "size": 13158,
+      "sha256": "sha256:a290ed4e9a32475833b804df437c0512f75ce52af9615efb70af1ba4b053603b"
+    },
+    "internal/basecopy/protocol/catalogroot/catalogroot.go": {
+      "size": 4624,
+      "sha256": "sha256:bf1e047ae1e74522bc1a88a9b6ca15eec4d35e213bd231abacbdddd5837f1fec"
+    },
+    "internal/basecopy/protocol/framecodec/codec.go": {
+      "size": 6449,
+      "sha256": "sha256:da9c62f26c397b10cc3676ca814918143d8ab66ccc729b0fea646079fb69af6f"
+    },
+    "internal/basecopy/protocol/framecodec/seal.go": {
+      "size": 2499,
+      "sha256": "sha256:a8d295cc78c19587d37e86b644220b35e896c6b45309345b5567581fa3c67f3e"
+    },
+    "internal/basecopy/protocol/jcs/jcs.go": {
+      "size": 9592,
+      "sha256": "sha256:f2dbfb47da82d4eeeb35cd0f56d12247788cc7244950266678bb020ae44c8926"
+    }
+  },
+  "count": 151,
+  "total_bytes": 1275919
+}
