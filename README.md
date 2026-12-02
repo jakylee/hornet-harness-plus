@@ -56,6 +56,8 @@
 | 决策 | D-01～D-16 已由 owner 裁决关闭，后续从 D-17 起 | 规划 §19、`.workmemory/decisions.md` |
 | 实施评判 | 阶段 0–2 通过；阶段 3 出口评审通过并签署，遗留见评审 §3 | `docs/ops/implementation-assessment-2026-12-01.md`、`stage3-exit-review.md` |
 | 纪律检查 | 首评 7.0/10，补齐后复评 8.8/10；报告见指针 | `docs/ops/discipline-review-2026-12-01.md` |
+| 综合评估 | 2026-12-01 全项目评估 8.3/10；真实模型 100 回合验收缺口与阶段 4 建议 | `docs/ops/project-assessment-2026-12-01.md` |
+| 代码设计评估 | 2026-12-02 V1.1 基于代码的设计正确性评估 7.2/10（权重 20/30/15/15/10/10）；P0/P1 收口见 `T-4-000` | `docs/ops/code-design-assessment-2026-12-01.md` |
 | 工作记忆 | 结论与任务卡 | `.workmemory/` |
 
 * 阶段 3 已收口：G-12a/b/c 全部 `active`；插件、记忆与 `wiring` 已装配进 Server；Web 控制台包与门禁就绪但未默认启动。证据见 `docs/ops/stage3-exit-review.md`。
