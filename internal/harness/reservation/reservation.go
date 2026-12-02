@@ -66,6 +66,13 @@ type Record struct {
 // ErrConflict 是状态机冲突：终结态不再接受其它转换。
 var ErrConflict = errors.New("reservation: 状态机冲突")
 
+// ErrStorage 是写盘失败（mkdir / open / write / fsync）。
+//
+// 必须与 ErrConflict 分开：冲突是「状态不对」，是逻辑事实，重试无用但世界一致；
+// 写盘失败是「事实没落盘」，此时内存与磁盘已经分叉，最危险的做法是把它当成
+// 「没结算成功」然后退款或重试——那会把一笔真实调用变成免费调用。
+var ErrStorage = errors.New("reservation: 写盘失败")
+
 // Ledger 是 append-only 的预占账本；一行一次转换。
 type Ledger struct {
 	mu   sync.Mutex
@@ -163,6 +170,15 @@ func (l *Ledger) Reserve(rec Record) (Record, bool, error) {
 		// 只有「已预占、未结算」可以复用：它代表同一次调用的续跑。
 		// 已结算/已退款/unknown 都是终结态，重放必须被上层去重挡住，不能在这里悄悄再来一次。
 		if prev.State == Reserved {
+			// 复用只允许「同一次调用的续跑」：内容对不上，说明上层把两次不同调用压到了同一个键上。
+			if rec.RequestID != "" && prev.RequestID != "" && rec.RequestID != prev.RequestID {
+				return prev, false, fmt.Errorf("%w: %s 复用时 request_id 不一致（%s ≠ %s）",
+					ErrConflict, prev.Key.String(), prev.RequestID, rec.RequestID)
+			}
+			if rec.Quota != 0 && prev.Quota != 0 && rec.Quota != prev.Quota {
+				return prev, false, fmt.Errorf("%w: %s 复用时额度不一致（%v ≠ %v）",
+					ErrConflict, prev.Key.String(), prev.Quota, rec.Quota)
+			}
 			return prev, false, nil
 		}
 		return prev, false, fmt.Errorf("%w: %s 已是 %s", ErrConflict, prev.Key.String(), prev.State)
@@ -253,23 +269,23 @@ func (l *Ledger) appendLocked(rec Record) error {
 	}
 	if l.f == nil {
 		if err := os.MkdirAll(filepath.Dir(l.path), 0o700); err != nil {
-			return err
+			return fmt.Errorf("%w: %v", ErrStorage, err)
 		}
 		f, err := os.OpenFile(l.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 		if err != nil {
-			return err
+			return fmt.Errorf("%w: %v", ErrStorage, err)
 		}
 		l.f = f
 	}
 	raw, err := json.Marshal(rec)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: 编码失败 %v", ErrStorage, err)
 	}
 	if _, err := l.f.Write(append(raw, '\n')); err != nil {
-		return err
+		return fmt.Errorf("%w: %v", ErrStorage, err)
 	}
 	if err := l.f.Sync(); err != nil {
-		return err
+		return fmt.Errorf("%w: %v", ErrStorage, err)
 	}
 	l.rows++
 	return nil
@@ -301,3 +317,51 @@ func (l *Ledger) Count() map[State]int {
 
 // PathIn 是账本在数据目录下的固定位置。
 func PathIn(dataDir string) string { return filepath.Join(dataDir, "reservations.ndjson") }
+
+// MaxCallIndex 返回每个 turn 已用过的最大 call_index（+1 即下一个可用值）。
+//
+// 为什么必须从账本恢复：`call_index` 是幂等键的一部分，进程重启后从 0 重发会与
+// 已结算的键撞车——要么 const 冲突挡掉（好），要么在账本尚未落盘时把两次调用
+// 压成同一个键（坏）。以账本为准，重启后接着往下数。
+func (l *Ledger) MaxCallIndex() map[string]int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := make(map[string]int, len(l.m))
+	for _, r := range l.m {
+		if next := r.CallIndex + 1; next > out[r.TurnID] {
+			out[r.TurnID] = next
+		}
+	}
+	return out
+}
+
+// Reconcile 在开库后处理「已预占、未结算」的残留：能证明已计费的按证据结算，
+// 证不了的一律转 unknown 等对账。
+//
+// 两条都不含「重发调用」：重启后的进程没有资格替上一进程重做一次已经发出去的调用。
+// evidence 给出该键的计量金额（`cost/meter` 里按摘要能查到即存在）。
+func (l *Ledger) Reconcile(evidence func(Key) (float64, bool)) (settled, unknown int, err error) {
+	var pending []Key
+	l.mu.Lock()
+	for _, r := range l.m {
+		if r.State == Reserved {
+			pending = append(pending, r.Key)
+		}
+	}
+	l.mu.Unlock()
+	sort.Slice(pending, func(i, j int) bool { return pending[i].String() < pending[j].String() })
+	for _, k := range pending {
+		if amount, ok := evidence(k); ok {
+			if _, serr := l.Settle(k, amount, k.TurnID, ""); serr != nil {
+				return settled, unknown, serr
+			}
+			settled++
+			continue
+		}
+		if _, serr := l.MarkUnknown(k, "restart_reconcile"); serr != nil {
+			return settled, unknown, serr
+		}
+		unknown++
+	}
+	return settled, unknown, nil
+}

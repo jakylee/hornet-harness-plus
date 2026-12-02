@@ -42,6 +42,7 @@
 | T-3-009 | 阶段 3 第八增量：100 回合对账与粗压测报告 | main | done |
 | T-3-010 | 阶段 3 第九增量：只读 Web 控制台（G-12b）与阶段出口 | main | done |
 | T-3-011 | 阶段 3 第十增量：工具与上下文接线（wiring） | main | done |
-| T-4-000 | 阶段 4 前置：代码设计评估 P0/P1 收口 | main | pending |
+| T-4-000 | 阶段 4 前置：代码设计评估 P0/P1 收口 | main | in_progress |
+| T-4-001 | 阶段 4 前置：P0 修复（结算崩溃恢复、取消计费、spill 转发） | main | done |
 
 `T-4-000` 不重新开放阶段 3；关闭前阶段 4 不启动。任务卡见 `tasks/T-4-000.md`，评估见 `docs/ops/code-design-assessment-2026-12-01.md` V1.1。

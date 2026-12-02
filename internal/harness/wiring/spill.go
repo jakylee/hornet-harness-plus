@@ -1,8 +1,11 @@
 package wiring
 
 import (
+	"context"
 	"fmt"
 	"strings"
+
+	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/turn"
 )
 
 // Provider 与 basecopy 的 turn.Provider 方法集逐字相同——这里故意只声明结构接口，
@@ -68,4 +71,34 @@ func WrapProvider(inner Provider, maxBytes int, spill SpillFunc) Provider {
 		return inner
 	}
 	return &SpillProvider{Inner: inner, MaxBytes: maxBytes, Spill: spill}
+}
+
+// ProvideTurnCtx 转发带取消信号的调用。
+//
+// 为什么必须显式转发：`turn.Runner` 是按 `CtxContextual` 类型断言挑路径的，装饰器
+// 不实现它，治理提供方就会**退化到只认 `Provide`**——而 `Governed.Provide` 一律拒绝，
+// 于是一次规划外的回退把整条治理链绕过。回填的 `Provider` 也用内层标识，
+// 否则计量归因会记到一个不存在于 `cost/meter` 口径里的提供方上。
+func (p *SpillProvider) ProvideTurnCtx(ctx context.Context, meta turn.Meta, text string) (turn.Reply, error) {
+	if p == nil || p.Inner == nil {
+		return turn.Reply{}, fmt.Errorf("提供方未装配")
+	}
+	inner, ok := p.Inner.(interface {
+		ProvideTurnCtx(context.Context, turn.Meta, string) (turn.Reply, error)
+	})
+	if !ok {
+		txt, err := p.Provide(text)
+		if err != nil {
+			return turn.Reply{}, err
+		}
+		return turn.Reply{Text: txt, Provider: p.Inner.ID()}, nil
+	}
+	if p.MaxBytes <= 0 || p.Spill == nil || len(text) <= p.MaxBytes {
+		return inner.ProvideTurnCtx(ctx, meta, text)
+	}
+	out, err := p.Provide(text)
+	if err != nil {
+		return turn.Reply{}, err
+	}
+	return turn.Reply{Text: out, Provider: p.Inner.ID()}, nil
 }

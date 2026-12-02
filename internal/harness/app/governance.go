@@ -6,7 +6,10 @@ package app
 // 返回错误——否则会出现「端口已开、记账没开」的窗口，那正是最容易产生无账单调用的时刻。
 
 import (
+	"bufio"
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -134,6 +137,20 @@ func openGovernance(cfg *config.Server, identity *admin.Identity, auditLog *hubs
 		return nil, fmt.Errorf("计量写者装配失败: %w", err)
 	}
 
+	// 崩溃恢复：上一进程停在「已预占、未结算」时，绝不重发那次调用。
+	// 有同摘要的计量行 → 按证据结算；没有 → 转 unknown 等对账。
+	settled, unknown, rerr := ledger.Reconcile(meterEvidence(cfg.Admin.Data))
+	if rerr != nil {
+		_ = ledger.Close()
+		return nil, fmt.Errorf("预占账本对账失败: %w", rerr)
+	}
+	if settled+unknown > 0 {
+		// 计数不打印：装配处没有可信的输出流，回填到 stdout 会和 `listening` 挤在一起；
+		// 这两个数在账本里按状态可复算（Reserved 归零即对账完成）。
+		_ = settled
+		_ = unknown
+	}
+
 	gateCfg := admission.Config{
 		Budget: port.PreTurn,
 		OnExpire: func(l admission.Lease) {
@@ -219,4 +236,36 @@ func wireAdmission(g *Governance) {
 			ID: l.ID, TurnID: l.TurnID, SessionID: l.SessionID, SlotID: l.SlotID,
 		})
 	})
+}
+
+// meterEvidence 把计量索引读成「键 → 金额」的证据函数。
+//
+// 只认摘要：`cost/meter` 不存调用正文，摘要（turn_id + provider + call_index）是
+// 唯一能把预占与计量行连起来的稳定口径，与 modelgw.MeterDigest 同一实现。
+func meterEvidence(dataDir string) func(reservation.Key) (float64, bool) {
+	raw, err := os.ReadFile(filepath.Join(dataDir, "meters.ndjson"))
+	if err != nil {
+		return func(reservation.Key) (float64, bool) { return 0, false }
+	}
+	byDigest := map[string]float64{}
+	sc := bufio.NewScanner(bytes.NewReader(raw))
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	for sc.Scan() {
+		line := bytes.TrimSpace(sc.Bytes())
+		if len(line) == 0 {
+			continue
+		}
+		var ev struct {
+			Digest string  `json:"digest"`
+			Amount float64 `json:"amount"`
+		}
+		if json.Unmarshal(line, &ev) != nil || ev.Digest == "" {
+			continue
+		}
+		byDigest[ev.Digest] = ev.Amount
+	}
+	return func(k reservation.Key) (float64, bool) {
+		a, ok := byDigest[modelgw.MeterDigest(k.TurnID, k.Provider, k.CallIndex)]
+		return a, ok
+	}
 }

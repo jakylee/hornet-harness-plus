@@ -7,6 +7,7 @@ package modelgw
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -61,6 +62,8 @@ type Stats struct {
 	Refunded int64
 	Unknown  int64
 	Blocked  int64
+	// Canceled 是「已派发但被取消、按额度照计」的次数（含在 Settled 里）。
+	Canceled int64
 }
 
 // Governed 是所有真实模型调用的唯一入口，实现 `turn.CtxContextual`。
@@ -70,6 +73,10 @@ type Governed struct {
 	mu    sync.Mutex
 	calls map[string]int
 	stats Stats
+
+	// poisoned 记录「账本写不进去」这个事实。一旦置位，本进程不再发出任何调用：
+	// 继续调用等于在盘点不清的账上继续花钱。
+	poisoned error
 }
 
 // New 构造治理包装。缺链、缺租约来源、缺审批、缺账本、缺计量任一即拒绝构造：
@@ -96,7 +103,12 @@ func New(cfg Config) (*Governed, error) {
 	if cfg.Quota < 0 {
 		return nil, fmt.Errorf("modelgw: 预占额度不能为负")
 	}
-	return &Governed{cfg: cfg, calls: map[string]int{}}, nil
+	// call_index 从账本恢复：重启后从 0 重发会与已结算的键撞车。
+	calls := cfg.Ledger.MaxCallIndex()
+	if calls == nil {
+		calls = map[string]int{}
+	}
+	return &Governed{cfg: cfg, calls: calls}, nil
 }
 
 // ID 返回主提供方标识（审计与回退事件用）。
@@ -129,6 +141,9 @@ func (g *Governed) Stats() Stats {
 
 // ProvideTurnCtx 执行一次受治理的回合调用。
 func (g *Governed) ProvideTurnCtx(ctx context.Context, meta turn.Meta, text string) (turn.Reply, error) {
+	if err := g.broken(); err != nil {
+		return turn.Reply{}, err
+	}
 	lease, ok := g.cfg.Leases(ctx)
 	if !ok {
 		return turn.Reply{}, fmt.Errorf("modelgw: 本回合没有准入租约，拒绝调用")
@@ -196,6 +211,11 @@ func (g *Governed) ProvideTurnCtx(ctx context.Context, meta turn.Meta, text stri
 			lastErr = ce
 			continue // 回退：下一轮重新审批、重新预占、新 call_index
 		default:
+			// 用户取消：调用已经发出去，按 owner 2026-12-02 的裁决「已派发照计」结算，
+			// 但取消仍然原样抛给调用方——计费口径与取消语义是两件事。
+			if ce.Reason == "provider_canceled" {
+				return g.settleCanceled(lease, p, key, receipt, fallbackReason, ce)
+			}
 			// 已调用、结果不明：进 unknown，禁止自动重试与自动退款。
 			if _, rerr := g.cfg.Ledger.MarkUnknown(key, ce.Reason); rerr != nil {
 				return turn.Reply{}, rerr
@@ -235,6 +255,13 @@ func (g *Governed) settleCall(lease Lease, p Provider, key reservation.Key, rece
 		return turn.Reply{}, fmt.Errorf("modelgw: 计量失败: %w", err)
 	}
 	if _, err := g.cfg.Ledger.Settle(key, float64(tokens), lease.TurnID, digest); err != nil {
+		// 计量已写、结算没落盘：内存与磁盘分叉。这里既不能退款（调用真花了钱），
+		// 也不能让本进程继续发调用（下一笔的账同样写不进去）——置毒并拒绝后续。
+		if errors.Is(err, reservation.ErrStorage) {
+			g.poison(fmt.Errorf("modelgw: 结算写盘失败: %w", err))
+			g.bump(func(s *Stats) { s.Unknown++ })
+			return turn.Reply{}, err
+		}
 		return turn.Reply{}, err
 	}
 	g.cfg.Approvals.Settle(receipt.RequestID, float64(tokens))
@@ -245,6 +272,49 @@ func (g *Governed) settleCall(lease Lease, p Provider, key reservation.Key, rece
 		DurationMS: comp.DurationMS,
 		Fallback:   fallbackReason != "", FallbackReason: fallbackReason,
 	}, nil
+}
+
+// settleCanceled 结算一次「已派发但被取消」的调用：按预占额度计费，理由进账本。
+func (g *Governed) settleCanceled(lease Lease, p Provider, key reservation.Key, receipt approvalref.Receipt, fallbackReason string, ce *Error) (turn.Reply, error) {
+	digest := digestText(lease.TurnID, p.ID(), key.CallIndex)
+	ev := meterwriter.Event{
+		TurnID: lease.TurnID, UserID: lease.UserID, Source: budgetpre.SourceLLM,
+		Unit: budgetpre.UnitToken, Amount: g.cfg.Quota,
+		SceneRef: lease.SceneRef, SessionID: lease.SessionID, TS: g.cfg.Now().UnixMilli(),
+		Digest: digest, Executor: budgetpre.ExecutorHub,
+	}
+	if err := g.cfg.Meter.Record(ev); err != nil {
+		if _, rerr := g.cfg.Ledger.MarkUnknown(key, "canceled_meter_failed"); rerr != nil {
+			return turn.Reply{}, rerr
+		}
+		g.cfg.Approvals.Release(receipt.RequestID)
+		g.bump(func(s *Stats) { s.Unknown++ })
+		return turn.Reply{}, fmt.Errorf("modelgw: 取消后计量失败: %w", err)
+	}
+	if _, err := g.cfg.Ledger.Settle(key, g.cfg.Quota, lease.TurnID, digest); err != nil {
+		if errors.Is(err, reservation.ErrStorage) {
+			g.poison(fmt.Errorf("modelgw: 取消结算写盘失败: %w", err))
+		}
+		return turn.Reply{}, err
+	}
+	g.cfg.Approvals.Settle(receipt.RequestID, g.cfg.Quota)
+	g.bump(func(s *Stats) { s.Settled++; s.Canceled++ })
+	return turn.Reply{}, ce
+}
+
+// broken 返回置毒原因；未置毒返回 nil。
+func (g *Governed) broken() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.poisoned
+}
+
+func (g *Governed) poison(err error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.poisoned == nil {
+		g.poisoned = err
+	}
 }
 
 func (g *Governed) nextCall(turnID string) int {

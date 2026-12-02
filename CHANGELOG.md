@@ -3,6 +3,17 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.4.3] - 2026-12-02
+
+阶段 4 前置的 P0 修复（T-4-001）。契约仍为 `hbs/9`。
+
+- `reservation`：新增 `ErrStorage`（写盘失败）与 `ErrConflict` 分开；`Reserve` 复用校验 `request_id` / 额度；新增 `MaxCallIndex()` 与 `Reconcile()`（有计量证据结算、无证据转 `unknown`，都不重发调用）。
+- `modelgw`：结算写盘失败即置毒、本进程不再发调用；`call_index` 从账本恢复；取消按 D-18「已派发照计」结算（`Stats.Canceled`）；导出 `MeterDigest` 统一摘要口径；`MeterSink.Path()`。
+- `wiring`：`SpillProvider` 转发 `ProvideTurnCtx`，回填 `Provider` 保持内层标识，不再绕过治理接口。
+- `app`：计量 sink 打开后、准入装配前执行启动对账，失败拒启。
+- 决策：D-18（取消照计）、D-19（`RequestID` 不进 `Bind`，不升 `hbs/10`）。
+- 新增 `docs/ops/stage4-t4-001-evidence.md`；评估行动清单 A-1～A-4、B-0 转为已关闭。
+
 ## [0.4.2] - 2026-12-01
 
 阶段 3 出口签署后的收口修订。契约仍为 `hbs/9`。

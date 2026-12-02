@@ -19,8 +19,9 @@ import (
 
 // MeterSink 是 append-only 的计量行写入器（实现 meterwriter.Sink）。
 type MeterSink struct {
-	mu sync.Mutex
-	f  *os.File
+	mu   sync.Mutex
+	f    *os.File
+	path string
 }
 
 type meterRow struct {
@@ -49,7 +50,7 @@ func OpenMeterSink(path string) (*MeterSink, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &MeterSink{f: f}, nil
+	return &MeterSink{f: f, path: path}, nil
 }
 
 // Append 落一条计量事件并 fsync；返回 nil 即已在盘上（实现 meterwriter.Sink）。
@@ -72,6 +73,9 @@ func (m *MeterSink) Append(ev meterwriter.Event) error {
 }
 
 // Close 关掉句柄。
+// Path 返回计量文件路径（诊断与测试复核用）。
+func (m *MeterSink) Path() string { return m.path }
+
 func (m *MeterSink) Close() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

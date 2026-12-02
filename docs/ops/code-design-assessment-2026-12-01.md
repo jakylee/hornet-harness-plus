@@ -134,15 +134,15 @@ V1.1 补充：取消发生在 `RunTurn` 之前时，`turn.go:160-163` 已检查 
 
 ## 9 修订与行动清单
 
-状态均为 `pending`；关闭时必须附测试/门禁输出。基线固化前不进入实现。
+状态已按 2026-12-02 的修复批次更新：A-1、A-2、A-3（裁决）、A-4 已关闭并附测试；其余保持 `pending`。关闭项均附测试名与门禁输出。
 
 | 编号 | 优先级 | 行动 | 验收 |
 | --- | --- | --- | --- |
-| B-0 | P0 | 固化基线：提交或暂存 `modelgw` Transport、A-02 V1.1、config 注释与两份评估文档，记录 base commit | 干净 clone 可按记录复现 §7 的行号与结论 |
-| A-1 | P0 | P0-1：结算失败按 I/O/冲突分流；启动扫描 `reserved`+`cost/meter`；`call_index` 从账本恢复；`Reserve` 复用校验内容 | 新增“结算写盘失败 + 重启”用例：不重复调用、不重复计量，`unknown` 不自动重试/退款 |
-| A-2 | P0 | P0-3：`SpillProvider` 转发 `ProvideTurnCtx`，保持提供方 ID 与计量归因 | `spill_max_bytes>0` + 治理提供方的真实/假提供方回合通过，meter 恰一行 |
-| A-3 | P1 | P1-0（原 P0-2）：`Bind` 比较 `Quota/UserID`；是否改 `RequestID` 按 F-10 裁决 | 不同额度/用户的回执被拒；契约向量按流程更新 |
-| A-4 | P0 | P0-4：owner 裁决取消/计费口径 | 裁决记录 + 对应 `turn.go` 测试；不再出现“已计费但未派发”的未定义状态 |
+| B-0 ✅（`26a7918` + `c7cf293`） | P0 | 固化基线：提交或暂存 `modelgw` Transport、A-02 V1.1、config 注释与两份评估文档，记录 base commit | 干净 clone 可按记录复现 §7 的行号与结论 |
+| A-1 ✅ | P0 | P0-1：结算失败按 I/O/冲突分流；启动扫描 `reserved`+`cost/meter`；`call_index` 从账本恢复；`Reserve` 复用校验内容 | 新增“结算写盘失败 + 重启”用例：不重复调用、不重复计量，`unknown` 不自动重试/退款 |
+| A-2 ✅ | P0 | P0-3：`SpillProvider` 转发 `ProvideTurnCtx`，保持提供方 ID 与计量归因 | `spill_max_bytes>0` + 治理提供方的真实/假提供方回合通过，meter 恰一行 |
+| A-3 ✅（裁决：不进 Bind，见 D-19） | P1 | P1-0（原 P0-2）：`Bind` 比较 `Quota/UserID`；是否改 `RequestID` 按 F-10 裁决 | 不同额度/用户的回执被拒；契约向量按流程更新 |
+| A-4 ✅（裁决：已派发照计，见 D-18） | P0 | P0-4：owner 裁决取消/计费口径 | 裁决记录 + 对应 `turn.go` 测试；不再出现“已计费但未派发”的未定义状态 |
 | A-5 | P1 | P1-6～P1-8：G-01 full、G-03 cover、G-04 终态表补齐执行点或删掉过度声明 | active 判据在 CI/预检中有可复跑断言，无 SKIP |
 | A-6 | P1 | P1-9～P1-11：配置 fsync、`run_id` fail closed、网络盘拒启 | 故障注入/路径用例通过 |
 | A-7 | P1 | P1-1/P1-2 插件对齐底座与 LIFO；P1-4/P1-5 记忆写入与 Web 生产装配 | 进入阶段 4 任务卡并逐项关闭 |

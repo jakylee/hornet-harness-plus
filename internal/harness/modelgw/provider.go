@@ -94,6 +94,12 @@ func classify(err error, reason string) *Error {
 
 // digestText 是 `cost/meter` 事件摘要的派生口径：把「哪一次调用」压进摘要，
 // 使 IC-04 能在不扩契约字段的前提下按 turn + digest 把 settled 与计量行连起来。
+// MeterDigest 是 digestText 的导出形式：启动对账要在 modelgw 之外按同一口径
+// 把预占记录与 `cost/meter` 行连起来，口径写两遍就一定会漂。
+func MeterDigest(turnID, providerID string, callIndex int) string {
+	return digestText(turnID, providerID, callIndex)
+}
+
 func digestText(turnID, provider string, callIndex int) string {
 	sum := sha256.Sum256([]byte(fmt.Sprintf("hh|meter|%s|%s|%d", turnID, provider, callIndex)))
 	return "sha256:" + hex.EncodeToString(sum[:])
