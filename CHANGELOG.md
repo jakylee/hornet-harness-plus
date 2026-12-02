@@ -3,6 +3,15 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.4.7] - 2026-12-02
+
+阶段 4 前置：记忆写入口与控制台生产装配（T-4-004）。契约仍为 `hbs/9`。
+
+- `memrecall.Bridge` 补 `Write` / `Forget` / `Expire`，全部经 `memorygovernance` 端口（scope、保留期、审计、fail-closed 在端口里）。
+- 新增 `internal/harness/memoryadmin`，挂在管理面 `/memory/write`、`/memory/forget`：只 POST、必须带 `X-Memory-Reason`、body ≤64KiB、后端错误回 500。`health.ServeExtra` 让 health 与写入口共用一个 mux，`/status` 的只读契约不变。
+- `config.Server` 增 `console_listen` / `console_token`，两者皆非空才启动只读控制台；`webconsole` 的 Status 回调接真实 version / closure / 回合数 / readiness。
+- 新增 `docs/ops/stage4-t4-004-evidence.md`；评估清单 A-7 的 P1-4、P1-5 关闭。
+
 ## [0.4.6] - 2026-12-02
 
 阶段 4 前置：让 active 门禁有真实执行点（T-4-003）。契约仍为 `hbs/9`。

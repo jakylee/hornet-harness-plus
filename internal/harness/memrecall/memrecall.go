@@ -12,7 +12,9 @@ package memrecall
 
 import (
 	"errors"
+	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/memorygovernance"
 	"github.com/jakylee/hornet-harness-plus/internal/basecopy/l1/memoryscopedim"
@@ -86,4 +88,62 @@ func (b *Bridge) Recall(requester, sceneID, query string) ([]string, error) {
 // Settle 是反思入口，本阶段未接线：显式返回错误，绝不返回"零断言已对账"。
 func (b *Bridge) Settle(turnID, userID string, ev []ports.TraceEvent) (ports.SettleResult, error) {
 	return ports.SettleResult{}, ErrReflectNotConnected
+}
+
+// Write 经治理端口写一条 durable 记忆，返回摘要。
+//
+// 为什么写入口必须走治理端口而不是直接落 Backend：scope 校验、保留期、审计事件、
+// fail-closed 都在端口里。绕过去写库，库里有数据、链上没事件——等于证据缺失。
+func (b *Bridge) Write(userID, key string, body []byte, reason string, ttl time.Duration) (string, error) {
+	if b == nil || b.port == nil {
+		return "", errors.New("memrecall: 未装配治理端口")
+	}
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(key) == "" {
+		return "", errors.New("memrecall: 缺 user_id 或 key")
+	}
+	if strings.TrimSpace(reason) == "" {
+		return "", errors.New("memrecall: 缺写入理由")
+	}
+	scope := memoryscopedim.Scope{UserID: userID, SceneID: b.cfg.SceneID, Kind: b.cfg.Kind}
+	return b.port.Write(memorygovernance.WriteRequest{
+		Scope: scope, Key: key, Body: body, Reason: reason,
+		UserID: userID, SceneRef: b.cfg.SceneRef, TTL: ttl,
+	})
+}
+
+// Forget 按 key 级联删除（tombstone），返回删掉的记录数。
+func (b *Bridge) Forget(userID, reason string, keys []string) (int, error) {
+	if b == nil || b.port == nil {
+		return 0, errors.New("memrecall: 未装配治理端口")
+	}
+	if strings.TrimSpace(userID) == "" || len(keys) == 0 {
+		return 0, errors.New("memrecall: 缺 user_id 或 keys")
+	}
+	if strings.TrimSpace(reason) == "" {
+		return 0, errors.New("memrecall: 缺删除理由")
+	}
+	scope := memoryscopedim.Scope{UserID: userID, SceneID: b.cfg.SceneID, Kind: b.cfg.Kind}
+	res, err := b.port.Forget(memorygovernance.ForgetRequest{
+		Scope: scope, Keys: keys, Reason: reason, UserID: userID, SceneRef: b.cfg.SceneRef,
+	})
+	if err != nil {
+		return 0, err
+	}
+	return len(res.Cascade), nil
+}
+
+// Expire 清理本 scope 里过期的记忆，返回被清掉的 key。
+func (b *Bridge) Expire(userID, reason string) ([]string, error) {
+	if b == nil || b.port == nil {
+		return nil, errors.New("memrecall: 未装配治理端口")
+	}
+	if strings.TrimSpace(userID) == "" {
+		return nil, errors.New("memrecall: 缺 user_id")
+	}
+	scope := memoryscopedim.Scope{UserID: userID, SceneID: b.cfg.SceneID, Kind: b.cfg.Kind}
+	keys, err := b.port.Expire(scope, b.cfg.SceneRef, userID)
+	if err != nil {
+		return nil, fmt.Errorf("memrecall: 过期清理失败: %w", err)
+	}
+	return keys, nil
 }

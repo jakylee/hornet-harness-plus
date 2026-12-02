@@ -39,9 +39,13 @@ var (
 
 // Server 是 Server 形态的专属配置。管理面端点与业务监听分开，二者不可互替。
 type Server struct {
-	Cell             string       `json:"cell"`
-	ServerID         string       `json:"server_id"`
-	AdminListen      string       `json:"admin_listen"`
+	Cell        string `json:"cell"`
+	ServerID    string `json:"server_id"`
+	AdminListen string `json:"admin_listen"`
+	// ConsoleListen / ConsoleToken 是只读 Web 控制台（G-12b）。两者都非空才启动：
+	// 端口必须回环、令牌必须显式给——没有默认令牌，也就没有"默认能打开的控制台"。
+	ConsoleListen    string       `json:"console_listen,omitempty"`
+	ConsoleToken     string       `json:"console_token,omitempty"`
 	MinClientVersion string       `json:"min_client_version,omitempty"`
 	Admin            admin.Config `json:"admin"`
 	// Model 为空即以 echo 提供方运行（阶段 1/2 的形态），不装配模型治理。

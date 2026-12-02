@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,7 +20,9 @@ import (
 	"github.com/jakylee/hornet-harness-plus/internal/harness/config"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/counters"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/health"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/memoryadmin"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/modelgw"
+	"github.com/jakylee/hornet-harness-plus/internal/harness/webconsole"
 	"github.com/jakylee/hornet-harness-plus/internal/harness/wiring"
 )
 
@@ -199,7 +202,10 @@ func RunServerWith(ctx context.Context, cfg config.Config, version string, out i
 		adminCtx, adminCancel := context.WithCancel(context.Background())
 		defer adminCancel()
 		adminErr := make(chan error, 1)
-		go func() { adminErr <- health.Serve(adminCtx, addr, hs) }()
+		// 记忆写入口与 health 同一个 mux：`/status` 仍只读，写走 `/memory/*`（P1-4）。
+		// 端口本身就是回环（前面已校验），写入仍要理由、仍过治理端口与审计。
+		memAdmin := memoryadmin.Handler(plugins.Memory.Bridge())
+		go func() { adminErr <- health.ServeExtra(adminCtx, addr, hs, memAdmin) }()
 		// 80ms 内起不来就说明地址被占或不可用：这属于"管理面没就位"，
 		// 直接拒启比留一个查不到健康状态的 Server 好。
 		select {
@@ -211,7 +217,35 @@ func RunServerWith(ctx context.Context, cfg config.Config, version string, out i
 			}
 		case <-time.After(80 * time.Millisecond):
 		}
-		fmt.Fprintf(out, "admin %s（/healthz /readyz /status）\n", addr)
+		fmt.Fprintf(out, "admin %s（/healthz /readyz /status /memory/write /memory/forget）\n", addr)
+	}
+
+	// 只读 Web 控制台（P1-5）：从"只有包和门禁"变成"装配层真的会起"。
+	// 只起在回环、令牌由配置显式给（空则拒启）——一个默认能打开的控制台等于默认暴露。
+	if addr := cfg.Server.ConsoleListen; addr != "" {
+		status := func() webconsole.Status {
+			return webconsole.Status{
+				Version:  version,
+				Closure:  closure.ClosureID,
+				Turns:    int64(ledger.Len()),
+				Ready:    hs != nil,
+				Sessions: 0,
+			}
+		}
+		c, cerr := webconsole.New(webconsole.Options{Listen: addr, Token: cfg.Server.ConsoleToken, Status: status})
+		if cerr != nil {
+			stop()
+			closeWrite()
+			return fmt.Errorf("控制台配置不成立: %w", cerr)
+		}
+		ln, lerr := net.Listen("tcp", addr)
+		if lerr != nil {
+			stop()
+			closeWrite()
+			return fmt.Errorf("控制台监听失败: %w", lerr)
+		}
+		go func() { _ = c.Serve(ln) }()
+		fmt.Fprintf(out, "console %s（只读，Bearer 令牌）\n", addr)
 	}
 
 	select {
