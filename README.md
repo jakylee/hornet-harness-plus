@@ -49,15 +49,15 @@
 | 工程规范 | `docs/standards/engineering.md` V3.0 | 入口 `AGENTS.md` |
 | 契约基线 | `hbs/9`（派生自 `hbs/8`，F-10）；77 批次 / 1108 例；七面 `face_digest` 三方校验 | `contract/`、`docs/adr/A-01-*.md` |
 | 版本 | 0.4.9（阶段 4 前置：P0 修复 + 纪律 + 门禁执行点 + 记忆写入/控制台装配 + 插件对齐底座与账本归因） | `CHANGELOG.md`、`release.json`、git tag |
-| 阶段进度 | 阶段 0、1、2 已出口并关闭；阶段 3 已出口并签署（`T-3-001`～`T-3-011` 收口；遗留见评审 §3） | `docs/ops/stage0-exit-review.md`、`stage1-exit-evidence.md`、`stage2-exit-evidence.md`、`stage3-exit-review.md`、`stage3-100turn-report.md` |
+| 阶段进度 | 阶段 0、1、2 已出口并关闭；阶段 3 已出口并签署（`T-3-001`～`T-3-011` 收口；遗留见评审 §3）；阶段 4 前置已收口（`T-4-000 done`），阶段 4 待开工 | `docs/ops/stage0-exit-review.md`、`stage1-exit-evidence.md`、`stage2-exit-evidence.md`、`stage3-exit-review.md`、`stage3-100turn-report.md` |
 | 门禁 | G-00～G-05 与 G-12（含 a/b/c）`active`（9/15 判据），G-06～G-11 `planned` | `build/gate-registry.json` |
 | CI | 七门（G-00～G-05、G-12）+ `gofmt`、`go vet`、`staticcheck`、`commit-lint`、`-race` 单测与构建 | `.github/workflows/gates.yml` |
 | 本地预检 | `sh tools/ci/check.sh`（`RACE=1` 追加竞态检测） | `tools/ci/check.sh` |
-| 决策 | D-01～D-16 已由 owner 裁决关闭，后续从 D-17 起 | 规划 §19、`.workmemory/decisions.md` |
+| 决策 | D-01～D-19 已由 owner 裁决关闭，后续从 D-20 起 | 规划 §19、`.workmemory/decisions.md` |
 | 实施评判 | 阶段 0–2 通过；阶段 3 出口评审通过并签署，遗留见评审 §3 | `docs/ops/implementation-assessment-2026-12-01.md`、`stage3-exit-review.md` |
 | 纪律检查 | 首评 7.0/10，补齐后复评 8.8/10；报告见指针 | `docs/ops/discipline-review-2026-12-01.md` |
 | 综合评估 | 2026-12-01 全项目评估 8.3/10；真实模型 100 回合验收缺口与阶段 4 建议 | `docs/ops/project-assessment-2026-12-01.md` |
-| 代码设计评估 | 2026-12-02 V1.1 基于代码的设计正确性评估 7.2/10（权重 20/30/15/15/10/10）；P0/P1 收口见 `T-4-000` | `docs/ops/code-design-assessment-2026-12-01.md` |
+| 代码设计评估 | 2026-12-02 V1.1 基于代码的设计正确性评估 7.2/10（权重 20/30/15/15/10/10）；A-1～A-7 已关闭，残余边界见 `T-4-000` | `docs/ops/code-design-assessment-2026-12-01.md` |
 | 工作记忆 | 结论与任务卡 | `.workmemory/` |
 
 * 阶段 3 已收口：G-12a/b/c 全部 `active`；插件、记忆与 `wiring` 已装配进 Server；Web 控制台包与门禁就绪但未默认启动。证据见 `docs/ops/stage3-exit-review.md`。
