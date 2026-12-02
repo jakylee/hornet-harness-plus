@@ -3,6 +3,16 @@
 版本号跟随阶段出口：每个阶段收口打 `vX.Y.Z` 标签，条目与 `release.json`、git tag 三者一致。
 详细设计变更看《项目规划方案》的修订记录，运维动作看 `docs/ops/`。
 
+## [0.4.10] - 2026-12-02
+
+阶段 4 本体：备份第一增量（T-4-007）。契约仍为 `hbs/9`；G-06 仍 planned。
+
+- 新增 `internal/harness/backup`：`Snapshot`（先 Sync 再复制、目标与目录 fsync）、`hornet-backup/1` 清单（文件集合 / sha256 / 每份 ndjson 行数与末行摘要 / `meter_entries`）、`Verify`（少、多、尺寸、摘要四类差异）、`Prune`（只清 `backup-*`，`keep<=0` 报配置错误）。
+- 硬条件只有 `meters.ndjson`：缺失拒绝发布；audit / sessions / turns 存在即纳入，缺了不误伤"没跑过回合的 Server"。
+- 目标两拒：落在数据目录内（会复制自身）、落在远程盘（复用 `config.IsRemotePath`）。
+- CLI 新增 `hornetharness backup --to DIR [--workdir PATH] [--keep N]`：离线快照，先独占 `server.lock`，Server 在跑即退出码 4。
+- 新增 `docs/ops/stage4-t4-007-evidence.md`，附离线成功与运行时拒绝两条演练记录。
+
 ## [0.4.9] - 2026-12-02
 
 阶段 4 前置：插件账本归因进审计链（T-4-006），P1-1 收口。契约仍为 `hbs/9`。

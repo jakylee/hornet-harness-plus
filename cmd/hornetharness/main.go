@@ -47,6 +47,8 @@ func main() {
 		code = runEnroll(os.Args[2:])
 	case "status":
 		code = runStatus(os.Args[2:])
+	case "backup":
+		code = runBackup(os.Args[2:])
 	case "version", "-v", "--version":
 		fmt.Printf("hornetharness %s（协议 %s）\n", version, wire.ProtoVersion)
 		code = exitOK
@@ -68,12 +70,14 @@ func usage(w io.Writer) {
   hornetharness init   [--server|--hub] [--workdir PATH] [--repo PATH] [--closure ID]
   hornetharness run    [--server|--hub] [--workdir PATH] [--text TEXT]
   hornetharness status [--server|--hub] [--workdir PATH]
+  hornetharness backup --to DIR [--workdir PATH] [--keep N]
   hornetharness version
 
 形态只由启动参数决定：带 --server（--hub 同义）即 Server，不带即 Client。
 工作目录缺省：Server 为 ~/.hornetharness/server，Client 为 ~/.hornetharness/client。
 run 不创建目录或锁文件，缺失即拒启并提示先执行 init。
 
+backup 是离线快照：先独占 server.lock，Server 在跑即拒（退出码 4）。
 退出码：0 正常；2 用法错误；3 拒启（配置/布局/自检）；4 实例锁被占用；5 装配未接线。
 `)
 }

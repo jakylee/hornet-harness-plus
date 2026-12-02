@@ -48,8 +48,8 @@
 | 设计事实源 | `项目规划方案.md` V0.18 | 本仓库根 |
 | 工程规范 | `docs/standards/engineering.md` V3.0 | 入口 `AGENTS.md` |
 | 契约基线 | `hbs/9`（派生自 `hbs/8`，F-10）；77 批次 / 1108 例；七面 `face_digest` 三方校验 | `contract/`、`docs/adr/A-01-*.md` |
-| 版本 | 0.4.9（阶段 4 前置：P0 修复 + 纪律 + 门禁执行点 + 记忆写入/控制台装配 + 插件对齐底座与账本归因） | `CHANGELOG.md`、`release.json`、git tag |
-| 阶段进度 | 阶段 0、1、2 已出口并关闭；阶段 3 已出口并签署（`T-3-001`～`T-3-011` 收口；遗留见评审 §3）；阶段 4 前置已收口（`T-4-000 done`），阶段 4 待开工（`T-4-007`～`T-4-009` 已建） | `docs/ops/stage0-exit-review.md`、`stage1-exit-evidence.md`、`stage2-exit-evidence.md`、`stage3-exit-review.md`、`stage3-100turn-report.md` |
+| 版本 | 0.4.10（阶段 4 本体开工：备份核心与离线 CLI；G-06 仍 planned） | `CHANGELOG.md`、`release.json`、git tag |
+| 阶段进度 | 阶段 0、1、2 已出口并关闭；阶段 3 已出口并签署；阶段 4 前置已收口（`T-4-000`～`T-4-006` done）；阶段 4 本体开工，`T-4-007` 进行中（备份第一增量） | `docs/ops/stage0-exit-review.md`、`stage1-exit-evidence.md`、`stage2-exit-evidence.md`、`stage3-exit-review.md`、`stage3-100turn-report.md` |
 | 门禁 | G-00～G-05 与 G-12（含 a/b/c）`active`（9/15 判据），G-06～G-11 `planned` | `build/gate-registry.json` |
 | CI | 七门（G-00～G-05、G-12）+ `gofmt`、`go vet`、`staticcheck`、`commit-lint`、`-race` 单测与构建 | `.github/workflows/gates.yml` |
 | 本地预检 | `sh tools/ci/check.sh`（`RACE=1` 追加竞态检测） | `tools/ci/check.sh` |
